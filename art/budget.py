@@ -31,11 +31,14 @@ def project(looks, room_scale):
                 for name in ('room', 'room-large'))
     stations, terrace = sheet('stations'), sheet('terrace')
     lane = sheets(('lane', 'lane-hall', 'lane-terrace'))
+    motion = sheet('street')
+    if motion[1] > LANE_MOTION_PIXELS:
+        raise SystemExit('The moving sheet of the lane is over its reserve')
     # The kitchen sheets are complete. Count their packed dimensions, including padding and gaps.
     props, objects = sheets(('food', 'ware', 'decor', 'signals'))
     interface = sum(sheet(name, PAGE)[0] for name in ('icons', 'portraits', 'hud'))
     pictures = (17 * 960 * 672 + 844 * 390 * 9) * stations[0] / stations[1]
-    art = people + rooms + stations[0] + terrace[0] + props + interface + pictures + lane[0]
+    art = people + rooms + stations[0] + terrace[0] + props + interface + pictures + lane[0] + motion[0]
 
     # Compressed transfer, including the atlas JSON bundled in the game. Allow 200 KB
     # for release code, 60 KB for the font and 50 bytes per future compressed frame entry.
@@ -68,7 +71,7 @@ def project(looks, room_scale):
     sound = 3 * MB
     offline = cached_code + art + sound
     print(f'{looks} looks, {room_scale}× room')
-    print(f'  Lane {lane[0]/1000:.1f} KB, {4*lane[1]/MB:.2f} MB + {4*LANE_MOTION_PIXELS/MB:.2f} MB reserved for motion')
+    print(f'  Lane {lane[0]/1000:.1f} KB, {4*lane[1]/MB:.2f} MB + {4*LANE_MOTION_PIXELS/MB:.2f} MB reserved for motion, whose sheet is {motion[0]/1000:.1f} KB and {4*motion[1]/MB:.2f} MB')
     print(f'  Start {start/MB:.2f}/5 MB, art {art/MB:.2f}/9 MB, offline {offline/MB:.2f}/15 MB'
           f' (+{offline/MB:.2f} MB for an equally sized previous version)')
     print(f'  Textures {textures/MB:.2f}/96 MB, peak on style change {peak/MB:.2f}/96 MB')

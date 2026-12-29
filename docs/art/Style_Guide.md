@@ -175,6 +175,7 @@ Dimensions are logical width × height in px. **A** is the evening trial, **B** 
 | B | `work-wash-plate`, `work-wash-cup`, `work-clear` | 40×38, 34×24 | Foam round what is being washed, wiping cloth |
 | B | `room` | 960×540 | Start floor and rear walls |
 | B | `lane` | 1400×800 | The district at 1×, centred on the room. Place the top left at (−220, −130). |
+| B | `street` | up to 512×512 | What moves on the lane, at 1×. Every frame keeps its place in the picture of the lane, and tree tops are cut from the same scene, so they lie on the still ones. |
 | C | `room-large` | 960×540 | Extend the hall to 11 rows. Keep the kitchen at 8. |
 | C | `terrace`, `terrace-closed` | 256×160 | Both at (528, 321). Add wet boards and a barrier when closed. |
 | C | `plant`, `ficus`, `lamp`, `sideboard`, `record-player`, `pro-knife` | by [decor.py](../../art/decor.py) | Floor pieces and board tool. The packer trims the decor sheet |

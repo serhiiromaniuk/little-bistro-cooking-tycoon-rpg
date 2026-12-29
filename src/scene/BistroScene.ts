@@ -17,18 +17,21 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
+import { poseOval, touches } from './street';
 import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
 import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
-import { bounds, ownSquare, picker, silhouette } from './touch';
+import { bounds, corners, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, doorFrame, addLane, ROOM_RETRY, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, doorFrame, addLane, laneBox, ROOM_RETRY, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
+/** A tap this near a place still means it, in CSS px (Playtest2 §5). Nothing on the lane moves there. */
+const NEAR_TAP = 8;
 /** How large a station and a person are drawn, in units of the world, for the marks over them. */
 const STATION = { w: 96, h: 76 }, FIGURE = { w: 64, h: 72 };
 /** A guest with the bar over them, for the views that keep every place of theirs on the screen. */
@@ -571,6 +574,23 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
       window.__bistro.rooms = () => roomsHeld(this);
       window.__bistro.lane = () => this.laneShown;
+      // Each part that moves outside, and which places and marks it lies under now.
+      window.__bistro.street = () => {
+        const over = [
+          ...this.tapShapes().map(({ id, points }) => ({ id, points, near: NEAR_TAP })),
+          ...Object.entries(window.__bistro!.roomSignals!()).flatMap(([kind, marks]) => kind === 'boxes' || kind === 'clear'
+            ? Object.entries(marks as Record<string, Box>).map(([id, box]) => ({ id, points: corners(box), near: 0 })) : []),
+        ];
+        return (this.laneArt?.street() ?? []).map(({ id, area, age, poses }) => ({
+          id, area: this.screenBox(area), pose: JSON.stringify(poses(age)),
+          under: poses(age).flatMap(pose => {
+            const oval = poseOval(pose, laneBox);
+            if (!oval) return [];
+            const at = this.screenPoint(oval.x, oval.y), scale = this.onScreen();
+            return over.filter(cover => touches({ ...at, rx: oval.rx * scale, ry: oval.ry * scale }, cover)).map(({ id }) => id);
+          }),
+        }));
+      };
       window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
       window.__bistro.terraceSign = () => this.terraceSign.visible ? this.terraceSign.text.replace('\n', ' ') : null;
       window.__bistro.nameSign = () => this.nameSign.text;
@@ -610,7 +630,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -1541,15 +1561,19 @@ export class BistroScene extends Phaser.Scene {
     const box = bounds(silhouette(target.image));
     return { ...box, height: box.bottom - box.top };
   }
-  /** What a tap can land on, as drawn, in CSS px. The hero in front has no tap area; a seated guest stands for their table. */
-  private tapShapes() {
+  /** What a tap can land on. The hero in front has no tap area; a seated guest stands for their table. */
+  private tapImages() {
     const active = this.session.activeHero();
     const shapes = this.targets.filter(t => t.image.visible && t.id !== active).map(({ id, image }) => ({ id, image }));
     for (const [guest, id] of this.seated) {
       const image = this.guests.get(guest)?.image;
       if (image) shapes.push({ id, image });
     }
-    return shapes.map(({ id, image }) => ({ id, depth: image.depth, points: silhouette(image).map(p => this.screenPoint(p.x, p.y)) }));
+    return shapes;
+  }
+  /** The same as drawn, in CSS px. */
+  private tapShapes() {
+    return this.tapImages().map(({ id, image }) => ({ id, depth: image.depth, points: silhouette(image).map(p => this.screenPoint(p.x, p.y)) }));
   }
   /** Freeze the drawn frame for a sweep of taps. Try another standing cell without advancing the shift. */
   private touchView(cell?: Cell) {
@@ -1617,6 +1641,15 @@ export class BistroScene extends Phaser.Scene {
     // Paused, nobody moves, but what hangs over them is still laid out.
     if (!this.session.paused()) this.syncRoomLife();
     this.layMarks();
+    this.syncStreet();
+  }
+  /** Moves what lives on the lane, by the game's time. Paused or with reduced motion it stands as it was. */
+  private syncStreet() {
+    if (this.session.paused() || graphics.reducedMotion()) return;
+    const { left, right, top, bottom } = this.cameras.main.worldView, near = NEAR_TAP / this.onScreen();
+    const places = this.tapImages().map(({ image }) => ({ points: silhouette(image), near }));
+    const marks = this.taken.map(box => ({ points: corners(box), near: 0 }));
+    this.laneArt?.move(this.session.walkTime(), { left, right, top, bottom }, [...places, ...marks]);
   }
   /** Moves the people to where the state has them, with all they hold and work on. */
   private syncRoomLife() {

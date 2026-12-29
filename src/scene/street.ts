@@ -1,0 +1,150 @@
+// What moves on the lane behind the room (T61): when and how far. Pure numbers; art.ts draws them. No Phaser import.
+import type { Box } from './camera';
+import { overlap } from './camera';
+import { project, view, type Point } from './iso';
+import { distanceSquared } from './touch';
+
+/** Of a frame of the `street` sheet: its middle in the world, turn in radians, size and strength. */
+export type Pose = { frame: string; x: number; y: number; angle: number; scale: number; alpha: number };
+export type Part = { id: string; /** All it ever covers. */ area: Box; poses: (age: number) => Pose[] };
+/** Where a frame was rendered, in units of the world. */
+type FrameBox = (frame: string) => Box;
+
+/** Units of the world for one cell of height (art/lane.py `UP`). */
+const UP = 32 * Math.SQRT2 * Math.cos(Math.PI / 6);
+const spot = (x: number, y: number, z: number) => { const at = project({ x, y }, view); return { x: at.x, y: at.y - z * UP }; };
+const wave = (turns: number) => Math.sin(turns * 2 * Math.PI);
+const middle = ({ left, right, top, bottom }: Box) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
+const grown = ({ left, right, top, bottom }: Box, by: number): Box => ({ left: left - by, right: right + by, top: top - by, bottom: bottom + by });
+/** In at the start of a way and out at its end, each over this share of it. */
+const fade = (share: number, over: number) => Math.min(1, share / over, (1 - share) / over);
+
+/** How far a tree top moves to either side, in units: about one CSS px. */
+export const SWAY = 0.9;
+/** A crown is drawn this much larger than the still one under it, whose edge would else show beside it. */
+const CROWN_SIZE = 1.03;
+const CROWNS = 7;
+
+function crown(index: number, box: Box): Part {
+  const { x, y } = middle(box), period = 54 + 5 * (index % 4), bend = box.bottom - y + 12;
+  return {
+    id: `crown-${index + 1}`, area: grown(box, 4),
+    poses: age => {
+      // The wind comes in long gusts, and no two trees keep time.
+      const dx = SWAY * wave(age / period + index * 0.37) * (0.7 + 0.3 * wave(age / 310 + index * 0.21));
+      return [{ frame: `crown-${index + 1}`, x: x + dx, y, angle: dx / bend, scale: CROWN_SIZE, alpha: 1 }];
+    },
+  };
+}
+
+const WAVES = 8, WAVE_TICKS = 6;
+function laundry(boxOf: FrameBox): Part {
+  const frames = Array.from({ length: WAVES }, (_, i) => `laundry-${i + 1}`), boxes = frames.map(boxOf);
+  return {
+    id: 'laundry',
+    area: { left: Math.min(...boxes.map(b => b.left)), right: Math.max(...boxes.map(b => b.right)), top: Math.min(...boxes.map(b => b.top)), bottom: Math.max(...boxes.map(b => b.bottom)) },
+    poses: age => {
+      const i = Math.floor(age / WAVE_TICKS) % WAVES;
+      return [{ frame: frames[i]!, ...middle(boxes[i]!), angle: 0, scale: 1, alpha: 1 }];
+    },
+  };
+}
+
+/** The mouths of the bakery's two pots (art/lane.py `roof`), and the way of a puff from there: along the ridge, clear of the buttons in the corner. */
+const POTS = [spot(9.11, -3.9, 4.6), spot(9.47, -3.9, 4.6)] as const;
+const PUFFS = 6, PUFF_TICKS = 110, RISE = 40, DRIFT = 96;
+const smoke: Part = {
+  id: 'smoke',
+  area: { left: POTS[0].x - DRIFT - 28, right: POTS[1].x + 14, top: POTS[0].y - RISE - 26, bottom: POTS[1].y + 12 },
+  poses: age => Array.from({ length: PUFFS }, (_, i) => {
+    const share = (age / PUFF_TICKS + i / PUFFS) % 1, pot = POTS[i % 2]!;
+    return {
+      frame: `smoke-${i % 3 + 1}`, x: pot.x - DRIFT * share ** 1.2 + 1.5 * wave(share + i / 3), y: pot.y - RISE * share,
+      angle: 0.5 * share, scale: 0.32 + 0.7 * share, alpha: Math.min(1, share * 9) * (1 - share),
+    };
+  }),
+};
+
+/** Open water, clear of the bridge, the trees and the roof, in cells: the stream runs along y, 0.4 below the lawn. */
+const WATER = [[15.31, 1.25], [15.97, 1.28], [15.05, -1.95], [15.08, -2.9], [15.25, -3.87], [15.55, -4.92], [15.25, -5.4]] as const;
+const GLINT_TICKS = 70;
+const glints = WATER.map(([x, y], i): Part => {
+  const from = spot(x, y, -0.38);
+  return {
+    id: `glint-${i + 1}`, area: { left: from.x - 16, right: from.x + 12, top: from.y - 7, bottom: from.y + 9 },
+    poses: age => {
+      // Lit for the first half of its time, and carried a little down the stream.
+      const share = (age / (GLINT_TICKS + 9 * (i % 3)) + i * 0.29) % 1, lit = Math.min(1, share * 2);
+      return [{ frame: 'glint', x: from.x - 5 * lit, y: from.y + 2.5 * lit, angle: 0, scale: 1, alpha: 0.85 * Math.sin(lit * Math.PI) }];
+    },
+  };
+});
+
+/**
+ * The shadow of a cloud goes over the roofs behind the room and the far end of the lane, from left to right. Its way
+ * stays above the walls, the marks that hang there and the menu board.
+ */
+const CLOUD = { from: { x: 330, y: -100 }, to: { x: 960, y: 60 }, scale: 1.1 };
+const CLOUD_TICKS = 480, CLOUD_GAP = 420;
+function cloud(boxOf: FrameBox): Part {
+  const box = boxOf('cloud'), wide = (box.right - box.left) / 2 * CLOUD.scale, high = (box.bottom - box.top) / 2 * CLOUD.scale;
+  const { from, to } = CLOUD;
+  return {
+    id: 'cloud', area: { left: from.x - wide, right: to.x + wide, top: from.y - high, bottom: to.y + high },
+    poses: age => {
+      const share = Math.min(1, age % (CLOUD_TICKS + CLOUD_GAP) / CLOUD_TICKS);
+      return [{ frame: 'cloud', x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share, angle: 0, scale: CLOUD.scale, alpha: Math.max(0, fade(share, 0.18)) }];
+    },
+  };
+}
+
+/** All that moves, far things first. `boxOf` tells where a frame lies in the world. */
+export const streetParts = (boxOf: FrameBox): Part[] => [
+  ...glints, ...Array.from({ length: CROWNS }, (_, i) => crown(i, boxOf(`crown-${i + 1}`))), laundry(boxOf), smoke, cloud(boxOf),
+];
+
+/** Something nothing may move under: a convex shape, and how near it still counts, in units of the world. */
+export type Cover = { points: Point[]; near: number };
+/** An oval round all that is drawn of a frame, beside half its sides, as measured on the sheet. The laundry has corners. */
+const OVAL = 1.13, WASHING_OVAL = 1.31;
+
+/** What a pose covers now; nothing while it cannot be seen. */
+export function poseOval({ frame, x, y, scale, alpha }: Pose, boxOf: FrameBox) {
+  if (!alpha) return null;
+  const { left, right, top, bottom } = boxOf(frame), size = scale / 2 * (frame.startsWith('laundry') ? WASHING_OVAL : OVAL);
+  return { x, y, rx: (right - left) * size, ry: (bottom - top) * size };
+}
+export type Oval = NonNullable<ReturnType<typeof poseOval>>;
+
+/** Measured where the oval is a circle of one unit. */
+export const touches = ({ x, y, rx, ry }: Oval, { points, near }: Cover) =>
+  distanceSquared(points.map(p => ({ x: (p.x - x) / (rx + near), y: (p.y - y) / (ry + near) })), 0, 0) < 1;
+
+/** The most a part advances in one draw, in ticks: a jump of the clock is not played back. */
+export const MAX_STEP = 5;
+/** Every part starts somewhere in the middle of its movement, but the first cloud is still to come. */
+const START = 40;
+
+/**
+ * Each part has a clock of its own, in ticks of the game. It stands while nobody sees the part or something lies over
+ * it, and goes on from there, so nothing ever jumps. A caller who does not `step` holds the whole street still.
+ */
+export function createStreet(boxOf: FrameBox) {
+  const parts = streetParts(boxOf).map(part => ({ ...part, age: part.id === 'cloud' ? 0 : START }));
+  let last: number | undefined;
+  return {
+    parts,
+    /** `now` is the game's time in ticks, `seen` the part of the world on the screen and `covered` what nothing may move under. */
+    step(now: number, seen: Box, covered: readonly Cover[]) {
+      const passed = Math.min(MAX_STEP, Math.max(0, now - (last ?? now)));
+      last = now;
+      if (!passed) return;
+      for (const part of parts) {
+        if (!overlap(part.area, seen)) continue;
+        const next = part.poses(part.age + passed).flatMap(pose => poseOval(pose, boxOf) ?? []);
+        if (!next.some(oval => covered.some(cover => touches(oval, cover)))) part.age += passed;
+      }
+    },
+  };
+}
+export type Street = ReturnType<typeof createStreet>;

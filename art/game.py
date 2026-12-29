@@ -12,7 +12,7 @@ LOOK_LIMIT = 6
 
 
 def scale_of(name):
-    if name.startswith('lane'):
+    if name.startswith('lane') or name in SHEETS['street']:
         return 1
     return ROOM_SCALE if name in ('room', 'room-large') else SCALE
 
@@ -89,6 +89,7 @@ ITEMS = ('breakfast-book', 'italian-book', 'containers', 'chalkboard', 'auto-sto
 SKILLS = (*(f'F{n:02}' for n in range(1, 15)), *(f'D{n:02}' for n in range(1, 13)), *(f'J{n:02}' for n in range(1, 6)))
 STATUSES = ('ready', 'moving', 'carrying', 'resting', 'spent', 'chop', 'board', 'wash', 'mix', 'clear', 'assemble', 'warn')
 SECTIONS = ('stock', 'shop', 'menu', 'staff', 'shift', 'build', 'decor', 'skills', 'book', 'lab')
+LAUNDRY_WAVES = 8
 # CSS px are 48 to a side; the page never shows one larger.
 ICON_SIDE = 48
 SHEETS = {
@@ -130,6 +131,9 @@ SHEETS = {
     'lane': ('lane',),
     'lane-hall': ('lane-hall',),
     'lane-terrace': ('lane-terrace',),
+    # What moves on the lane, each frame in its place in the lane's picture (art/lane.py `moving_parts`).
+    'street': (*(f'crown-{i}' for i in range(1, 8)), 'laundry-line', *(f'laundry-{i}' for i in range(1, LAUNDRY_WAVES + 1)),
+               'smoke-1', 'smoke-2', 'smoke-3', 'glint', 'cloud'),
     'terrace': ('terrace', 'terrace-closed'),
 }
 # Extra space for the pass rail and deck rails. Keep the original anchors.
@@ -387,6 +391,52 @@ def render(name, model, size, origin, shadow=None, at_origin=False, **light):
     return frame
 
 
+def render_street():
+    """All that moves on the lane, from one build of the district, so that it is lit and hidden as in the still picture."""
+    import bpy
+    from corner import matte, pastel, shoot
+    from lane import ORIGIN, SIZE, moving_parts, screen
+    from render import PX
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    random.seed(3)
+    parts = list(moving_parts(LAUNDRY_WAVES))
+    matte()
+    pastel()
+    scene = bpy.context.scene
+    scene.render.use_border = scene.render.use_persistent_data = True
+    world = [obj for obj in bpy.data.objects if obj.type == 'MESH']
+    hidden = {obj for obj in world if obj.hide_render}
+    ours = {obj for _, seen, _, others in parts for obj in seen if obj.name.split('.')[0] != 'crown'}
+    width, height = SIZE
+    frames = {}
+    for i, (name, seen, cut, others) in enumerate(parts):
+        for obj in world:
+            obj.hide_render = obj in hidden or (obj not in seen and obj not in others and (not cut or obj in ours))
+            obj.is_holdout = cut and obj not in seen
+            # What only throws a shadow, and the lawn that catches it.
+            lawn = obj in others and obj.data.materials[0].name == 'lawn'
+            obj.is_shadow_catcher, obj.visible_camera = lawn, lawn or obj not in others
+        bpy.context.view_layer.update()
+        points = [screen(obj.matrix_world @ vertex.co) for obj in seen for vertex in obj.data.vertices]
+        (left, right), (top, bottom) = ((min(axis), max(axis)) for axis in zip(*points))
+        margin = 60 if others else 6
+        scene.render.border_min_x, scene.render.border_max_x = (left - margin) / width, (right + margin) / width
+        scene.render.border_min_y, scene.render.border_max_y = 1 - (bottom + margin) / height, 1 - (top - margin) / height
+        path = OUT / f'{name}@1x.png'
+        path.unlink(missing_ok=True)
+        if i == 0:
+            shoot(100, path.name, width / PX, SIZE, (0, 0, 0), ((width / 2 - ORIGIN[0]) / width, (ORIGIN[1] - height / 2) / width),
+                  samples=48, exposure=0.32)
+        else:
+            scene.render.filepath = str(path)
+            bpy.ops.render.render(write_still=True)
+        if not path.is_file():
+            raise RuntimeError(f'Missing render: {path.name}')
+        frames[name] = dict(size=SIZE, foot=ORIGIN, shadow=None)
+    return frames
+
+
 def main():
     wanted = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     unknown = set(wanted) - SHEETS.keys()
@@ -414,6 +464,9 @@ def main():
     manifest.unlink(missing_ok=True)
     run = {}
     for sheet in wanted or SHEETS:
+        if sheet == 'street':
+            run[sheet] = render_street()
+            continue
         frames = run[sheet] = {}
         for name in SHEETS[sheet]:
             if name in ('lane', 'lane-hall', 'lane-terrace'):

@@ -5,13 +5,20 @@ import random
 import bpy
 
 from corner import BEAM, GREEN, IRON, paint, photo, slab, stones, surface
-from render import ball, box, cylinder, finish, shape
+from render import ball, box, cylinder, finish, material, shape
 
 SIZE = (1400, 800)
 # Centred on (480, 270) in the room's 960 x 540 frame.
 ORIGIN = (620, 235)
 LEAVES = ('#456544', '#59794A', '#70904E', '#83A057', '#9DB46B')
 FLOWERS = ('#E8D7AD', '#D5886F', '#B59ABB', '#E6B363')
+# Screen units for one unit of height.
+UP = 32 * math.sqrt(2) * math.cos(math.radians(30))
+# The trees whose tops sway in the game, as `crown-1` and on, far ones first: those in sight that no patch takes
+# away. The one at the bakery's door grows into the eaves, so it stands still.
+SWAYING = ((-1.4, 3.2), (5.1, -1.8), (-1.8, 6), (-3, 12), (0, 14), (4, 15), (11, 13))
+# The leaves of every tree built, by where it stands.
+CROWNS = {}
 
 
 def block(x, y, z, w, d, h, made, bevel=0.02):
@@ -40,6 +47,7 @@ def bush(x, y, r, flowers=False):
 
 def tree(x, y, height, pear=False):
     trunk = surface('bark', '#4E4031', '#997459', 12, 0.9, (1, 1, 0.18), 0.7)
+    leaves = CROWNS[x, y] = []
     paint(cylinder((x, -y, height * 0.25 - 0.24), height * 0.054, height * 0.55, '#725036'), trunk)
     for i in range(5):
         a = i * math.tau / 5
@@ -49,16 +57,16 @@ def tree(x, y, height, pear=False):
         paint(branch, trunk)
         cx, cy = x + dx * height * 0.18, y - dy * height * 0.18
         cz = height * random.uniform(0.6, 0.73) - 0.24
-        foliage(cx, cy, cz, height * 0.24, LEAVES[i % 3 + 1], (1, 1, 1.15))
+        leaves.append(foliage(cx, cy, cz, height * 0.24, LEAVES[i % 3 + 1], (1, 1, 1.15)))
         for j in range(6):
             t = j * math.tau / 6
             ox, oy = math.cos(t) * height * 0.17, math.sin(t) * height * 0.17
-            foliage(cx + ox, cy + oy, cz + height * 0.11, height * 0.105, random.choice(LEAVES[2:]))
+            leaves.append(foliage(cx + ox, cy + oy, cz + height * 0.11, height * 0.105, random.choice(LEAVES[2:])))
             if pear and j in (1, 4):
                 px, py, pz = cx + ox * 1.35, -cy - oy * 1.35, cz - 0.08
                 ball((px, py, pz), 0.09, '#DBAC46')
                 ball((px, py, pz + 0.08), 0.06, '#E0B74F', scale=(1, 1, 1.5))
-    foliage(x, y, height * 0.82 - 0.24, height * 0.25, LEAVES[3])
+    leaves.append(foliage(x, y, height * 0.82 - 0.24, height * 0.25, LEAVES[3]))
 
 
 def garden(hall=False):
@@ -273,3 +281,90 @@ def district(hall=False, terrace=False):
     for x, y, h in ((-3, 12, 2.7), (0, 14, 2.4), (4, 15, 3.4), (11, 13, 2.8), (20, 10, 3.1),
                     (5, -9, 3.2), (0, -7, 3.5), (22, 6, 3.8), (-5, -4, 3.6)):
         tree(x, y, h)
+
+
+# The washing line, from the gable of the slate house to a post on the lawn.
+LINE_Y, LINE_X, LINE_UP = 8.6, (-2.7, -0.98), 1.42
+
+
+def laundry_line():
+    x0, x1 = LINE_X
+    built = [cylinder((x1, -LINE_Y, LINE_UP / 2 - 0.2), 0.045, LINE_UP + 0.24, '#725036'),
+             block(x1, LINE_Y, LINE_UP - 0.04, 0.09, 0.34, 0.07, BEAM()), block(x0, LINE_Y, LINE_UP, 0.12, 0.09, 0.09, IRON())]
+    rope = cylinder(((x0 + x1) / 2, -LINE_Y, LINE_UP), 0.013, x1 - x0, '#E4DAC2', rotation=(0, math.pi / 2, 0))
+    return [*built, rope]
+
+
+def cloth(x, width, height, colors, phase, sleeves=0.0):
+    """One piece pegged along its top. A slow wave runs down it and is widest at the hem."""
+    cols, rows = 10, 12
+    points = []
+    for row in range(rows + 1):
+        low = row / rows
+        for col in range(cols + 1):
+            u = col / cols
+            wave = math.sin(phase - 2.6 * low + 1.9 * u + 3 * x)
+            points.append((x + (u - 0.5) * width, -LINE_Y - 0.13 * low * wave - 0.02, LINE_UP - low * height + 0.012 * low * wave))
+    # A shirt is narrow below its sleeves.
+    side = round(sleeves * cols)
+    faces = [(row, col) for row in range(rows) for col in range(cols) if row < rows * 0.36 or side <= col < cols - side]
+    mesh = bpy.data.meshes.new('cloth')
+    corner = lambda row, col: row * (cols + 1) + col
+    mesh.from_pydata(points, [], [(corner(r, c), corner(r + 1, c), corner(r + 1, c + 1), corner(r, c + 1)) for r, c in faces])
+    for color in colors:
+        mesh.materials.append(material(color, 0.9))
+    for polygon, (row, _) in zip(mesh.polygons, faces):
+        polygon.material_index = row // 2 % len(colors)
+        polygon.use_smooth = True
+    obj = bpy.data.objects.new('cloth', mesh)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def laundry(share):
+    """The three pieces at this share of their wave."""
+    phase = share * math.tau
+    return [cloth(-2.27, 0.62, 0.74, ('#EFE6D2',), phase), cloth(-1.66, 0.5, 0.62, ('#8DA6B4',), phase, 0.2),
+            cloth(-1.22, 0.29, 0.52, ('#EADFC8', '#C4705C'), phase)]
+
+
+def puff(seed):
+    """A lump of smoke; pack.py makes it soft and thin."""
+    pick = random.Random(seed)
+    return [ball((pick.uniform(-0.2, 0.2), pick.uniform(-0.2, 0.2), pick.uniform(-0.16, 0.16)), pick.uniform(0.17, 0.27), '#E4DFD5')
+            for _ in range(8)]
+
+
+def glint():
+    """A streak of light along the stream."""
+    return [ball((0, 0, 0), 0.2, '#F2F7EA', scale=(0.16, 1, 0.05)), ball((0.1, 0.17, 0), 0.1, '#F2F7EA', scale=(0.2, 1, 0.05))]
+
+
+def cloud():
+    """Only its outline counts: pack.py turns it into a soft shadow."""
+    pick = random.Random(5)
+    return [ball((2.3 * math.cos(a) * pick.uniform(0.4, 1), 1.5 * math.sin(a) * pick.uniform(0.4, 1), 0), pick.uniform(0.75, 1.1), '#808080', scale=(1, 1, 0.05))
+            for a in (i * math.tau / 11 for i in range(11))]
+
+
+def screen(point):
+    """Where a point of the built world lies in the lane's picture."""
+    return ORIGIN[0] + 32 * (point.x + point.y), ORIGIN[1] + 16 * (point.x - point.y) - UP * point.z
+
+
+def moving_parts(waves):
+    """
+    Builds the district once with all that moves in it. Yields the name of each frame of the `street` sheet, the
+    objects seen in it, whether the rest of the district cuts away what it covers of them or is not there, and
+    what only adds to the shadow of this frame, the lawn that catches it first.
+    """
+    district()
+    lawn = [obj for obj in bpy.data.objects if obj.type == 'MESH' and obj.data.materials and obj.data.materials[0].name == 'lawn']
+    line = laundry_line()
+    washing = [laundry(i / waves) for i in range(waves)]
+    yield from ((f'crown-{i + 1}', CROWNS[at], True, []) for i, at in enumerate(SWAYING))
+    yield 'laundry-line', line, False, lawn[:1] + washing[0]
+    yield from ((f'laundry-{i + 1}', pieces, False, []) for i, pieces in enumerate(washing))
+    yield from ((f'smoke-{i + 1}', puff(i), False, []) for i in range(3))
+    yield 'glint', glint(), False, []
+    yield 'cloud', cloud(), False, []

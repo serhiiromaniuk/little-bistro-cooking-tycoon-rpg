@@ -102,7 +102,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Picture all four room combinations at the four RL sizes.
   - [x] [worker] Remove the pear tree for the larger hall with a lane patch.
   - [x] [worker] Add the terrace lane patch, routing the lane around the deck and removing every tree, bed and bush that would show through either floor.
-  - [ ] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for. Driven by game time, so pause stops it; reduced motion and anything off screen hold a still picture. Files: `art/lane.py`, a small `src/scene/street.ts` without Phaser in its logic, `BistroScene.ts`. Done when: unit tests cover the timing, a browser test finds it still under pause and reduced motion and never under a tap place or a mark, and a strip of frames at 844×390 was looked at.
+  - [x] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for.
   - [ ] [worker] Rare visitors: a cat that walks the wall and sits down, sparrows, a cyclist, a neighbour with a basket, a shutter; one at a time, every 20–60 s, from the scene's own random numbers, never the core's. Same sheet, same rules for pause, reduced motion and taps. Files: `art/lane.py`, `src/scene/street.ts`. Done when: a unit test over an hour of game time finds one at a time, the gaps and every visitor, and the pictures of each were looked at.
   - [ ] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`. Tints and small frames, no second lane picture, and signs, faces and HUD keep their contrast. Done when: a browser test changes hour and weather through a seeded save, and pictures of rain, frost and evening at 844×390 were compared with the style target.
   - [ ] [worker] Guests come up the lane for the last 2–3 s before their arrival tick and go away down it; whoever is refused at the door turns and walks away. Only drawing: the core, the save and the arrival tick do not change, and a reload in between shows nobody twice. Their looks load in time or they stand in the fallback. Files: `src/app/session.ts`, `BistroScene.ts`, `src/scene/street.ts`. Done when: browser tests follow one paying and one refused guest from lane to door and back, with the terrace too, and a pause holds them.
@@ -150,6 +150,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Hall and terrace lane patches load independently, including after works open.
-- Repaint peak is 95.98/96 MB including the reserved motion sheet; further art needs room in the budget.
-- `npm run check` was stopped after Vitest remained CPU-bound without reporting tests; content validation and both browser engines passed.
+- `src/scene/street.ts` has the parts and their clocks, `art.ts` `addLane` draws them, `art/lane.py` `moving_parts` models them. A new part is a `Part` with an `area` and `poses(age)`; pause, reduced motion, the screen, places and marks are then handled for it.
+- `-- street` renders the sheet in 70 s. It is 390×496 now. The packer stops above 512×512, so the visitors have to fit in what is left, or some frames must go.
+- The stream, the bridge and the chimney show only in the overview with the terrace. In the starting room the lane shows at the left edge, over the back wall and at the lower right.
+- The tree at (-1.4, 3.2) often stands still, as it is within 8 px of the counter; the one at (10.7, -2.4) never moves, because it grows into the bakery's eaves.
+- `window.__bistro.street()` gives each part's pose and what it lies under; `tests/e2e/street.spec.ts` uses it.
+- `npm run check` is not stuck when Vitest goes quiet: `simulation.test.ts` plays about 8 min of games in one worker. All 2189 tests passed in 506 s. Run it in the background and wait.

@@ -24,7 +24,7 @@ SHADOW = (0x41, 0x35, 0x2B)
 LIMIT = 2048
 GAP = 2
 ROOMS = ('room', 'room-large')
-# Reserve the whole moving sheet until the street animation is drawn.
+# The lane's moving sheet, `street`, may grow to this and is always counted whole.
 LANE_MOTION_PIXELS = 512 * 512
 # Units of the frame added under a figure's, or the soft edge of its shadow is cut in a straight line.
 FOOT_ROOM = 5
@@ -36,6 +36,27 @@ def home(sheet, dest=DEST):
 
 def rect(x, y, w, h):
     return dict(x=x, y=y, w=w, h=h)
+
+
+def haze(render, radius):
+    """A blur that lets no black in from the clear pixels."""
+    return render.convert('RGBa').filter(ImageFilter.GaussianBlur(radius)).convert('RGBA')
+
+
+def scenery(render, name):
+    """A moving part of the lane, as soft and pale as the picture under it. Smoke and the cloud's shadow are only a breath."""
+    if name == 'cloud':
+        shade = Image.new('RGBA', render.size, '#2F3C44')
+        shade.putalpha(render.getchannel('A').filter(ImageFilter.GaussianBlur(9)).point(lambda a: max(0, a - 6) * 0.24))
+        return shade
+    if name.startswith('smoke'):
+        render = haze(render, 2.5)
+        render.putalpha(render.getchannel('A').point(lambda a: max(0, a - 6) * 0.9))
+        return render
+    if name == 'laundry-line':
+        # Noise of the lawn that caught the shadow.
+        render.putalpha(render.getchannel('A').point(lambda a: max(0, a - 10) * 255 / 245))
+    return haze(ImageEnhance.Color(render).enhance(0.78), 0.55)
 
 
 def sprite(source, name, spec, animated=False, figure=False):
@@ -62,6 +83,8 @@ def sprite(source, name, spec, animated=False, figure=False):
         left, top, right, bottom = render.getbbox()
         if not left or not top or right == render.width or bottom == render.height:
             raise ValueError(f'Clipped picture: {path.name}')
+    if name in SHEETS['street']:
+        return scenery(render, name)
     if name == 'lane-hall':
         # A feathered crop of the same district, with the pear tree removed.
         alpha = Image.new('L', render.size)
@@ -130,7 +153,7 @@ def atlas(source, sheet, specs):
         width, height = image.size
         # A wide, airy piece like the garland is mostly empty, and the game cuts panels from edge to edge.
         # The game reads the top of a figure's trim to hang its marks just above it.
-        trim = sheet in ROOMS or sheet in ('decor', 'signals', 'stations', 'food', 'ware', 'terrace') or figure or sheet in ('lane-hall', 'lane-terrace')
+        trim = sheet in ROOMS or sheet in ('decor', 'signals', 'stations', 'food', 'ware', 'terrace') or figure or sheet in ('lane-hall', 'lane-terrace', 'street')
         left, top, right, bottom = image.getbbox() if trim else (0, 0, width, height)
         if sheet in ROOMS:  # even, for the mask at half the size
             left, top, right, bottom = left // 2 * 2, top // 2 * 2, (right + 1) // 2 * 2, (bottom + 1) // 2 * 2
@@ -145,11 +168,13 @@ def atlas(source, sheet, specs):
                 frame['hand'] = spec['hand']
 
     # Stations differ in height, and tallest first leaves the least air in their rows.
-    order = sorted(images, key=lambda name: -images[name].height) if sheet == 'stations' else list(images)
+    order = sorted(images, key=lambda name: -images[name].height) if sheet in ('stations', 'street') else list(images)
     width, height, points = layout([images[name].size for name in order], animated)
     for name, (x, y) in zip(order, points):
         image = images[name]
         frames[name]['frame'] = rect(x, y, *image.size)
+    if sheet == 'street' and max(width, height) > 512:
+        raise ValueError(f'The moving sheet is over 512×512: {width}×{height}')
     if height > LIMIT or (width > LIMIT and sheet not in ROOMS):
         raise ValueError(f'{sheet} exceeds the texture limit: {width}×{height}')
     page = Image.new('RGBA', (width, height))
@@ -194,7 +219,7 @@ def pack(source, dest):
                 # A little haze keeps the wall and the sprites in front of the street.
                 page = ImageEnhance.Color(page.convert('RGB') if sheet == 'lane' else page).enhance(0.78)
                 page = page.filter(ImageFilter.GaussianBlur(0.55))
-            page.save(staging / f'{sheet}.webp', quality=92 if sheet in ('lane', 'lane-hall', 'lane-terrace') else 85, method=6)
+            page.save(staging / f'{sheet}.webp', quality=92 if sheet in ('lane', 'lane-hall', 'lane-terrace', 'street') else 85, method=6)
             if sheet in ROOMS:
                 tint_mask(source, sheet, data).save(staging / f'{sheet}-mask.webp', quality=50, alpha_quality=70, method=6)
             (staging / f'{sheet}.json').write_text(json.dumps(data, separators=(',', ':')))
@@ -349,6 +374,8 @@ def check_sheets():
             room = max(room, pixels)
         elif sheet in LOOKS or sheet in ('regular', 'critic', 'oksana', 'taras'):
             guest_areas.append(pixels)
+        elif sheet == 'street':
+            assert pixels <= LANE_MOTION_PIXELS, sheet
         elif sheet not in PAGE_SHEETS:
             textures += pixels
         placed = []
@@ -380,7 +407,7 @@ def check_sheets():
     with Image.open(PAGE / 'hud.webp') as hud:
         textures += hud.width * hud.height
     text = 16 * 240 * 16 + 80 * 160 * 24
-    # The lane is counted above. Allow the whole sheet for its moving parts.
+    # The lane is counted above, and here the whole sheet its moving parts may grow to.
     memory = 4 * (textures + LANE_MOTION_PIXELS + sum(sorted(guest_areas, reverse=True)[:LOOK_LIMIT + 2]) + room + text)
     peak = memory + 4 * (room + masks)
     print(f'Art (WebP + JSON): {art / 1e6:.2f} / 9 MB')

@@ -7,7 +7,9 @@ import { LOOK_LIMIT } from '../content/looks';
 import { staff } from '../content/staff';
 import type { StoveSign } from '../core/heat';
 import { wholeRoom } from '../core/room';
+import type { Box } from './camera';
 import { project, view, type Point } from './iso';
+import { createStreet, type Cover } from './street';
 import { worldSize } from './profile';
 
 /** Pixels of a sheet for one unit of the world. */
@@ -69,80 +71,120 @@ export const GROUND = '#a0a488';
 /** Under the room and the terrace. */
 const LANE_DEPTH = -1;
 
+/** Fetches a picture past Phaser's loader, again and again until it arrives. Returns how to give up. */
+function fetchLate(name: string, arrived: (file: HTMLImageElement) => void) {
+  let file: HTMLImageElement | undefined, retry: number | undefined;
+  const load = () => {
+    const image = file = new Image();
+    image.onload = () => { file = undefined; arrived(image); };
+    image.onerror = () => { file = undefined; retry = window.setTimeout(load, ROOM_RETRY); };
+    image.src = urls.get(name)!;
+  };
+  load();
+  return () => {
+    window.clearTimeout(retry);
+    if (file) { file.onload = file.onerror = null; file.removeAttribute('src'); }
+  };
+}
+
+/** Where a frame of the lane lies in the world. All of them are rendered in the frame of the whole picture. */
+export function laneBox(id: string): Box {
+  const { foot, spriteSourceSize: { x, y, w, h } } = artPlace(id)!.frame;
+  const left = view.offsetX - foot[0] + x, top = view.offsetY - foot[1] + y;
+  return { left, top, right: left + w, bottom: top + h };
+}
+
 /**
  * The lane is only scenery. It comes by itself after the first drawn frame, past Phaser's loader, so
  * nothing waits for it: the game plays on over the plain ground until it arrives, or without it.
- * `shown` tracks whether the lane and the current room’s patch are both ready.
+ * `shown` tracks whether the lane, the current room’s patches and all that moves out there are ready.
  */
 export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const { textures } = scene, { events } = scene.game;
-  const key = sheetKey('lane');
-  const [footX, footY] = sheets.get('lane')!.frames.lane!.foot;
-  let base: Phaser.GameObjects.Image | undefined;
-  let baseFile: HTMLImageElement | undefined;
-  let baseRetry: number | undefined;
-  let dead = false;
-  const patches = (['lane-hall', 'lane-terrace'] as const).map((name, index) => {
-    const patchKey = sheetKey(name), crop = sheets.get(name)!.frames[name]!.spriteSourceSize;
-    let wanted = false, image: Phaser.GameObjects.Image | undefined, file: HTMLImageElement | undefined, retry: number | undefined;
-    const load = () => {
-      if (dead || !wanted || file || image) return;
-      if (textures.exists(patchKey)) {
-        image = scene.add.image(view.offsetX - footX + crop.x, view.offsetY - footY + crop.y, patchKey).setOrigin(0).setDepth(LANE_DEPTH + 0.01 + index * 0.01);
-        ready();
-        return;
-      }
-      file = new Image();
-      file.onload = () => {
-        const loaded = file!;
-        file = undefined;
-        if (dead || !wanted) return;
-        textures.addImage(patchKey, loaded);
-        load();
-      };
-      file.onerror = () => { file = undefined; retry = window.setTimeout(load, ROOM_RETRY); };
-      file.src = urls.get(name)!;
+  /** A picture that lies still, there while it is wanted. */
+  const layer = (name: string, depth: number) => {
+    const key = sheetKey(name);
+    let image: Phaser.GameObjects.Image | undefined, stop: (() => void) | undefined;
+    const add = () => {
+      const { left, top } = laneBox(name);
+      image = scene.add.image(left, top, key).setOrigin(0).setDepth(depth);
+      ready();
     };
     const clear = () => {
-      window.clearTimeout(retry);
-      if (file) { file.onload = file.onerror = null; file.removeAttribute('src'); file = undefined; }
-      image?.destroy(); image = undefined;
-      if (textures.exists(patchKey)) textures.remove(patchKey);
+      stop?.();
+      image?.destroy();
+      stop = image = undefined;
+      if (textures.exists(key)) textures.remove(key);
     };
     return {
-      sync(next: boolean) { if (wanted !== next) { wanted = next; if (wanted) load(); else clear(); } },
-      ready: () => !wanted || !!image,
+      sync(wanted: boolean) {
+        if (!wanted) { if (stop || image) clear(); }
+        else if (textures.exists(key)) { if (!image) add(); }
+        else stop ??= fetchLate(name, file => { stop = undefined; textures.addImage(key, file); add(); });
+      },
+      ready: () => !!image,
       clear,
     };
-  });
-  const ready = () => shown(!!base && patches.every(patch => patch.ready()));
-  const load = () => {
-    if (dead) return;
-    if (textures.exists(key)) {
-      base = scene.add.image(view.offsetX - footX, view.offsetY - footY, key).setOrigin(0).setDepth(LANE_DEPTH);
-      ready();
-      return;
-    }
-    baseFile = new Image();
-    baseFile.onload = () => { textures.addImage(key, baseFile!); baseFile = undefined; load(); };
-    baseFile.onerror = () => { baseFile = undefined; baseRetry = window.setTimeout(load, ROOM_RETRY); };
-    baseFile.src = urls.get('lane')!;
   };
+  const base = layer('lane', LANE_DEPTH);
+  const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, LANE_DEPTH + 0.01 * (i + 1)) }));
+
+  const street = createStreet(laneBox), streetKey = sheetKey('street');
+  let moving: Phaser.GameObjects.Image[][] | undefined, stopStreet: (() => void) | undefined;
+  const placeStreet = () => street.parts.forEach(({ poses, age }, i) => poses(age).forEach(({ frame, x, y, angle, scale, alpha }, j) => {
+    const image = moving![i]![j]!;
+    if (image.frame.name !== frame) setLaneFrame(image, frame);
+    image.setPosition(x, y).setRotation(angle).setScale(scale).setAlpha(alpha);
+  }));
+  /** Turned and scaled round the middle of what is drawn, not of the lane. */
+  const setLaneFrame = (image: Phaser.GameObjects.Image, frame: string) => {
+    const { spriteSourceSize: { x, y, w, h }, sourceSize } = artPlace(frame)!.frame;
+    return image.setFrame(frame).setOrigin((x + w / 2) / sourceSize.w, (y + h / 2) / sourceSize.h);
+  };
+  const addStreet = () => {
+    const add = (frame: string, depth: number) => setLaneFrame(scene.add.image(0, 0, streetKey, frame), frame).setDepth(LANE_DEPTH + 0.1 + depth);
+    const line = laneBox('laundry-line');
+    const images = street.parts.map(({ id, poses, age }, i) => {
+      if (id === 'laundry') add('laundry-line', 0.01 * i - 0.001).setPosition((line.left + line.right) / 2, (line.top + line.bottom) / 2);
+      return poses(age).map(({ frame }) => add(frame, 0.01 * i));
+    });
+    moving = images;
+    placeStreet();
+    ready();
+  };
+  const loadStreet = () => {
+    if (moving || stopStreet || !base.ready()) return;
+    stopStreet = fetchLate('street', file => { textures.addAtlas(streetKey, file, sheets.get('street')!); addStreet(); });
+  };
+
+  const ready = () => {
+    loadStreet();
+    shown(base.ready() && !!moving && patches.every(({ wanted, layer }) => !wanted || layer.ready()));
+  };
+  const load = () => base.sync(true);
   events.once('postrender', load);
   return {
     sync(wantHall: boolean, wantTerrace: boolean) {
-      patches[0]!.sync(wantHall);
-      patches[1]!.sync(wantTerrace);
+      [wantHall, wantTerrace].forEach((wanted, i) => {
+        patches[i]!.wanted = wanted;
+        patches[i]!.layer.sync(wanted);
+      });
       ready();
     },
+    /** Moves the street on to this time of the game. Without a call it stands still. */
+    move(now: number, seen: Box, covered: readonly Cover[]) {
+      if (!moving) return;
+      street.step(now, seen, covered);
+      placeStreet();
+    },
+    street: () => moving ? street.parts : [],
     destroy() {
-      dead = true;
       events.off('postrender', load);
-      window.clearTimeout(baseRetry);
-      if (baseFile) { baseFile.onload = baseFile.onerror = null; baseFile.removeAttribute('src'); }
-      base?.destroy();
-      patches.forEach(patch => patch.clear());
-      if (textures.exists(key)) textures.remove(key);
+      stopStreet?.();
+      moving?.flat().forEach(image => image.destroy());
+      moving = undefined;
+      if (textures.exists(streetKey)) textures.remove(streetKey);
+      for (const { clear } of [base, ...patches.map(({ layer }) => layer)]) clear();
     },
   };
 }

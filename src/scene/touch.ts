@@ -61,6 +61,8 @@ export function silhouette(image: Phaser.GameObjects.Image) {
   return image.flipX ? polygon.reverse() : polygon;
 }
 
+export const corners = ({ left, right, top, bottom }: Box): Point[] => [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }];
+
 export function bounds(points: Point[]): Box {
   return {
     left: Math.min(...points.map(p => p.x)), right: Math.max(...points.map(p => p.x)),
@@ -68,8 +70,8 @@ export function bounds(points: Point[]): Box {
   };
 }
 
-/** Distance to a convex polygon, zero inside. Work in CSS pixels so the margin never zooms. */
-function distanceSquared(points: Point[], x: number, y: number) {
+/** Distance to a convex polygon, zero inside. The picker works in CSS pixels so that its margin never zooms. */
+export function distanceSquared(points: Point[], x: number, y: number) {
   let inside = true, nearest = Infinity;
   for (let i = 0; i < points.length; i++) {
     const a = points[i], b = points[(i + 1) % points.length];

@@ -295,3 +295,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 hall lane patch: real phone checks remain pending; the renderer choice stays provisional.
 
 - T61 terrace lane patch: real phone checks remain pending; the renderer choice stays provisional.
+
+- T61 quiet movement: on both phones look that trees, smoke, laundry and the cloud's shadow are noticed only when looked for, and that the frame rate holds; desktop engines only.
