@@ -1,9 +1,10 @@
 import { allDishes } from '../../src/content/dishes';
 import { createGameState } from '../../src/core/state';
+import { weatherOf } from '../../src/core/district';
 import { lookOf } from '../../src/content/looks';
-import { wholeRoom } from '../../src/core/room';
+import { roomOf, wholeRoom } from '../../src/core/room';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
-import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
+import { cameraSettled, expect, resumeWithLooks, seedSave, test, waitForLane } from './fixtures';
 import type { Page } from '@playwright/test';
 
 /** Places of the kitchen that are off the screen in part or lie under a button or a panel. */
@@ -15,6 +16,40 @@ const cutPlaces = (page: Page) => page.evaluate(() => {
       || hud.some(box => place.left < box.right - 1 && box.left < place.right - 1 && place.top < box.bottom - 1 && box.top < place.bottom - 1);
   });
 });
+
+// Keep all four construction states visible for the lane-patch review, including the
+// two independent expansions. Wait for the asynchronously loaded lane before capture.
+for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
+  for (const [name, built] of [
+    ['starting', []], ['large', ['larger-hall']],
+    ['terrace-only', ['terrace']], ['large-terrace', ['larger-hall', 'terrace']],
+  ] as const) {
+    test(`lane ${name} at ${width}×${height}`, async ({ page }, info) => {
+      const flags: readonly string[] = built;
+      await page.setViewportSize({ width, height });
+      let seed = 1;
+      while (weatherOf(seed, 8).id !== 'clear') seed++;
+      const fresh = createGameState(seed);
+      fresh.day = 8;
+      const state = awaitEggs(fresh, 2);
+      state.built = [...built];
+      state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+      state.activeCharacterId = 'hero-2';
+      Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
+      await page.goto('/?renderer=canvas');
+      await seedSave(page, state);
+      await page.reload();
+      await resumeWithLooks(page, state.guests.length);
+      const note = page.getByRole('note').getByRole('button');
+      if (await note.isVisible()) await note.tap();
+      await waitForLane(page);
+      await cameraSettled(page);
+      await expect.poll(() => page.evaluate(() => window.__bistro!.rooms!())).toContain(flags.includes('larger-hall') ? 'room-large' : 'room');
+      await expect.poll(() => page.evaluate(() => window.__bistro!.terrace!())).toBe(flags.includes('terrace') ? 'terrace' : null);
+      await page.screenshot({ path: info.outputPath(`lane-${name}.png`) });
+    });
+  }
+}
 
 for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
   for (const room of ['hall', 'terrace'] as const) {
