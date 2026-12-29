@@ -65,7 +65,8 @@
 .ui-button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .ui-icon-button { width: 44px; padding: 0; font-size: 18px; }
 .ui-chip { display: inline-flex; align-items: center; gap: var(--space-1); font: 400 calc(17px * var(--text-scale, 1))/1 var(--heading); white-space: nowrap; }
-.ui-meter { display: block; flex: none; height: 4px; overflow: hidden; border-radius: 2px; background: #5b676d; }
+/* The fill is 3:1 on the track, also the red one. */
+.ui-meter { display: block; flex: none; height: 4px; overflow: hidden; border-radius: 2px; background: #465258; }
 .ui-meter i { display: block; height: 100%; background: var(--gold); }
 .ui-card {
   padding: var(--space-2) var(--space-3);
@@ -79,7 +80,7 @@
   margin: 0;
   padding: var(--space-2);
   width: min(380px, 100% - var(--safe-left) - var(--safe-right) - 16px);
-  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 120px);
+  max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 64px);
   border: 1px solid #85664d;
   border-radius: var(--radius);
   background: var(--paper);

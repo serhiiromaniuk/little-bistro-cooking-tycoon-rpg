@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useDishOf } from './familyBook';
 import { findOperation } from '../content/operations';
-import { Button } from './parts';
+import { Button, IconButton } from './parts';
 import { createStroke } from './stroke';
 
 /** Hand work at a station. It is shown only while a task is manual (TR §3.3, T11). */
@@ -45,6 +45,6 @@ export function TaskPanel({ operationId, dishId, plating, progress, swipePx, str
       onLostPointerCapture={(event) => gesture.current.cancel(event.pointerId)}
       onClick={(event) => { if (event.detail === 0 && !paused) stroke(); }}
     >{prompt}{dish && `: ${dish}`}</Button>
-    {dishwasher && <Button className="dishwasher-action" disabled={paused} onClick={dishwasher}>Запустити посудомийку</Button>}<div className="task-actions"><Button tone="main" onClick={letWork}>Хай робить сам</Button><Button onClick={cancel}>Скасувати</Button></div>
+    {dishwasher && <Button className="dishwasher-action" disabled={paused} onClick={dishwasher}>Запустити посудомийку</Button>}<div className="task-actions"><Button tone="main" onClick={letWork}>Хай робить сам</Button><IconButton label="Скасувати" onClick={cancel}>✕</IconButton></div>
   </section>;
 }

@@ -21,7 +21,7 @@ export function PlacesPanel({ places, activeHero, selectHero, said, switchPrompt
     list.current?.querySelector<HTMLButtonElement>(`[data-place="${tapped.current}"]`)?.focus();
     run();
   };
-  return <Panel trapFocus className="places-panel" title="Місця й дії" close={close}>
+  return <Panel className="places-panel" title="Місця й дії" close={close}>
     <div className="places-heroes">{(['hero-1', 'hero-2'] as const).map(id =>
       <Button key={id} aria-pressed={activeHero === id} onClick={() => selectHero(id)}>{heroRoles[id].name} · {activeHero === id ? 'Обрано' : 'Обрати'}</Button>)}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { callCue, IDLE_CUES } from '../content/cues';
 import { agree, findDish } from '../content/dishes';
 import { heroRoles } from '../content/heroes';
@@ -26,6 +26,20 @@ function watchSmallScreen(changed: () => void) {
   const query = matchMedia(SMALL_SCREEN);
   query.addEventListener('change', changed);
   return () => query.removeEventListener('change', changed);
+}
+function watchSize(changed: () => void) {
+  window.addEventListener('resize', changed);
+  return () => window.removeEventListener('resize', changed);
+}
+/** How many of `most` the screen has room for: one fewer while `fits` says no, and all again when `key` changes. */
+function useFitting(most: number, key: string, fits: () => boolean) {
+  const [fitted, setFitted] = useState({ key, count: most });
+  const count = fitted.key === key ? fitted.count : most;
+  useLayoutEffect(() => {
+    const next = count > 1 && !fits() ? count - 1 : count;
+    if (next !== count || fitted.key !== key) setFitted({ key, count: next });
+  });
+  return count;
 }
 const emptyKitchen: Kitchen = { tickets: [], hands: [null, null], pass: [], step: null, miraStep: null, shelve: null };
 const emptyQueue: Queue = { queued: null, options: [] };
@@ -79,7 +93,9 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
 
   // In a rush the first three stay within reach. The list always follows the live offers.
   const actions: ((full: boolean) => ReactNode)[] = [];
+  const labels: string[] = [];
   function action(key: string, label: string, run: (button: HTMLButtonElement) => void, name = label, tone: 'quiet' | 'danger' = 'quiet') {
+    labels.push(label);
     actions.push(full => <Button key={key} className={key} tone={tone} aria-label={name} disabled={paused}
       onClick={event => { close(); run(event.currentTarget); }}>{full ? name : label}</Button>);
   }
@@ -95,21 +111,29 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
   }
   if (queue.queued) action('queue-button queued', `Далі: ${job(queue.queued).short} ✕`, cancelQueued, `Прибрати з черги: ${job(queue.queued).full}`);
   for (const option of queue.options) action(`queue-button ${option.targetId}`, `+ ${job(option).short}`, () => queueTask(option), `Потім: ${job(option).full}`);
-  const more = actions.length > 3;
+  // With large text and safe edges a small phone has no room for the third action or ticket: it waits behind «+N».
+  const root = useRef<HTMLDivElement>(null);
+  const size = useSyncExternalStore(watchSize, () => `${innerWidth}x${innerHeight}`, () => '');
+  const rect = (selector: string) => root.current!.querySelector(selector)?.getBoundingClientRect();
+  // Lev's hours widen his portrait, so they count too.
+  const inline = useFitting(3, [size, largeText, !!cook, ...labels].join(), () => !actions.length || rect('.hud-actions')!.left >= rect('.hud-bottom > :last-child')!.right + 4);
+  const ticketKey = [size, largeText, ...kitchen.tickets.map(ticket => `${ticket.id} ${ticket.call?.words ?? ticket.next}`)].join();
+  const shownTickets = useFitting(TICKETS_SHOWN, ticketKey, () => (rect('.tickets')?.bottom ?? 0) <= rect('.hud-bottom')!.top);
+  const more = actions.length > inline;
   useEffect(() => {
     if ((!more && panel === 'actions') || (!repair && panel === 'repair')) close();
   }, [more, panel, repair]);
   const actionsOpen = panel === 'actions' && more && !paused;
   const ticket = typeof panel === 'object' && panel ? kitchen.tickets.find(({ id }) => id === panel.orderId) : undefined;
-  const ordersOpen = panel === 'orders' && kitchen.tickets.length > TICKETS_SHOWN && !paused;
+  const ordersOpen = panel === 'orders' && kitchen.tickets.length > shownTickets && !paused;
   // An order that is gone takes its panel with it.
-  const gone = (typeof panel === 'object' && !!panel && !ticket) || (panel === 'orders' && kitchen.tickets.length <= TICKETS_SHOWN);
+  const gone = (typeof panel === 'object' && !!panel && !ticket) || (panel === 'orders' && kitchen.tickets.length <= shownTickets);
   useEffect(() => { if (gone) close(); }, [gone]);
   // A step is said once: the first ticket has it in full, so Lev's portrait does not repeat it cut short.
   const first = kitchen.tickets[0];
   const onTicket = first ? first.call?.words ?? first.next : null;
   // A full column sends the talk behind the top line: three tickets fill it, two with large text, where a hint counts as one.
-  const storyInColumn = kitchen.tickets.length > 0 && kitchen.tickets.length < (largeText ? 2 : TICKETS_SHOWN);
+  const storyInColumn = kitchen.tickets.length > 0 && kitchen.tickets.length < (largeText ? 2 : shownTickets);
   const rating = starsText(reputation);
   const day = `День ${gameClock.day}`;
   // The board's chooser is no part of the list, so the list makes way for it.
@@ -126,7 +150,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     : !task && hintCard;
   // The portrait to tap before anything in the room.
   const called = switchPrompt ?? kitchen.called;
-  return <div className="hud" data-compact={compact || undefined} aria-label="Ігрова панель">
+  return <div ref={root} className="hud" data-compact={compact || undefined} aria-label="Ігрова панель">
     <div className="hud-top">
       <Button className="hud-info" aria-expanded={shiftOpen} disabled={paused} onClick={event => open('day', event.currentTarget)}
         aria-label={`${day}${clock ? `, ${clock}` : ''}. Каса: ${money(cash)}. Рейтинг: ${rating}`}>
@@ -178,14 +202,14 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     })}<Button onClick={toggleOverview} aria-pressed={overview}>Огляд</Button>
     </div>
     <div className="hud-actions">
-      {actions.slice(0, 3).map(render => render(false))}
-      {more && <Button className="more-actions" disabled={paused} aria-expanded={actionsOpen} onClick={event => open('actions', event.currentTarget)}>+{actions.length - 3}</Button>}
+      {actions.slice(0, inline).map(render => render(false))}
+      {more && <Button className="more-actions" aria-label={`Ще дій: ${actions.length - inline}`} disabled={paused} aria-expanded={actionsOpen} onClick={event => open('actions', event.currentTarget)}>+{actions.length - inline}</Button>}
     </div>
     {actionsOpen && <Panel className="actions-panel" title="Дії" close={close}>{actions.map(render => render(true))}</Panel>}
     {/* Where the work panel opens, for the camera to leave free beforehand. */}
     <div className="panel-spot" />
-    {/* The chooser takes the place of the hand work; a pause covers both. */}
-    {prep && !paused ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
+    {/* The chooser takes the place of the hand work; a pause covers both. It takes the focus, which it can only once the list has gone. */}
+    {prep && !paused && !placesOpen ? <PrepPanel {...prep} /> : task && <TaskPanel {...task} paused={paused} />}
     {shiftOpen && <ShiftPanel day={gameClock.day} serviceEnd={serviceEnd === undefined ? null : timeText(serviceEnd)} served={served} lost={lost} pass={kitchen.pass.length} stopList={stopList} notices={alert?.reasons ?? []} shift={shift} story={storyInColumn ? null : story} close={close} places={() => setPanel('places')} />}
     {placesOpen && <PlacesPanel places={places} activeHero={activeHero} selectHero={selectHero} said={said} switchPrompt={switchPrompt} shelve={kitchen.shelve ? shelveAndTake : null}
       close={() => { close(); requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('.hud-info')?.focus()); }} />}
@@ -193,7 +217,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
     {ordersOpen && <OrdersPanel tickets={kitchen.tickets} open={orderId => open({ orderId })} close={close} />}
     {repairOpen && <RepairPanel {...repair} close={close} />}
     <div className="side-column">
-      {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} open={(orderId, button) => open({ orderId }, button)} showAll={button => open('orders', button)} />}
+      {kitchen.tickets.length > 0 && <OrderTickets tickets={kitchen.tickets} shown={shownTickets} open={(orderId, button) => open({ orderId }, button)} showAll={button => open('orders', button)} />}
       {story && storyInColumn && <details className="compact-story"><summary>Розмова</summary>{story}</details>}
     </div>
     <div className="talk"><div className="toast-story">{story}</div></div>

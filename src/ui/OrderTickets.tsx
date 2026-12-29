@@ -14,7 +14,7 @@ const stateNames: Record<TicketState, string> = {
 };
 /** An order can be refused until its dish is served. */
 const refusable: ReadonlySet<TicketState> = new Set<TicketState>(['waiting', 'prepared', 'cooking', 'ready', 'pass']);
-/** The column holds this many whole tickets; the rest wait behind «+N». */
+/** The column holds at most this many whole tickets; the rest wait behind «+N». */
 export const TICKETS_SHOWN = 3;
 
 /** The words of one ticket, for the card, the list and the panel. */
@@ -34,11 +34,11 @@ function describe(ticket: Ticket, found: Dish) {
 }
 
 /** The column: number, dish picture, table and patience. Only the first also says its next step or its reason. */
-export function OrderTickets({ tickets, open, showAll }: { tickets: readonly Ticket[]; open: (orderId: string, button: HTMLButtonElement) => void; showAll: (button: HTMLButtonElement) => void }) {
+export function OrderTickets({ tickets, shown, open, showAll }: { tickets: readonly Ticket[]; shown: number; open: (orderId: string, button: HTMLButtonElement) => void; showAll: (button: HTMLButtonElement) => void }) {
   const dishOf = useDishOf();
-  const more = tickets.length - TICKETS_SHOWN;
+  const more = tickets.length - shown;
   return <ul className="tickets" aria-label="Замовлення">
-    {tickets.slice(0, TICKETS_SHOWN).map((ticket, index) => {
+    {tickets.slice(0, shown).map((ticket, index) => {
       const { id, dishId, state, number, patience, call, next } = ticket;
       const { label, spoken, table, impatient } = describe(ticket, dishOf(dishId)!);
       return <li key={id} className={`ticket ticket-${state}${impatient ? ' ticket-impatient' : ''}${index === 0 ? ' ticket-first' : ''}`} aria-label={label}>
@@ -92,12 +92,12 @@ export function TicketPanel({ ticket, close, refuse, prioritize, warn }: { ticke
     {canRefuse && <div className="ticket-buttons">
       {confirming
         // «Ні» takes the place of «Відмовити», so a double tap refuses nobody.
-        ? <><Button tone="danger" className="ticket-confirm" onClick={() => act(refuse)}>Так, відмовити</Button><Button className="ticket-refuse" onClick={() => setConfirming(false)}>Ні</Button></>
+        ? <><Button tone="danger" className="ticket-confirm" onClick={() => act(refuse)}>Так, відмовити</Button><Button key="refuse" className="ticket-refuse" onClick={() => setConfirming(false)}>Ні</Button></>
         : <>
           <Button className="ticket-first-button" disabled={number === 1} onClick={() => act(prioritize)}>Першим</Button>
           {/* Stays in its place, disabled, while Mira is on the way. */}
           {(warning === 'offer' || warning === 'going') && <Button className="ticket-warn" disabled={warning === 'going'} onClick={() => act(warn)}>{warning === 'going' ? 'Міра йде' : 'Попередити'}</Button>}
-          <Button className="ticket-refuse" onClick={() => setConfirming(true)}>Відмовити</Button>
+          <Button key="refuse" className="ticket-refuse" onClick={() => setConfirming(true)}>Відмовити</Button>
         </>}
     </div>}
   </Panel>;

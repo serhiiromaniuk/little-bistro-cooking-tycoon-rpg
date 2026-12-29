@@ -103,7 +103,7 @@ Greetings, orders, handoffs and payments end in the core at once. `session.ts` t
 
 In the room a patience bar sits just over a seated guest's head; over somebody on their feet (line, way, till) it is smaller and shows only below half. Bars that would overlap are stacked.
 
-More orders or actions than three show as «+2», and one tap opens the full list. A critical alert stays visible during hand work.
+More orders or actions than three show as «+2», and one tap opens the full list. Where a third one would reach the portraits (large text with safe edges on a small phone), it waits behind «+N» too. A critical alert stays visible during hand work.
 
 **Removed from the permanent screen:** station signs, ware signs, the captions over the staff, «Видача n/m», today's served and lost, prices, the «Увага» box, «Назад» (moves to pause), «Без підказок» (already in pause).
 

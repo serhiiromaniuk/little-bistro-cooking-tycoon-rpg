@@ -92,7 +92,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first: 10
   - [x] [worker] Keep keyboard focus inside pause and return it to the opener.
   - [x] [worker] A whole day by keyboard.
   - [x] [worker] Check pause controls at both sizes and text sizes with safe edges.
-  - [ ] [worker] Check the shift screen and its panels at both sizes and text sizes with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
+  - [x] [worker] Check the shift screen and its panels at both sizes and text sizes with safe edges: contrast, 44×44 controls, clipping, focus return, spoken names and Ukrainian only (RL 5, RL 6).
   - [ ] [worker] Complete pause accessibility checks for all text, controls, comics and hints, including contrast, clipping, spoken names and Ukrainian only (RL 6).
   - [ ] [worker] Merge repeated browser tests without leaving behavior untested. The suite has 670 tests and takes 30 minutes; the slowest files are `first-day`, `one-food`, `room-signals`, `viewport` (64 tests), `touch`, `tickets`, `fullscreen` (37). Reach at most 20 minutes and name the merges in the commit.
 
@@ -149,9 +149,11 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Pause access spec covers basic controls, simulated safe edges and large text in Chromium and WebKit; the remaining pause content and shift panels need the follow-up audits above.
+- `shift-access.spec.ts` (16 runs, 1.2 min) audits the shift screen and panels; its `faults` fits the pause and comics audit too.
+- The HUD measures itself: with no room, a third ticket or action waits behind «+N» (`useFitting`).
+- Playwright filters match the whole path, so `cooking` runs every spec: pass `tests/e2e/<name>.spec.ts`.
 - `keyboard-day.spec.ts` adds eight full-day runs; count them in the browser-suite merge.
-- A new overlay takes `trapTab`; a new screen needs `useKeptFocus` in `ui/parts.tsx`.
+- `Panel` keeps Tab inside; another overlay takes `trapTab`, a new screen needs `useKeptFocus` (`ui/parts.tsx`).
 - Under `page.clock`, animation frames run only when the test advances the clock.
 - Portrait cues live in `content/cues.ts`; HUD growth can break `shift-hud` or `tickets` at 667×320.
 - `seedSave` of an invalid state shows the harness menu; call `awaitEggs` after setting the day.

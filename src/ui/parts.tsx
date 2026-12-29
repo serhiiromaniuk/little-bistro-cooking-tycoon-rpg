@@ -27,7 +27,7 @@ export function Card({ children }: { children: ReactNode }) {
 /** Tab and Shift+Tab go round inside what covers the screen, never to what lies behind it. */
 export function trapTab(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== 'Tab') return;
-  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), [tabindex="0"]')];
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), summary, select:not(:disabled), input:not(:disabled), [tabindex="0"]')];
   const first = controls[0], last = controls.at(-1);
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -62,8 +62,8 @@ export function useKeptFocus(root: RefObject<HTMLElement | null>) {
   }, [root]);
 }
 
-/** Native modal focus and return, with the room still visible around the paper. */
-export function Panel({ title, className, close, children, trapFocus = false }: { title: string; className: string; close: () => void; children: ReactNode; trapFocus?: boolean }) {
+/** Native modal focus and return, with the room still visible around the paper. Tab goes round inside it. */
+export function Panel({ title, className, close, children }: { title: string; className: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -73,7 +73,7 @@ export function Panel({ title, className, close, children, trapFocus = false }: 
   return <dialog ref={dialog} className={`ui-panel ${className}`} aria-label={title} onCancel={close}
     onKeyDown={event => {
       if (event.key === 'Escape') close();
-      if (trapFocus) trapTab(event);
+      trapTab(event);
     }}
     onClick={event => {
       if (event.target !== event.currentTarget) return;

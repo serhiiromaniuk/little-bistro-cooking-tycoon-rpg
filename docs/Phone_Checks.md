@@ -249,3 +249,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T59 pause keyboard focus was checked in browser emulation; a real-phone check remains pending.
 
 - T59 pause large text and safe edges: browser emulation only; check both phones, renderer provisional.
+
+- T59 shift screen and panels: large text and safe edges were checked with 20 px insets set by hand in desktop Chromium and WebKit; on both phones check that tickets, portraits and actions do not overlap and every panel scrolls to its end.

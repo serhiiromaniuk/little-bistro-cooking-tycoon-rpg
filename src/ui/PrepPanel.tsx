@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react';
 import { useDishOf } from './familyBook';
+import { trapTab } from './parts';
 import { money } from '../content/money';
 import type { PrepOffer } from '../app/session';
 import { portionSwapTexts } from './swaps';
@@ -13,8 +15,13 @@ const seconds = (value: number) => `${value.toLocaleString('uk-UA')}\u00a0с`;
 /** The board's chooser (TR §3.3 «T25 prep»): which dish to prepare ahead, how many and at what price. */
 export function PrepPanel({ offer, choose, change, confirm, close }: PrepChooser) {
   const dishOf = useDishOf();
+  const root = useRef<HTMLElement>(null);
+  useEffect(() => { root.current!.querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.focus(); }, []);
   const { dishes, dishId, portions, freePlaces, more, costMinor, handSeconds, lastDay, refusal, swapped } = offer;
-  return <section className="prep-panel" role="dialog" aria-label="Заготовка">
+  return <section ref={root} className="prep-panel" role="dialog" aria-label="Заготовка" onKeyDown={event => {
+    if (event.key === 'Escape') close();
+    trapTab(event);
+  }}>
     <div className="prep-dishes">
       <h2>Нарізати наперед</h2>
       {dishes.map(id => <button type="button" key={id} aria-pressed={id === dishId} onClick={() => choose(id)}><HudIcon of="dish" id={id} />{dishOf(id)!.name}</button>)}

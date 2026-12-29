@@ -141,7 +141,7 @@ for (const [width, height, limit, minimum] of [[844, 390, 18, 36], [667, 320, 26
     await page.touchscreen.tap(entrance.x, entrance.y);
     const actions = page.locator('.hud-actions');
     await expect(actions.locator('.queue-button')).toHaveCount(3);
-    const more = actions.getByRole('button', { name: '+2' });
+    const more = actions.getByRole('button', { name: 'Ще дій: 2' });
     await more.tap();
     const list = page.getByRole('dialog', { name: 'Дії' });
     await expect(list.locator('.queue-button')).toHaveCount(5);
