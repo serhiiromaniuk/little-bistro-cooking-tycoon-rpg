@@ -369,6 +369,18 @@ def cat(sitting=False):
     return list(set(bpy.context.collection.objects) - before)
 
 
+def sparrows():
+    """A pair of brown sparrows perched on the stone coping."""
+    before = set(bpy.context.collection.objects)
+    for x, y in ((14.6, 0.0), (14.6, 0.48)):
+        ball((x, -y, 0.22), 0.13, '#82634C', scale=(0.8, 1.3, 0.8))
+        ball((x, -y - 0.12, 0.30), 0.09, '#A57F5B')
+        ball((x + 0.05, -y - 0.18, 0.31), 0.018, '#302A26')
+        ball((x, -y - 0.22, 0.28), 0.035, '#D1AE77', scale=(0.7, 1.3, 0.6))
+        ball((x, -y + 0.16, 0.20), 0.07, '#69503D', scale=(0.5, 1.8, 0.4))
+    return list(set(bpy.context.collection.objects) - before)
+
+
 def moving_parts(waves):
     """
     Builds the district once with all that moves in it. Yields the name of each frame of the `street` sheet, the
@@ -387,3 +399,4 @@ def moving_parts(waves):
     yield 'cloud', cloud(), False, []
     yield 'cat-walk', cat(), False, []
     yield 'cat-sit', cat(True), False, []
+    yield 'sparrows', sparrows(), False, []

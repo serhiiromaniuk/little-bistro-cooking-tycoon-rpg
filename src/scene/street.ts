@@ -103,32 +103,37 @@ export const streetParts = (boxOf: FrameBox): Part[] => [
   ...glints, ...Array.from({ length: CROWNS }, (_, i) => crown(i, boxOf(`crown-${i + 1}`))), laundry(boxOf), smoke, cloud(boxOf),
 ];
 
-/** One cat visits the stone coping at a time. Gaps are 20–60 seconds of the street clock. */
-function cat(boxOf: FrameBox, random: () => number): Part {
+/** One visitor at a time, with 20–60 seconds between visits on the street clock. */
+function visitors(boxOf: FrameBox, random: () => number): Part {
   const from = spot(14.6, -1.5, 0.05), to = spot(14.6, 2.5, 0.05);
   const origin = middle(boxOf('cat-walk'));
   const dx = origin.x - spot(14.6, 2, 0.05).x, dy = origin.y - spot(14.6, 2, 0.05).y;
-  const box = boxOf('cat-walk'), sit = boxOf('cat-sit');
-  const radius = Math.max(box.right - box.left, box.bottom - box.top, sit.right - sit.left, sit.bottom - sit.top);
-  const visits: number[] = [];
+  const birds = middle(boxOf('sparrows'));
+  const radius = Math.max(...['cat-walk', 'cat-sit', 'sparrows'].map(frame => {
+    const box = boxOf(frame); return Math.max(box.right - box.left, box.bottom - box.top);
+  }));
+  const visits: { start: number; kind: 'cat' | 'sparrows' }[] = [];
   const duration = 160;
   const extend = (age: number) => {
-    while (!visits.length || visits[visits.length - 1]! + duration < age) {
-      visits.push((visits.length ? visits[visits.length - 1]! + duration : 0) + 200 + 400 * random());
+    while (!visits.length || visits[visits.length - 1]!.start + duration < age) {
+      const start = (visits.length ? visits[visits.length - 1]!.start + duration : 0) + 200 + 400 * random();
+      visits.push({ start, kind: random() < 0.5 ? 'cat' : 'sparrows' });
     }
   };
   return {
-    id: 'cat',
-    area: { left: Math.min(from.x, to.x) + dx - radius, right: Math.max(from.x, to.x) + dx + radius,
-      top: Math.min(from.y, to.y) + dy - radius, bottom: Math.max(from.y, to.y) + dy + radius },
+    id: 'visitors',
+    area: { left: Math.min(from.x + dx, to.x + dx, birds.x - 40) - radius, right: Math.max(from.x + dx, to.x + dx, birds.x + 40) + radius,
+      top: Math.min(from.y + dy, to.y + dy, birds.y - 35) - radius, bottom: Math.max(from.y + dy, to.y + dy, birds.y) + radius },
     poses: age => {
       extend(age);
-      const start = visits.find(t => age >= t && age < t + duration);
-      const elapsed = start === undefined ? 0 : age - start;
+      const visit = visits.find(v => age >= v.start && age < v.start + duration);
+      const elapsed = visit ? age - visit.start : 0;
       const share = elapsed < 50 ? elapsed / 50 : elapsed < 110 ? 1 : (160 - elapsed) / 50;
+      const alpha = visit ? Math.max(0, fade(elapsed / duration, 0.05)) : 0;
+      if (visit?.kind === 'sparrows') return [{ frame: 'sparrows', x: birds.x - 30 * (1 - share), y: birds.y - 25 * (1 - share), angle: 0, scale: 1, alpha }];
       return [{ frame: elapsed >= 50 && elapsed < 110 ? 'cat-sit' : 'cat-walk',
         x: from.x + dx + (to.x - from.x) * share, y: from.y + dy + (to.y - from.y) * share,
-        angle: 0, scale: 1, alpha: start === undefined ? 0 : Math.max(0, fade(elapsed / duration, 0.05)) }];
+        angle: 0, scale: 1, alpha }];
     },
   };
 }
@@ -160,7 +165,7 @@ const START = 40;
  * it, and goes on from there, so nothing ever jumps. A caller who does not `step` holds the whole street still.
  */
 export function createStreet(boxOf: FrameBox, random: () => number = Math.random) {
-  const parts = [...streetParts(boxOf), cat(boxOf, random)].map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'cat' ? 0 : START }));
+  const parts = [...streetParts(boxOf), visitors(boxOf, random)].map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'visitors' ? 0 : START }));
   let last: number | undefined;
   return {
     parts,

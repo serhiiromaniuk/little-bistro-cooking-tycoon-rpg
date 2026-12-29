@@ -104,7 +104,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Add the terrace lane patch, routing the lane around the deck and removing every tree, bed and bush that would show through either floor.
   - [x] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for.
   - [x] [worker] A cat visits the wall, walks and sits at random intervals.
-  - [ ] [worker] Add sparrows, a cyclist, a neighbour with a basket and a shutter to the rare visitor schedule, one at a time every 20–60 s using scene random numbers. Same sheet and rules for pause, reduced motion and taps; test an hour for gaps, exclusivity and every visitor, and look at each picture.
+  - [x] [worker] Add sparrows to the cat's rare visitor schedule, one at a time every 20–60 s using scene random numbers.
+  - [ ] [worker] Add a cyclist and a neighbour with a basket to the shared rare visitor schedule, using the same sheet and rules for pause, reduced motion and taps; test an hour for gaps, exclusivity and every visitor, and look at each picture.
+  - [ ] [worker] Add a shutter to the shared rare visitor schedule, using the same sheet and rules for pause, reduced motion and taps; test an hour for gaps, exclusivity and every visitor, and look at its picture.
   - [ ] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`. Tints and small frames, no second lane picture, and signs, faces and HUD keep their contrast. Done when: a browser test changes hour and weather through a seeded save, and pictures of rain, frost and evening at 844×390 were compared with the style target.
   - [ ] [worker] Guests come up the lane for the last 2–3 s before their arrival tick and go away down it; whoever is refused at the door turns and walks away. Only drawing: the core, the save and the arrival tick do not change, and a reload in between shows nobody twice. Their looks load in time or they stand in the fallback. Files: `src/app/session.ts`, `BistroScene.ts`, `src/scene/street.ts`. Done when: browser tests follow one paying and one refused guest from lane to door and back, with the terrace too, and a pause holds them.
 - [ ] T62 Whole shifts and tuning, 4 turns
@@ -151,7 +153,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The cat uses a street-local random schedule and the existing movement exclusions; extend it to share one schedule with the remaining visitors.
-- `street` is 410×508 within its 512×512 reservation; `art/game.py` lists its frames. The projected repaint peak is 95.98/96 MB.
+- The shared visitor clock schedules cat and sparrows; add the remaining visitors there.
 - The final T61 slice still covers all-room, weather and size inspection and memory measurements.
-- `npm run check` timed out in `late-restore.test.ts` (60 s) and `simulation.test.ts` (150 s) under load; 2,188 tests passed.

@@ -299,3 +299,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 quiet movement: on both phones look that trees, smoke, laundry and the cloud's shadow are noticed only when looked for, and that the frame rate holds; desktop engines only.
 
 - T61 cat visitor: check its size and movement on both phones; desktop inspection only.
+
+- T61 sparrows: check their size and movement on both phones; real-device checks remain pending.

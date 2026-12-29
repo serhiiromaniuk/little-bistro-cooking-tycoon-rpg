@@ -116,7 +116,7 @@ def sprite(source, name, spec, animated=False, figure=False):
     return picture
 
 
-def layout(sizes, compact):
+def layout(sizes, compact, street=False):
     """Use the tightest row count for clips. Other sheets keep their near-square layout."""
     def rows(columns):
         width = height = x = row_height = 0
@@ -132,6 +132,15 @@ def layout(sizes, compact):
         return width, height + row_height, points
 
     row_width = min(LIMIT, math.ceil(math.sqrt(sum((w + GAP) * (h + GAP) for w, h in sizes))))
+    if street:
+        options = []
+        for row_width in range(max(w for w, _ in sizes), 513):
+            option = rows(len(sizes))
+            if max(option[:2]) <= 512:
+                options.append(option)
+        if not options:
+            raise ValueError('The moving sheet is over 512×512')
+        return min(options, key=lambda option: (option[0] * option[1], max(option[:2])))
     if not compact:
         return rows(len(sizes))
     row_width = LIMIT
@@ -169,7 +178,7 @@ def atlas(source, sheet, specs):
 
     # Stations differ in height, and tallest first leaves the least air in their rows.
     order = sorted(images, key=lambda name: -images[name].height) if sheet in ('stations', 'street') else list(images)
-    width, height, points = layout([images[name].size for name in order], animated)
+    width, height, points = layout([images[name].size for name in order], animated, sheet == 'street')
     for name, (x, y) in zip(order, points):
         image = images[name]
         frames[name]['frame'] = rect(x, y, *image.size)
