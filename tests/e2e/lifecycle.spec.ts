@@ -1,4 +1,4 @@
-import { expect, seedSave, test } from './fixtures';
+import { expect, seedSave, test, waitForLane } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { hireWorker } from '../../src/core/staff';
 import { awaitEggs } from '../unit/waiting';
@@ -55,6 +55,7 @@ test('20 staffed visits clean up loaded and pending people sheets', async ({ pag
     await expect.poll(() => page.evaluate(() => window.__bistro?.spriteClip?.('helper-1'))).toMatch(/^helper-/);
     if (!hold) {
       await expect.poll(() => page.evaluate(() => window.__bistro?.spriteClip?.('g1-1'))).toMatch(/^student-1-/);
+      await waitForLane(page);
       const resources = await page.evaluate(() => {
         const { liveObjects, textures } = window.__bistro!.perf!();
         return { liveObjects, textures };

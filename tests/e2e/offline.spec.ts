@@ -77,6 +77,25 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const ready = (page: Page) => expect(page.getByText('Офлайн готово')).toBeVisible({ timeout: 30_000 });
 const canvas = (page: Page) => page.locator('.game-area canvas');
 
+/** The share of the room's picture in the plain ground colour, `GROUND` of src/scene/art.ts. This build has no harness. */
+async function bare(page: Page) {
+  const shot = await canvas(page).screenshot();
+  return page.evaluate(async (base64) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${base64}`;
+    await image.decode();
+    const copy = document.createElement('canvas');
+    copy.width = image.width;
+    copy.height = image.height;
+    const context = copy.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, copy.width, copy.height);
+    let ground = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 0xa0 && data[i + 1] === 0xa4 && data[i + 2] === 0x88) ground++;
+    return ground / (data.length / 4);
+  }, shot.toString('base64'));
+}
+
 /** No fullscreen, as on an iPhone, so every run shows the same screens. */
 const noFullscreen = (page: Page) => page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
 
@@ -128,6 +147,9 @@ test('the game opens, continues and starts anew with its server stopped', alone(
   await expect(canvas(page)).toBeVisible();
   // The saved bistro is the open one.
   await expect(page.getByRole('button', { name: /^Лев,/ })).toBeVisible();
+  // The lane too: seen from over the room, hardly any of the plain ground is left in its place.
+  await button(page, 'Огляд').tap();
+  await expect.poll(() => bare(page)).toBeLessThan(0.02);
   await expect(button(page, 'Відкрити')).toHaveCount(0);
   await leaveShift(page);
 

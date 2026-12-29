@@ -65,6 +65,11 @@ export async function playMorning(page: Page) {
   await skipComic(page);
 }
 
+/** The lane comes after the first draw, so a count of textures or a picture of the room waits for it. */
+export async function waitForLane(page: Page, timeout?: number) {
+  await expect.poll(() => page.evaluate(() => window.__bistro?.lane?.()), { timeout }).toBe(true);
+}
+
 /** For fixed crowd pictures, let the sheets decode during the paused restore before the first live draw. */
 export async function resumeWithLooks(page: Page, expected: number) {
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();

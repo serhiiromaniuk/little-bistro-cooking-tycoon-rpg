@@ -281,3 +281,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T60 stress timing and 20 scene changes: desktop Chromium measured; real-phone pacing and memory remain untested.
 - T61: check the name above the door and «Тераса зачинена» beside table 7 on both phones. Desktop Chromium only, renderer provisional.
+- T61 lane: on both phones check that the frame rate holds with the 1400×800 picture behind the room, in «Стрес · 20» too, and that names and numbers read over it. Desktop Chromium and WebKit only, renderer provisional.

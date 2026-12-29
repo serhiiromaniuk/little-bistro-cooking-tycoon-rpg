@@ -4,6 +4,7 @@ import { graphics } from '../platform/settings';
 import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
+import { GROUND } from './art';
 import { BistroScene, SCENE_FAILED, SCENE_READY } from './BistroScene';
 import { canvasSize, slowFrames, type RenderProfile } from './profile';
 import type { Session } from '../app/session';
@@ -35,8 +36,8 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     // Phaser's own loop skips step and render between capped frames; `delta` keeps the full elapsed time.
     fps: { limit: profile.fps },
     audio: { noAudio: true },
-    // The room's own colour, so filtering at its edge shows no hairline when the camera zooms.
-    backgroundColor: '#29343a',
+    // Seen round the lane, and in its place until it arrives.
+    backgroundColor: GROUND,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [new BistroScene(session)],
   });

@@ -1,5 +1,5 @@
 import { createGameState } from '../../src/core/state';
-import { cameraSettled, expect, leaveShift, seedSave, test } from './fixtures';
+import { cameraSettled, expect, leaveShift, seedSave, test, waitForLane } from './fixtures';
 
 test('full cast frame times and 20 scene replacements stay bounded', { tag: '@timing' }, async ({ page, context, browserName }) => {
   test.setTimeout(240_000);
@@ -16,6 +16,7 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     await expect.poll(() => page.evaluate(() => window.__bistro?.perf?.().guestTextures)).toBe(6);
     await expect.poll(() => page.evaluate(() => window.__bistro?.stress?.().length)).toBe(20);
+    await waitForLane(page);
   };
   await enter();
   await page.getByRole('button', { name: 'Огляд' }).tap();

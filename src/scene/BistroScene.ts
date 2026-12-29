@@ -24,7 +24,7 @@ import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, 
 import { bounds, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
-import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, type WareState } from './art';
+import { addArt, addPanel, SCALE, SIGN_EDGE, PeopleArt, artLoaded, artPlace, foodFrame, pourFrame, setArt, setFill, setFood, panFrame, inIron, stackFrame, tubFrame, standing, loadArt, loadRoom, loadTerrace, roomFor, roomLoaded, roomsHeld, dropPainting, showRoom, terraceLoaded, headroom, patienceMark, sinkWaterFrame, fridgeDoorFrame, addLane, ROOM_RETRY, type WareState } from './art';
 
 type Target = { id: string; image: Phaser.GameObjects.Image; moving: boolean; baseX: number; baseY: number };
 
@@ -101,9 +101,6 @@ const KETTLES = [{ x: 8, y: -24.5 }, { x: -9, y: -17.5 }];
 
 /** How far in front of the back wall a decoration on the floor stands. */
 const DECOR_ROW = 0.35;
-
-/** How long after a failed download of the other room it is tried again. */
-const ROOM_RETRY = 5000;
 
 /** Where on the deck, in cells from its far left corner, the sign of a closed terrace stands. */
 const CLOSED_SIGN = project({ x: wholeRoom.terrace!.x + 2.2, y: wholeRoom.terrace!.y + 0.5 }, view);
@@ -269,6 +266,8 @@ export class BistroScene extends Phaser.Scene {
   /** The room on the screen and its colours. */
   private paintKey = '';
   private retryRoomAt = 0;
+  /** Whether the lane behind the room has arrived. */
+  private laneShown = false;
   /** The bistro's name over the door, and the wood it is written on. */
   private nameSign!: Phaser.GameObjects.Text;
   private namePanel!: ReturnType<typeof addPanel>;
@@ -340,6 +339,18 @@ export class BistroScene extends Phaser.Scene {
     };
     this.events.once('shutdown', cleanupResize);
     this.events.once('destroy', cleanupResize);
+    this.laneShown = false;
+    const dropLane = addLane(this, () => {
+      this.laneShown = true;
+      this.drawStill();
+    });
+    const cleanupLane = () => {
+      this.events.off('shutdown', cleanupLane);
+      this.events.off('destroy', cleanupLane);
+      dropLane();
+    };
+    this.events.once('shutdown', cleanupLane);
+    this.events.once('destroy', cleanupLane);
     this.roomImage = this.add.image(0, 0, BLANK);
     this.syncRoomPicture();
     const deck = terraceBox();
@@ -534,6 +545,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
       window.__bistro.rooms = () => roomsHeld(this);
+      window.__bistro.lane = () => this.laneShown;
       window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
       window.__bistro.terraceSign = () => this.terraceSign.visible ? this.terraceSign.text.replace('\n', ' ') : null;
       window.__bistro.nameSign = () => this.nameSign.text;
@@ -572,7 +584,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -627,6 +639,14 @@ export class BistroScene extends Phaser.Scene {
     }
     if (layout.terrace) loadTerrace(this);
     this.load.start();
+  }
+  /** A held loop is asleep: a late picture is drawn by itself, without a step, so that nothing moves. */
+  private drawStill() {
+    const { loop, renderer, scene } = this.game;
+    if (loop.running) return;
+    renderer.preRender();
+    scene.render(renderer);
+    renderer.postRender();
   }
   private desiredFraming(): Framing {
     return __HARNESS__ && runMinutes(location.search) !== null ? 'overview' : this.session.framing();

@@ -62,6 +62,50 @@ export const loadTerrace = (scene: Phaser.Scene) => loadSheet(scene, 'terrace');
 export const terraceLoaded = (scene: Phaser.Scene) => scene.textures.exists(sheetKey('terrace'));
 export const roomLoaded = (scene: Phaser.Scene, room: RoomId) =>
   scene.textures.exists(sheetKey(room)) && scene.textures.exists(sheetKey(maskOf(room)));
+/** How long after a failed download of the other room, or of the lane, it is tried again. */
+export const ROOM_RETRY = 5000;
+/** The plain ground behind the room, near the lawn of the lane (art/lane.py): alone until the lane arrives, and past its edge. */
+export const GROUND = '#a0a488';
+/** Under the room and the terrace. */
+const LANE_DEPTH = -1;
+
+/**
+ * The lane is only scenery. It comes by itself after the first drawn frame, past Phaser's loader, so
+ * nothing waits for it: the game plays on over the plain ground until it arrives, or without it.
+ * `shown` is told once it is in the scene. Call the result to give it up.
+ */
+export function addLane(scene: Phaser.Scene, shown: () => void) {
+  const key = sheetKey('lane'), { textures } = scene, { events } = scene.game;
+  // Its foot is the grid's origin, at 1 px for a unit of the world.
+  const [footX, footY] = sheets.get('lane')!.frames.lane!.foot;
+  let image: HTMLImageElement | undefined, retry: number | undefined;
+  const show = () => {
+    scene.add.image(view.offsetX - footX, view.offsetY - footY, key).setOrigin(0).setDepth(LANE_DEPTH);
+    shown();
+  };
+  const load = () => {
+    // A restarted scene can find it still there.
+    if (textures.exists(key)) return show();
+    image = new Image();
+    image.onload = () => {
+      textures.addImage(key, image!);
+      show();
+    };
+    image.onerror = () => { retry = window.setTimeout(load, ROOM_RETRY); };
+    image.src = urls.get('lane')!;
+  };
+  events.once('postrender', load);
+  return () => {
+    events.off('postrender', load);
+    window.clearTimeout(retry);
+    if (image) {
+      image.onload = image.onerror = null;
+      image.removeAttribute('src');
+    }
+    if (textures.exists(key)) textures.remove(key);
+  };
+}
+
 const rooms = ['room', 'room-large'] as const;
 /** The harness counts each painted room and any source files still held. */
 export const roomsHeld = (scene: Phaser.Scene) => rooms.flatMap(room => [

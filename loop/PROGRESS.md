@@ -92,7 +92,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
   Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390 with `docs/art/style-target.jpg`, run `art/budget.py` after the build: the repaint peak is 94.86 of 96 MB, with 1.05 MB of that kept for the moving sheet. A change of framing or of a station runs `camera.spec.ts`, `touch.spec.ts`, `figures.spec.ts` and `first-day.spec.ts`. After these slices a last one looks at every room, weather and size for ten minutes and measures peak memory, offline reload and start (Playtest2 §7).
 
-  - [ ] [worker] Draw the lane behind the room. `lane.webp` is packed but nothing loads it. Load it alone after the first drawn frame, never through `essentials` or `SCENE_FAILED`, with the retry of a missing room; until then, and past its edge, a plain ground colour near its lawn in place of `#29343a`. Top left at (−220, −130), under room and terrace. Files: `src/scene/art.ts`, `BistroScene.ts`, `game.ts`. Check that the menu board, «Повна посадка», door tags and table numbers read over it. Done when: a browser test plays on with a slow and a failed lane, an offline reload draws it, the resource counts of `day.spec.ts` and `stress-perf.spec.ts` hold, and the three views were looked at in all four rooms at 844×390 and 667×320.
+  - [x] [worker] Draw the lane behind the room.
   - [ ] [worker] Seat every guest. With six looks in memory the seventh and later seated guests use the standing picture and stand beside their chairs: tables 7 and 8 in `all-types-844.png` of `guest-clips.spec.ts`. Add one seated front frame for each guest type to the standing sheet (about 0.8 MB, `art/game.py`, `art/pack.py`), use it for sit, eat and pleased while the look is missing, mirrored and cut by the table like the others. Files: `src/scene/motion.ts`, `BistroScene.ts`, `art/budget.py`. Done when: a unit test covers all types, `guest-clips.spec.ts` and `looks.spec.ts` find nobody seated in a standing picture, and the peak stays under 96 MB.
   - [ ] [worker] Give the building outer walls, a plinth and ground under it, and guests a real door (review A6, A12). The opening is at least 1.6 units, with a short low wall on each side and a leaf of at most four frames that opens for whoever comes or goes and stops off screen, under pause and reduced motion. The name hangs above it: now it floats beside table 1, and a full queue hides its letters. Files: `art/rooms.py`, `art/stations.py`, `art/game.py`, `BistroScene.ts`. Done when: the name is whole with five in the queue in all four rooms at both sizes, the queue, table 1 and Mira at (9,3) stay clear, and `touch.spec.ts` keeps its squares.
   - [ ] [worker] Lane versions for the larger hall and the terrace, as patches over the same picture: the hall takes the pear tree and the lawn below it, the lane goes round the terrace, and no tree, bed or bush shows through a floor. Load only the patches a room needs, also after works are finished at night. Files: `art/lane.py`, `art/pack.py`, `art.ts`, `BistroScene.ts`. Done when: `seeded-rooms.spec.ts` pictures the four combinations at the four RL sizes without a seam or a stray object, and `art/budget.py` counts the patches.
@@ -144,11 +144,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- 407 main turns before this review. T60 is ticked; T61 has eight slices and needs one more, the ten-minute look and measurements. Then T62.
-- A zone was framed around the heroes' current faces, so stations moved between visits. It is framed by places and guest cells only; keep it so.
-- Dishes on the pass no longer swap places when the choice changes.
-- Browser suite: 565 passed and 10 failed in 17.4 min, then 39 passed and 1 failed in 6.1 min for timing. All failed cases passed on reruns after the fixes.
-- Most of the other failures came from the game's own pause after a long frame gap on a busy machine. `targetPoint` and `advanceUntil` now go on as a player would. Run one browser job at a time.
-- `npm run check` passed before these scene and browser-test fixes; types, build and the affected browser specs passed after them.
-- T61 lane: a separate 1400×800 picture at 1×, top left at (−220, −130). Nothing loads it yet.
-- Repaint peak 94.86 of 96 MB with six looks. Phone checks and the renderer choice remain with the owner.
+- The lane slice of T61 is done: `addLane` in `src/scene/art.ts` loads it after the first draw, over `GROUND`, and `BistroScene.drawStill` shows it on a held screen.
+- A browser test that counts textures or files waits with `waitForLane` (fixtures). `npm run check` and the affected specs passed; the whole browser suite was not run.
+- The larger hall now lies over part of the garden beds and lawn, which the hall-and-terrace patch slice has to clear.
+- T61 then needs one more slice after its list, the ten-minute look and measurements. Then T62.
+- Repaint peak 94.86 of 96 MB with six looks, the lane included. Phone checks and the renderer choice remain with the owner.

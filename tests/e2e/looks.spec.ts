@@ -1,6 +1,6 @@
 // RL (b): a guest's look follows from the type and ID, so a reload changes nobody.
 import type { Page } from '@playwright/test';
-import { leaveShift, cameraSettled, expect, resumeWithLooks, playMorning, savedSlots, seedSave, test } from './fixtures';
+import { leaveShift, cameraSettled, expect, resumeWithLooks, playMorning, savedSlots, seedSave, test, waitForLane } from './fixtures';
 import { guestTypes, type GuestTypeId } from '../../src/content/guests';
 import { lookOf } from '../../src/content/looks';
 import { strips } from '../../src/content/comics';
@@ -93,8 +93,11 @@ test('a first visit asks only for the starting room, heroes, objects and standin
   await page.goto('/?renderer=canvas');
   await playMorning(page);
   await cameraSettled(page);
+  await waitForLane(page);
   const sceneSheets = sheets.filter(name => !['title', 'hud', 'portraits', 'icons', 'intro-1'].includes(name));
-  expect(sceneSheets.sort()).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask'].sort());
+  // The lane comes last, once the room is drawn.
+  expect(sceneSheets.at(-1)).toBe('lane');
+  expect(sceneSheets.sort()).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask', 'lane'].sort());
 });
 
 async function restoreGuest(page: Page, patience = 2700) {
@@ -160,6 +163,7 @@ for (const leaves of [false, true]) {
     const clip = await restoreGuest(page, leaves ? 1 : 2700);
     await requested;
     expect(await clip()).toBe('standing-student-front');
+    await waitForLane(page);
     const textures = () => page.evaluate(() => window.__bistro!.perf!().textures);
     const before = await textures();
     if (!leaves) {
