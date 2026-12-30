@@ -322,3 +322,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 weather and evening light: inspect the lane on both phones; desktop stills only.
 - T61 sunny and heat light: inspect morning and evening on both phones; desktop stills only.
 - T61 four layouts at release sizes: verify the lane on both phones; desktop stills only.
+- T61 frost and street motion: inspect on both phones; desktop automation and a still only.
