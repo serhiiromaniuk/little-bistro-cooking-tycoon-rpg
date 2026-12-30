@@ -107,7 +107,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 - [ ] T62 Whole shifts and tuning, 4 turns
 
   - [x] [hard] Play days 1–3 at 844×390 from a new game.
-  - [ ] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts. Use tests/e2e/late-game-fixture.ts and the T62 playthrough. Include the busy minute, ware, hand work and staff waits. Done when the two shifts reach their reports by player input and the handoff compares both with days 1–3 and GDD §15 «human pace».
+  - [x] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts.
   - [ ] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8). Use src/content, src/core and tests/unit/simulation*. Keep both heroes needed. Run the affected shift playthroughs and npm run test:sim. Done when the before and after figures and the long runs support the changes, with the reasons in GDD §15.
   - [ ] [hard] Answer Playtest2 §7's three questions in pictures at 844×390. From a fresh shift find the tea, tap the board beside the pan at first try, then leave a busy room alone for a minute of play. Check all people, dishes and ware against the saved shift and visible signals. Fix misleading pictures or taps in src/scene, src/ui or art and repeat the affected first-day, touch and ware checks. Name the pictures and answers in the commit.
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
@@ -153,12 +153,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T62, first-day.spec.ts, 844×390 Chromium canvas, seed 0. Reacted in 1.5 s, 1 s after switching, swiped the pad. Accepted both new recipes and bought the suggested four servings per dish each night.
-- Each evening matched the live state and IndexedDB. Taps include opening, portraits and cards, excluding night and comics. Room commands per minute and peak exclude opening. Waits in seconds, upper median / 90th percentile / worst from order to plate.
-- Day 1. 123 taps (89 room, 33 portraits, 1 card), 68 strokes, 0 wrong or unanswered. 8.8/min, peak 12. Paid 8/8, no losses. Waits 46.1/62.1/62.1.
-- Day 2. 196 taps (119/74/3), 83 strokes, 0 wrong or unanswered. 9.8/min, peak 13. Paid 11/14, 2 stockouts, 1 left waiting for eggs. Waits 49.7/61.7/65.7.
-- Day 3. 187 taps (120/61/6), 91 strokes, 0 wrong, 2 unanswered counter taps after chopping, both recovered. 9.8/min, peak 15. Paid 11/15, 4 stockouts. Waits 54.4/65.9/76.4.
-- Longest door to seat / seat to order / meal end to payment by day. 2.2/5.6/9.5, 25.8/8.9/10.3, 36.6/9.9/12.2. Sampled at each look, so approximate.
-- Longest time per ticket by cause, days 1/2/3. Between moves 27/30.6/26.3, walking 9.3/10.4/9.9, hand work 9.4/8.6/9.5, heat 12.1/23.5/11.5, delivery 8/20.1/12.8, ware 1.1/15.5/1.6, behind another order 0/6.9/20.4. Includes the lost order.
-- Earlier run had two unanswered counter taps on day 2 and a stove and counter tap on day 3. See miss screenshots. Use the three-day test's view, choose, stroke and measure for the next shifts.
-- First-day spec passed all four tests. npm run check passed.
+- T62 late shifts: Chromium canvas 844×390, same 1.5 s reaction, 1 s switch, strokes and counts as days 1–3. Day 41, fullNight, terrace, all skills and full stock; three basic dishes, no prep. Seeds 49 / 257 chosen for 12 / 20 planned arrivals, alone / all four staff.
+- Solo: 196 taps (137 room incl. opening, 59 portraits), 89 strokes, 0 wrong and 9 unanswered pass taps; 10.6 room commands/min, peak 16. Paid 12/12; waits median / 90th / worst 45.7 / 105.5 / 128.8 s; door / ordering / payment maxima 3.1 / 6.6 / 12.2 s.
+- Staffed: 125 taps (102 room incl. opening, 23 portraits), 33 strokes, 0 wrong and 6 unanswered pass taps; 8.0 room commands/min, peak 12. Paid 20/20; waits 49.7 / 72.1 / 78.6 s; door / ordering / payment maxima 4.8 / 5.1 / 9.4 s. Staff cooked 10, delivered 17, washed 19 and carried 20.
+- Per-ticket sampled maximum solo / staffed: hand work 19.9 / 8.6 s, ware 3.1 / 37.3 s, behind another order 44.4 / 43.7 s. Causes are estimates, especially for simultaneous staff work. Staff idle / work / walk seconds: helper 600.6 / 151.1 / 8, waiter 681.2 / 74.4 / 4.1, cook 542.4 / 217.3 / 0, assistant 712.2 / 47.5 / 0; sampled, not necessarily blocked waits.
+- Days 1–3: 8.8 / 9.8 / 9.8 room commands/min, peaks 12 / 13 / 15, waits median 46.1 / 49.7 / 54.4, worst 62.1 / 65.7 / 76.4 s, paid 8/8, 11/14, 11/15 (stockouts). These late seeds have full stock and later upgrades, so are not controlled comparisons.
+- GDD §15 human-pace bots: days 1–3 alone 8.5 / 11 / 11.3 commands/min, medians 38 / 40.9 / 42.3 s; hundred-day family/team averages 11.8 / 11.1, busiest 22 / 24. This picture-driven sample is slower on waits; runs and builds differ.
+- Both late reports matched live state and IndexedDB, wares conserved. Repeat and tune with the next slice; pass taps were recovered with target-point fallback.

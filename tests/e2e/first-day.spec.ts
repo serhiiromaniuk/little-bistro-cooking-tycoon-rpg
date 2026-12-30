@@ -3,7 +3,7 @@
 // is up; otherwise the next move is what the cards would say to a player who had learned nothing.
 import type { CDPSession, Page } from '@playwright/test';
 import { money } from '../../src/content/money';
-import { expect, oneEngine, savedSlots, targetPoint, test } from './fixtures';
+import { expect, oneEngine, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { findDish } from '../../src/content/dishes';
 import { explanations, lessons } from '../../src/content/story';
 import type { GameState } from '../../src/core/state';
@@ -12,6 +12,10 @@ import { todayRecord } from '../../src/core/day';
 import { mealTicks } from '../../src/core/guests';
 import { orderTickets } from '../../src/core/orders';
 import { waresWhole } from '../../src/core/wares';
+import { fullNight } from './late-game-fixture';
+import { startNextDay } from '../../src/core/day';
+import { planDay } from '../../src/core/guests';
+import { ingredients } from '../../src/content/ingredients';
 
 /** Ticks of a tenth of a second: from seeing a thing to do to the tap, and from a hero's button to the room. */
 const REACTION = 15, AFTER_SWITCH = 10;
@@ -281,7 +285,7 @@ async function view(page: Page) {
     };
     const marks = game.marks!();
     const { boxes, shown } = game.roomSignals!();
-    const tables = ['table-1', 'table-2'];
+    const tables = Object.keys(game.state!().tableWares);
     const centre = (r: { left: number; top: number; right: number; bottom: number }) =>
       [(r.left + r.right) / 2, (r.top + r.bottom) / 2] as const;
     // The guest with a question bubble is sitting beside one of the numbered tables.
@@ -509,4 +513,91 @@ test('844×390: three days from the title by pictures, taps and hand work', oneE
     await expect.poll(async () => (await saved(page))?.ledger.entries.some(e => e.kind === 'purchase')).toBe(true);
     await button(page, 'Перейти до ранку').tap();
   }
+});
+
+
+for (const [guests, staffed] of [[12, false], [20, true]] as const) test(`844×390: ${guests} guests ${staffed ? 'with staff' : 'alone'} from a late-game morning`, oneEngine, async ({ page }) => {
+  test.setTimeout(360_000);
+  page.setDefaultTimeout(5000);
+  const state = fullNight();
+  if (!staffed) state.staff = [];
+  state.preps = [];
+  state.assistantPrep = null;
+  state.deliveries = [];
+  state.batches = ingredients.map(({ id, unitCostMinor, shelfDays }) => ({ id: `stock-${id}`, ingredientId: id, count: 100, unitCostMinor, expiresDay: shelfDays === null ? null : state.day + shelfDays }));
+  expect(startNextDay(state)).toBe(true);
+  for (let seed = 1; ; seed++) {
+    expect(seed).toBeLessThan(10000);
+    state.seed = seed;
+    const trial = structuredClone(state);
+    planDay(trial);
+    if (trial.arrivals.length === guests) break;
+  }
+  console.log('fixture', state.day, state.seed, state.menu, state.built);
+  await page.clock.install({ time: 0 });
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas&fps=30');
+  await page.clock.pauseAt(10_000);
+  await seedSave(page, state);
+  await page.reload();
+  await button(page, 'Продовжити').tap();
+  await settle(page);
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await dismissNote(page);
+  const touch = await page.context().newCDPSession(page);
+  const wrong: string[] = [], unanswered: string[] = [], missed = new Set<string>();
+  const counts = { room: 0, hero: 0, card: 0, stroke: 0 };
+  const samples: GameState[] = [], commands: number[] = [];
+  let pending = '', next = 0;
+  for (let turn = 0; ; turn++) {
+    expect(turn).toBeLessThan(3000);
+    const { state: current, paused } = await page.evaluate(() => ({ state: window.__bistro!.state!(), paused: window.__bistro!.session!().paused }));
+    samples.push(current);
+    const { tick, phase } = current;
+    if (phase === 'evening') break;
+    expect(paused).toBe(false);
+    const screen = await view(page);
+    const move = choose(screen);
+    if (!move || move !== pending || tick < next) {
+      if (move && move !== pending) next = tick + (move === 'stroke' ? 7 : REACTION);
+      pending = move ?? '';
+      await wait(page, move ? next - tick : 10);
+      continue;
+    }
+    pending = '';
+    if (move === 'open') { await button(page, 'Відкрити').tap(); counts.room++; }
+    else if (move === 'card') { await page.locator('.hint-card button').tap(); counts.card++; }
+    else if (move === 'stroke') { await stroke(page, touch); counts.stroke++; }
+    else {
+      const mira = move.startsWith('table-') || move === 'cash-desk' || move === 'pass' && !screen.food.some(f => f.at === 'hero-1');
+      if (mira !== screen.mira.active) {
+        await page.locator('.hero button').nth(mira ? 1 : 0).tap(); counts.hero++;
+        await wait(page, AFTER_SWITCH); pending = move; next = tick + AFTER_SWITCH; continue;
+      }
+      const { got, point } = await tapPlace(page, move, missed.has(move));
+      commands.push(tick); counts.room++;
+      if (!got || placeOf(got) !== move) {
+        console.log('miss', tick, move, point, got);
+        missed.add(move);
+        if (got === undefined) unanswered.push(move); else wrong.push(`${move} → ${got}`);
+      }
+    }
+    await page.clock.runFor(100);
+  }
+  const evening = await checkEvening(page, state.day);
+  const { waits, longest, visits, delays } = measure(samples);
+  const start = samples.find(s => s.phase === 'service')!.phaseStartTick;
+  const busiest = Math.max(...commands.map(t => commands.filter(u => u >= t && u < t + 600).length));
+  console.log('late', counts, { wrong, unanswered }, evening.tally, { waits, longest, busiest, minutes: (evening.tick - start) / 600 });
+  console.log([...visits].map(([id, v]) => [id, v.dish, v.ordered, v.served, delays.get(id)]));
+  console.log('staff activity ticks', Object.fromEntries(state.staff.map(worker => [worker.id, samples.slice(0, -1).reduce((totals, sample, i) => {
+    const person = sample.staff.find(w => w.id === worker.id)!;
+    const kind = person.task ? 'work' : person.walk ? 'walk' : 'idle';
+    totals[kind] = (totals[kind] ?? 0) + samples[i + 1]!.tick - sample.tick;
+    return totals;
+  }, {} as Record<string, number>)])));
+  expect(evening.tally.arrived).toBe(guests);
+  expect(waits).toHaveLength(evening.tally.paid);
+  expect(wrong).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath('late-evening.png') });
 });
