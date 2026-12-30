@@ -1038,6 +1038,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     }),
     /** The pictures to prepare for the rest of the shift, in arrival order. */
     arrivals: () => state.arrivals.map(({ id, type }) => ({ id, type })),
+    /** Scheduled visitors visible on the lane; overdue visitors wait at the door. */
+    approaching: () => state.phase === 'service' ? state.arrivals.flatMap(({ id, type, tick }) => {
+      const left = tick - (state.tick + driver.fraction());
+      return left <= 25 ? [{ id, type, share: Math.max(0, Math.min(1, 1 - left / 25)) }] : [];
+    }) : [],
     /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the rack. */
     guests: () => state.guests.map((guest) => {
       const { id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick } = guest;

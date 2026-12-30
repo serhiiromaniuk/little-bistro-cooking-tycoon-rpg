@@ -108,7 +108,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Add a cyclist and a neighbour with a basket to the shared rare visitor schedule, using the same sheet and rules for pause, reduced motion and taps; test an hour for gaps, exclusivity and every visitor, and look at each picture.
   - [x] [worker] Add a shutter to the shared rare visitor schedule.
   - [x] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`.
-  - [ ] [worker] Guests come up the lane for the last 2–3 s before their arrival tick and go away down it; whoever is refused at the door turns and walks away. Only drawing: the core, the save and the arrival tick do not change, and a reload in between shows nobody twice. Their looks load in time or they stand in the fallback. Files: `src/app/session.ts`, `BistroScene.ts`, `src/scene/street.ts`. Done when: browser tests follow one paying and one refused guest from lane to door and back, with the terrace too, and a pause holds them.
+  - [x] [worker] Guests approach the door along the lane for the last 2–3 s before their arrival tick.
+  - [ ] [worker] Paying guests walk down the lane after leaving, and those refused at the door turn and walk away. Only drawing: the core, the save and the arrival tick do not change, and a reload in between shows nobody twice. Browser tests follow one paying and one refused guest from lane to door and back, with the terrace too, and a pause holds them.
 - [ ] T62 Whole shifts and tuning, 4 turns
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
@@ -153,7 +154,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Light and weather: `src/scene/sky.ts` (hours, weather, frost edges), drawn by `addLane` in `art.ts` under the room. Pictures: `sky.spec.ts`.
-- Lamps are in the `lane` picture; lit panes, halo, drop and ring are in `street`. A moved roof, bank or bridge in `art/lane.py` needs `FROST_EDGES` again.
-- Phaser's canvas renderer drops multiply and screen unless `allowBlends` (`art.ts`) sets them.
-- Open in T61: guests on the lane, then the all-room, weather and size inspection with memory measurements.
+- Approaching guests use `guestApproach` in `src/scene/street.ts`; they wait at the door if the core delays entry.
+- Next: draw departures and door refusals, and test the complete journeys and reloads.

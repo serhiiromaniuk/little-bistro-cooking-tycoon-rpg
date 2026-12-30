@@ -13,6 +13,21 @@ type FrameBox = (frame: string) => Box;
 /** Units of the world for one cell of height (art/lane.py `UP`). */
 const UP = 32 * Math.SQRT2 * Math.cos(Math.PI / 6);
 const spot = (x: number, y: number, z: number) => { const at = project({ x, y }, view); return { x: at.x, y: at.y - z * UP }; };
+/** The route stays outside the terrace, then reaches the core's door cell. */
+export function guestApproach(share: number) {
+  const path = [{ x: 14.7, y: 10 }, { x: 14.7, y: 7.2 }, { x: 14.7, y: 3 }, { x: 10, y: 3 }];
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y));
+  let distance = Math.max(0, Math.min(1, share)) * lengths.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    const length = lengths[i]!, from = path[i]!, to = path[i + 1]!;
+    if (distance <= length || i === lengths.length - 1) {
+      const dx = to.x - from.x, dy = to.y - from.y, part = distance / length;
+      return { foot: { x: from.x + dx * part, y: from.y + dy * part }, step: { dx, dy, distance: part } };
+    }
+    distance -= length;
+  }
+  throw new Error('Empty guest route');
+}
 const wave = (turns: number) => Math.sin(turns * 2 * Math.PI);
 const middle = ({ left, right, top, bottom }: Box) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
 const grown = ({ left, right, top, bottom }: Box, by: number): Box => ({ left: left - by, right: right + by, top: top - by, bottom: bottom + by });

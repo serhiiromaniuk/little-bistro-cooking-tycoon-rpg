@@ -17,7 +17,7 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
-import { poseOval, touches } from './street';
+import { guestApproach, poseOval, touches } from './street';
 import { lightOf } from './sky';
 import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
@@ -257,6 +257,7 @@ export class BistroScene extends Phaser.Scene {
   private containerRows: { panel: ReturnType<typeof addPanel>; box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; cell: Box }[] = [];
   private people!: PeopleArt;
   private guests = new Map<string, GuestSprite>();
+  private approaching = new Map<string, Phaser.GameObjects.Image>();
   /** One at every seat, empty ones too, sorted by depth with the rest of the room. */
   private chairs = new Map<string, { id: string; image: Phaser.GameObjects.Image }>();
   /** The table each seated guest is drawn over. */
@@ -331,6 +332,7 @@ export class BistroScene extends Phaser.Scene {
     this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
+    this.approaching.clear();
     this.chairs.clear();
     this.seated.clear();
     this.staff.clear();
@@ -497,7 +499,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.heroes = () => this.session.heroes();
       window.__bistro.spritePosition = (id) => {
-        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id);
+        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id) ?? (this.approaching.has(id) ? { image: this.approaching.get(id)! } : undefined);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
       // What is opaque of a dish lying in this place of the pass, in world units.
@@ -1047,17 +1049,27 @@ export class BistroScene extends Phaser.Scene {
   /** Release departed sprites before their pictures become eligible for eviction. */
   private syncPeople() {
     const guests = this.session.guests(), workers = this.session.workers();
+    const approaching = this.session.approaching();
     const look = ({ id, type }: Pick<typeof guests[number], 'id' | 'type'>) => lookOf(type, id);
     const heroes = this.session.heroes();
     const feet = this.passing.feet([...heroes, ...workers, ...guests], this.session.walkTime());
     const moved = this.syncGuests(guests, feet);
+    for (const [id, image] of this.approaching) if (!approaching.some(person => person.id === id)) { image.destroy(); this.approaching.delete(id); }
+    for (const person of approaching) {
+      const still = graphics.reducedMotion();
+      const picture = this.people.picture(look(person)), { foot, step } = guestApproach(still ? 1 : person.share), p = project(foot, view);
+      let image = this.approaching.get(person.id);
+      if (!image) { image = addArt(this, p.x, p.y, picture).setDepth(0.5); this.approaching.set(person.id, image); }
+      image.setPosition(p.x, p.y);
+      this.pose(image, picture, { step: !still && person.share < 1 ? step : null });
+    }
     const staffMoved = this.syncStaff(workers, feet);
     // Posed before the sheets are asked for, so that nobody holds one that is dropped.
     const stageMoved = this.stressed && this.syncStress();
     const staged = this.staged.filter(figure => figure.live);
     this.people.sync(
       [...workers.map(({ id }) => findWorker(id)!.frame), ...staged.filter(figure => figure.staff).map(({ person }) => person)],
-      [...guests.map(look), ...staged.filter(figure => !figure.staff).map(({ person }) => person)],
+      [...guests.map(look), ...approaching.map(look), ...staged.filter(figure => !figure.staff).map(({ person }) => person)],
       this.session.arrivals().map(look));
     return { moved: moved || staffMoved || stageMoved, feet };
   }
