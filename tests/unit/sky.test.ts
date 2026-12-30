@@ -1,12 +1,29 @@
 // The light and weather outside (T61): the hour's tint, what is lit from 17:00, rain and frost.
 import { describe, expect, it } from 'vitest';
 import { weathers } from '../../src/content/district';
-import { FROST_EDGES, LIT_FROM, lightOf } from '../../src/scene/sky';
+import { FROST_EDGES, LIT_FROM, laneWash, lightOf } from '../../src/scene/sky';
 
 const brightness = (color: number) => ((color >> 16 & 255) + (color >> 8 & 255) + (color & 255)) / 3;
 const light = (hour: number, minute = 0, weather = 'clear') => lightOf({ minute: hour * 60 + minute, weather });
 
 describe('the light outside', () => {
+  it('matches the multiplied light on the average lane colour with a plain canvas wash', () => {
+    expect(laneWash(light(13).tint).alpha).toBe(0);
+    for (const weather of ['clear', 'rain']) {
+      for (const hour of [9, 13, 17, 18, 19, 20]) {
+        const { tint } = light(hour, 0, weather);
+        const { color, alpha } = laneWash(tint);
+        expect(alpha).toBeGreaterThanOrEqual(0);
+        expect(alpha).toBeLessThan(1);
+        for (const [shift, base] of [[16, 135], [8, 136], [0, 111]] as const) {
+          const multiplied = base * (tint >> shift & 255) / 255;
+          const painted = base * (1 - alpha) + (color >> shift & 255) * alpha;
+          expect(Math.abs(painted - multiplied)).toBeLessThan(0.5);
+        }
+      }
+    }
+  });
+
   it('is warm in the morning, as rendered at noon and darker every hour of the evening', () => {
     const morning = light(9).tint;
     expect(morning >> 16).toBeGreaterThan(morning & 255);

@@ -29,6 +29,22 @@ const FROST_VEIL = 0.24;
 const channels = (color: number) => [color >> 16 & 255, color >> 8 & 255, color & 255] as const;
 const join = (red: number, green: number, blue: number) => (Math.round(red) << 16) | (Math.round(green) << 8) | Math.round(blue);
 
+/**
+ * WebKit Canvas spends several milliseconds on a multiply each draw. A plain wash matches it at
+ * the average colour of the lane around the room. Keep the darkest channel exact everywhere and
+ * mix the others back in proportion to the difference. Shadows soften and highlights lose contrast.
+ */
+export function laneWash(tint: number) {
+  const [red, green, blue] = channels(tint);
+  const low = Math.min(red, green, blue);
+  if (low === 255) return { color: 0, alpha: 0 };
+  const share = (channel: number) => (channel - low) / (255 - low);
+  return {
+    color: join(135 * share(red), 136 * share(green), 111 * share(blue)),
+    alpha: (255 - low) / 255,
+  };
+}
+
 function hourTint(minute: number): number {
   if (minute < DAWN) return NIGHT;
   const next = HOURS.findIndex(([at]) => at > minute);

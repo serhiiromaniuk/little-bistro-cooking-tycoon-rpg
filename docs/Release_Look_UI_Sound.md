@@ -169,7 +169,9 @@ T63 smoothness (2026-12-30, headless desktop Canvas, 844×390, 60 cap; a shared 
 | Panning | 58.2, 17/18.5 ms | 1558×720: 55.8, 17/24 ms |
 | Zooming | 58.4, 17.1/18.3 ms | 1558×720: 58.6, 17/18 ms |
 
-Walks pass at 60 and 30 caps on simulated 60 and 120 Hz screens in Chromium (the 120 Hz one gave about 90 callbacks a second before, under the 108 needed) and on 60 Hz in WebKit. **Miss:** WebKit on 120 Hz gives 67–76 callbacks. WebKit's canvas takes about 7 ms for any blend mode whatever its area (the hour's multiply layer, the lamp glows); a second lane canvas made it far slower (28 FPS), so it has none. No phone has run this.
+Walks pass at 60 and 30 caps on simulated 60 and 120 Hz screens in Chromium and on 60 Hz in WebKit. WebKit Canvas now uses a plain wash matching the hour's tint at the lane's average colour and draws the glows with ordinary alpha. This softens contrast but avoids the expensive multiply and screen passes without extra textures.
+
+**WebKit misses both targets.** The full cast averaged 45.4 FPS (21/25 ms, 1.8% over 50 ms) and dropped to 1558×720. The 120 Hz walk at the 60 cap got 78 callbacks/s (needs over 108). Even omitting the tint entirely gave only 53.4 FPS at 1948×900 and 96 callbacks/s. Tinted canvases slowed the walk to 29 FPS and encoding new images paused the shift. The remaining cost is in drawing the scene itself. No phone has run this.
 
 **The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the camera has taken what the part shows off the screen; what leaves the screen or comes onto it by itself goes on, and the visitors wait at most 10 s. What stays in place also stops before it gets within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel, and a glint under one is not drawn. A visitor goes on and thins out unseen there, or it would hang and no other would come. The HUD is opaque and stops nothing.
 

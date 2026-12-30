@@ -9,7 +9,7 @@ import type { StoveSign } from '../core/heat';
 import { wholeRoom } from '../core/room';
 import type { Box } from './camera';
 import { project, view, type Point } from './iso';
-import { FROST_EDGES, type Light } from './sky';
+import { FROST_EDGES, laneWash, type Light } from './sky';
 import { createRain, createStreet, lights, type Cover, type Pose, drawn } from './street';
 import { worldSize } from './profile';
 
@@ -209,9 +209,11 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, LANE_DEPTH + 0.01 * (i + 1)) }));
 
   const resting = restingLane(scene, () => [base, ...patches.map(({ layer }) => layer)].flatMap(layer => layer.image() ?? []));
-  // Only Chromium's canvas gains by it: WebKit fell from 60 to 28 FPS with the second canvas, and iOS names
-  // itself otherwise. WebGL scales a picture at no cost worth a second one.
-  const keeps = !('gl' in scene.sys.renderer) && /Chrome\//.test(navigator.userAgent);
+  const canvas = !('gl' in scene.sys.renderer);
+  const { safari, mobileSafari } = scene.game.device.browser;
+  const webkit = canvas && (safari || mobileSafari);
+  // Only Chromium's canvas gains by a second picture. WebKit is slower with it.
+  const keeps = canvas && /Chrome\//.test(navigator.userAgent);
   const street = createStreet(laneBox, __HARNESS__ ? window.streetRandom : undefined), rain = createRain(laneBox), streetKey = sheetKey('street');
   let moving: Phaser.GameObjects.Image[][] | undefined, stopStreet: (() => void) | undefined;
   let falling: Phaser.GameObjects.Image[] = [];
@@ -229,7 +231,7 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   let seenLast: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   allowBlends(scene);
   const veil = scene.add.graphics().setDepth(VEIL_DEPTH);
-  const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode('MULTIPLY');
+  const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode(webkit ? 'NORMAL' : 'MULTIPLY');
   const frost = scene.add.graphics().setDepth(FROST_DEPTH).setVisible(false);
   // A faint band and a softer edge keep rime behind the room's signals.
   for (const [width, alpha] of [[6, 0.15], [2, 0.3]] as const) {
@@ -242,7 +244,10 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
     veil.clear();
     tint.clear();
     if (there && there.veil) veil.fillStyle(FROST_WASH, there.veil).fillRect(...EVERYWHERE);
-    if (there && there.tint !== 0xffffff) tint.fillStyle(there.tint, 1).fillRect(...EVERYWHERE);
+    if (there && there.tint !== 0xffffff) {
+      const { color, alpha } = webkit ? laneWash(there.tint) : { color: there.tint, alpha: 1 };
+      tint.fillStyle(color, alpha).fillRect(...EVERYWHERE);
+    }
     const glow = there ? there.glow : 0;
     for (const image of panes) image.setVisible(glow > 0);
     for (const { image, share } of glows) image.setVisible(glow > 0).setAlpha(glow * share);
@@ -260,7 +265,7 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
     for (const { frame, x, y, glow, pool } of lights(laneBox)) {
       panes.push(place(frame, LIT_DEPTH).setPosition(x, y));
       const halo = (at: number, wide: number, high: number, share: number) => glows.push({ share,
-        image: place('halo', GLOW_DEPTH).setPosition(x, at).setScale(wide, high).setBlendMode('SCREEN') });
+        image: place('halo', GLOW_DEPTH).setPosition(x, at).setScale(wide, high).setBlendMode(webkit ? 'NORMAL' : 'SCREEN') });
       halo(y, glow, glow, 0.8);
       // A lamp lights the ground round its foot too.
       if (pool !== null) halo(y + pool, 1.4, 0.7, 1);

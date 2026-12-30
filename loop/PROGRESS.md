@@ -102,7 +102,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep the full pass legible while Lev works.
   - [x] [worker] Prove T63 by real browser input.
   - [x] [worker] Keep panning, zooming and the full room smooth in Chromium on desktop Canvas.
-  - [ ] [hard] Bring WebKit's desktop Canvas to TR §6.1: the full cast at 1948×900 and the 120 Hz walk of render-cap.spec.ts. Its blend modes cost about 7 ms each at any size (RL «T63 smoothness»), so they need another way, e.g. tinted copies of the lane and street pictures within the 96 MB. Done when both pass, or RL says why the miss stays.
+  - [x] [hard] Bring WebKit's desktop Canvas to TR §6.1: the full cast at 1948×900 and the 120 Hz walk of render-cap.spec.ts.
 
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T63; all 28 guest looks have clips
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
@@ -146,6 +146,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Chromium keeps a resting camera's lane as one picture (`restingLane` in art.ts); harness `laneRests()` says so.
-- stress-perf and both Chromium walks pass. WebKit misses the 120 Hz walk and the 1948×900 cast (RL «T63 smoothness»); phone checks stay pending.
-- WebKit frame rates react oddly to canvases: measure the running loop, not forced draws.
+- WebKit Canvas uses a plain wash and alpha glows. The 120 Hz walk and full cast still miss TR §6.1 even without the tint. See RL «T63 smoothness» for measurements and discarded approaches.
+- The WebKit stress spec passed all 20 scene replacements. Phone checks stay pending.
