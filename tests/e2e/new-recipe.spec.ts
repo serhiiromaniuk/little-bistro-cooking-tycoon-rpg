@@ -2,7 +2,8 @@ import { expect, savedSlots, seedSave, test } from './fixtures';
 import { explanations, lessons } from '../../src/content/story';
 import { createGameState } from '../../src/core/state';
 
-test('takes the salad from its card to the next morning’s menu', async ({ page }) => {
+for (const large of [false, true]) test(`takes the salad to the next morning’s menu, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: value })), large);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
   const night = createGameState(0);
@@ -20,12 +21,15 @@ test('takes the salad from its card to the next morning’s menu', async ({ page
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Запаси', exact: true })).toHaveAttribute('aria-pressed', 'true');
   for (const name of ['Томат', 'Огірок', 'Олія']) {
-    await expect(page.locator('.night-row', { has: page.getByRole('button', { name: `Більше: ${name}` }) }).locator('.basket-controls span')).toHaveText('4');
+    const ingredient = page.locator('.night-stock-card', { has: page.locator('summary', { hasText: name }) });
+    await ingredient.locator('summary').tap();
+    await expect(ingredient.locator('.basket-controls span')).toHaveText('4');
   }
   await page.getByRole('button', { name: 'Купити запаси' }).tap();
   await expect(page.locator('.basket-controls span').filter({ hasText: /[1-9]/ })).toHaveCount(0);
 
   await menuTab.tap();
+  await page.locator('.item-card summary', { hasText: 'Овочевий салат' }).tap();
   await expect(page.getByRole('button', { name: 'Прибрати: Овочевий салат' })).toBeVisible();
   await expect(menuTab).not.toHaveAccessibleDescription('Нове');
   await page.getByRole('button', { name: 'Перейти до ранку' }).tap();

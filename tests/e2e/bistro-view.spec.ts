@@ -19,7 +19,7 @@ for (const width of [667, 844]) for (const large of [false, true]) test(`daytime
   state.reachedBuildMoney = true;
   state.items = ['breakfast-book'];
   state.story = fullNight().story;
-  state.lab.book = [{ variantId: 'toast-cheese-mozzarella', name: 'Тепла мрія' }];
+  state.lab.book = [{ variantId: 'toast-cheese-mozzarella', name: 'Найніжніша сирна мрія' }];
   state.menu.push('pancakes', 'toast-cheese-mozzarella');
   state.mastery = { toast: 8 };
   await seedSave(page, state);
@@ -44,8 +44,8 @@ for (const width of [667, 844]) for (const large of [false, true]) test(`daytime
     await expect(nav.getByRole('button', { name, exact: true })).toHaveAttribute('aria-pressed', 'true');
     const body = screen.locator('.night-body');
     await expect(body.locator('input:not([type=search]), select, textarea, form')).toHaveCount(0);
-    if (name === 'Меню') await checkMenuScroll(page, large);
-    if (name === 'Запаси') { await body.getByRole('button', { name: /Оптова база/ }).tap(); await expect(body.getByRole('button', { name: /Оптова база/ })).toHaveAttribute('aria-pressed', 'true'); }
+    if (name === 'Меню') await checkMenuScroll(page, large, 'Найніжніша сирна мрія');
+    if (name === 'Запаси') { const stock = body.locator('.item-card').first(); await stock.locator('summary').tap(); await expect(stock.locator('.item-details')).toBeVisible(); await body.getByRole('button', { name: /Оптова база/ }).tap(); await expect(body.getByRole('button', { name: /Оптова база/ })).toHaveAttribute('aria-pressed', 'true'); }
     if (name === 'Герої') { await body.getByRole('button', { name: /Цікаві спостереження/ }).tap(); await expect(body).toContainText('Відкриває книгу гостей'); }
     const labels = await body.getByRole('button').allTextContents();
     if (!['Запаси', 'Персонал', 'Герої'].includes(name)) expect(labels).toEqual([]);

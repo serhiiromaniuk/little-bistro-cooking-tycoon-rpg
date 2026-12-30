@@ -80,7 +80,7 @@ export function busyEvening(): GameState {
 }
 
 /** A long menu must scroll behind neither the section rail nor the way out. */
-export async function checkMenuScroll(page: Page, large: boolean) {
+export async function checkMenuScroll(page: Page, large: boolean, labName = 'Тепла мрія') {
   const screen = page.locator('.night-screen');
   const body = screen.locator('.night-body');
   const rail = screen.locator('.night-tabs');
@@ -110,10 +110,14 @@ export async function checkMenuScroll(page: Page, large: boolean) {
   });
   const before = await positions();
   expect(before).toMatchObject({ clear: true, accessible: true, screenScroll: 0, railScroll: 0 });
-  for (const name of ['Млинці', 'Тепла мрія']) {
+  for (const name of ['Млинці', labName]) {
     const dish = body.getByText(name, { exact: true });
     await dish.evaluate(el => el.scrollIntoView({ block: 'center' }));
     await expect(dish).toBeInViewport({ ratio: 1 });
+    const card = dish.locator('xpath=ancestor::details');
+    await card.locator('summary').tap();
+    await expect(card.locator('.item-details')).toContainText('Продукти:');
+    await card.locator('summary').tap();
     expect(await body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     expect(await positions()).toEqual(before);
   }

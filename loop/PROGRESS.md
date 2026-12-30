@@ -107,7 +107,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 - [ ] T50 The other screens (RL (d)), 12 turns.
 
   - [x] [hard] Set the design for the other screens in src/ui/{parts.tsx,parts.css,NightScreen.tsx} and their styles.
-  - [ ] [worker] Make the menu and stock cards in src/ui/{MenuTab,StockTab}.tsx work by day and night. Put the picture, cost and one useful line on each, opening details and choices on tap. Preserve lab names, substitutes, the stop list, shortages, the basket and read-only day views. Done when recipe-basket, new-recipe and bistro-view exercise the same dishes and quantities at both text sizes, including a long name and a scrolled list.
+  - [x] [worker] Make the menu and stock cards in src/ui/{MenuTab,StockTab}.tsx work by day and night.
   - [ ] [worker] Apply the cards to the shop, decor and building in src/ui/{ShopTab,DecorTab,BuildTab}.tsx. Put effects and costs first, move previews, requirements, resale and purchase choices into details. Keep the day's spending reachable. Done when shop.spec.ts, decor.spec.ts and the renovation journey show every price, reason and confirmation at 667×320 with large text, and «Бістро» shows the same items without buying.
   - [ ] [worker] Give the staff and shift tabs the same cards and detail actions in src/ui/{StaffTab,ShiftTab}.tsx. Keep pay, skill links, training, work order, time off and shift choices within reach. Done when the staff and worker-priorities journeys hire, assign, change and dismiss staff and shiftLength.spec.ts reaches the next morning, with keyboard focus returning to the right card after a choice.
 
@@ -149,10 +149,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T50 now shares the paper panel and rail between night and «Бістро». Next are the menu and stock cards.
-- The rail has two columns so ten sections fit at 667×320. Keep the main action outside the keyed, scrolling `.night-body`.
-- `checkMenuScroll` in `tests/e2e/late-game-fixture.ts` checks both dishes and the fixed rail. Update it when the cards open on tap.
-- On narrow columns, the folded bulletin shows a short headline. Opening it reveals every headline and forecast.
-- Both requested specs passed in Chromium and WebKit at both text sizes. Phone checks are pending.
-- The finished cast meets the WebKit Canvas budget by about 1 FPS. Run timing specs alone with `--project=chromium-timing --project=webkit-timing --no-deps --workers=1`.
-- `art/budget.py` has 0.02 MB spare at the repaint peak. Vite refuses a second preview of this repo.
+- T50 menu and stock cards expand on tap in day and night views. Phone checks remain pending.
+- Next: shop, decor and building cards.
