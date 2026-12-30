@@ -166,7 +166,12 @@ const PICKUP_PER_LINE = 3;
  * progress bar and the work. A stove's takes the place of its stage sign. The twin stoves stand too
  * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
  */
-const tagSpots: Record<string, { x: number; y: number }> = { fridge: { x: -20, y: -57 }, 'tea-corner': { x: -26, y: -54 }, 'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 }, stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 } };
+const tagSpots: Record<string, { x: number; y: number }> = {
+  // Keep the door handles and the kettle in sight when the player looks for the first ingredient.
+  fridge: { x: -10, y: 6 }, 'tea-corner': { x: 4, y: 6 },
+  'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 },
+  stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 },
+};
 /** Where the load stands on the shelf and where its tag hangs, from the station's foot. */
 const SHELF_FOOD = { x: 0, y: -40 }, SHELF_TAG = { x: -18, y: 26 };
 /** How high over a stove's foot the tag of its pan hangs, above the stage sign. */
@@ -1473,6 +1478,9 @@ export class BistroScene extends Phaser.Scene {
     const { width: wide, height: high } = this.canvasBox();
     const screen = this.worldBox({ left: 2, top: 2, right: wide - 2, bottom: high - 2 });
     const avoid = read ? this.hud.map(panel => this.worldBox(panel)) : key.startsWith('pan-') ? this.besideStoves() : [];
+    if (key === 'station-fridge' || key === 'station-tea-corner') {
+      avoid.push(bounds(silhouette(this.station(key.slice('station-'.length)))));
+    }
     const { dx, dy } = this.settle(key, box, overlap(box, screen) > 0 ? screen : undefined, avoid);
     const left = box.left + dx, top = box.top + dy;
     y += dy;

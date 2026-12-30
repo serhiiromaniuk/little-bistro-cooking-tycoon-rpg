@@ -3,7 +3,7 @@
 // is up; otherwise the next move is what the cards would say to a player who had learned nothing.
 import type { CDPSession, Page } from '@playwright/test';
 import { money } from '../../src/content/money';
-import { expect, oneEngine, savedSlots, seedSave, targetPoint, test } from './fixtures';
+import { apart, expect, oneEngine, savedSlots, seedSave, targetPoint, test } from './fixtures';
 import { findDish } from '../../src/content/dishes';
 import { explanations, lessons } from '../../src/content/story';
 import type { GameState } from '../../src/core/state';
@@ -16,6 +16,11 @@ import { fullNight } from './late-game-fixture';
 import { startNextDay } from '../../src/core/day';
 import { planDay } from '../../src/core/guests';
 import { ingredients } from '../../src/content/ingredients';
+import { project, view as iso } from '../../src/scene/iso';
+import { atTable, seats } from '../../src/scene/seats';
+import { lookOf } from '../../src/content/looks';
+import { standApart } from '../../src/core/movement';
+import { stoveSign } from '../../src/core/heat';
 
 /** Ticks of a tenth of a second: from seeing a thing to do to the tap, and from a hero's button to the room. */
 const REACTION = 15, AFTER_SWITCH = 10;
@@ -423,6 +428,137 @@ async function checkEvening(page: Page, day: number) {
   }
   return evening;
 }
+
+// The two overviews are taken between walks. Check the feet against the cell or the chair, and
+// count the cup on the table or the rack separately from the two stacks on the counter.
+async function checkRoom(page: Page, state: GameState) {
+  expect(standApart(state)).toBe(true);
+  expect(waresWhole(state)).toBe(true);
+  const people = [...state.characters, ...state.guests];
+  const room = await page.evaluate(ids => {
+    const game = window.__bistro!;
+    return {
+      people: ids.map(id => ({ foot: game.spritePosition!(id), clip: game.spriteClip!(id) })),
+      food: game.food!().filter(({ at }) => !at.startsWith('tag-')),
+      ware: game.ware!().shown, marks: game.marks!(), signals: game.roomSignals!(),
+      kettle: game.decorProp!('kettle-0')?.frame,
+      fridge: game.targetRect!('fridge')!,
+    };
+  }, people.map(p => p.id));
+  for (const [index, person] of people.entries()) {
+    const guest = 'phase' in person ? person : null;
+    const seated = guest && atTable(guest.phase);
+    const foot = seated ? seats.get(guest.tableId!)!.chair : person.cell;
+    const { clip, foot: drawn } = room.people[index]!;
+    expect(drawn, person.id).toEqual(project(foot, iso));
+    const look = guest ? lookOf(guest.type, guest.id) : person.id === 'hero-1' ? 'lev' : 'mira';
+    expect(clip).toMatch(new RegExp('^' + look + (seated ? '-(sit|eat|pleased)-' : '(?:-|$)')));
+    if (seated) expect(room.signals.boxes['patience-' + person.id]).toBeDefined();
+  }
+  const pan = state.stations.stove!;
+  const stage = stoveSign(pan, state.tick);
+  expect(room.signals.shown).toContain('heat-' + stage);
+  expect(room.kettle).toBe('kettle');
+  const food = [{ at: 'pan-stove', frame: 'food-' + pan.food.dishId + '-' + stage }];
+  const ware: Record<string, string> = {
+    'clean-plate': 'clean-plates-' + state.wares.plate.clean,
+    'clean-cup': 'clean-cups-' + state.wares.cup.clean,
+  };
+  for (let i = 0; i < state.rack.cup; i++) ware['rack-cup-' + i] = 'dirty-cups-1';
+  for (const guest of state.guests) {
+    const dish = state.orders.find(o => o.guestId === guest.id)?.dishId;
+    const mark = room.marks.find(m => m.key === 'guest-' + guest.id);
+    if (guest.phase === 'eating') {
+      expect(guest.ware).toBe('cup');
+      food.push({ at: 'meal-' + guest.tableId, frame: 'food-' + dish });
+    } else if (guest.phase === 'waiting-food') expect(mark?.dish).toBe(dish);
+    else if (guest.phase === 'paying') expect(mark?.text).toBe('● ₴');
+    else expect(room.signals.boxes['bubble-' + guest.id]).toBeDefined();
+  }
+  expect(room.ware).toEqual(ware);
+  expect(room.food).toEqual(food);
+  if (stage === 'burnt') expect(apart(room.signals.boxes['station-fridge']!, room.fridge)).toBe(true);
+}
+
+test('844×390: tea, the board beside the hot pan and a minute away', oneEngine, async ({ page }, info) => {
+  await newGame(page);
+  const shot = async (name: string) => {
+    await settle(page);
+    await page.screenshot({ path: info.outputPath(name + '.png') });
+  };
+  const at = async (id: string, ticks = 40) => {
+    const { got } = await tapPlace(page, id, false);
+    expect(got).toBe(id);
+    await wait(page, ticks);
+  };
+  const switchTo = async (hero: RegExp) => {
+    await button(page, hero).tap();
+    await wait(page, AFTER_SWITCH);
+  };
+  await page.clock.runFor(500);
+  await button(page, 'Відкрити').tap();
+  for (let i = 0; i < 15 && !(await view(page)).asks.length; i++) await wait(page, 10);
+  await switchTo(/^Міра,/);
+  await at('table-1');
+  expect((await look(page)).state.orders[0]?.dishId).toBe('tea');
+  await switchTo(/^Лев,/);
+  await shot('tea-corner');
+  const { tag, kettle, frame } = await page.evaluate(() => {
+    const game = window.__bistro!;
+    return { tag: game.roomSignals!().boxes['station-tea-corner']!, kettle: game.targetRect!('tea-corner')!, frame: game.decorProp!('kettle-0')?.frame };
+  });
+  expect(frame).toBe('kettle');
+  expect((await view(page)).marks).toContainEqual({ key: 'station-tea-corner', text: '1', dish: 'tea' });
+  expect(apart(tag, kettle)).toBe(true);
+  await at('tea-corner');
+  expect((await view(page)).food).toContainEqual({ at: 'hero-1', frame: 'food-tea-0' });
+  expect(await page.evaluate(() => window.__bistro!.decorProp!('kettle-0'))).toBeNull();
+  await shot('kettle');
+  await at('stove', 110);
+  await at('stove');
+  await at('counter', 75);
+  await at('pass');
+  // Hold the first tea on the pass until the next guest sits down.
+  const { state } = await look(page);
+  await wait(page, state.arrivals[0]!.tick - state.tick + 60);
+  await switchTo(/^Міра,/);
+  await at('table-2');
+  await at('pass');
+  await at('table-1');
+  await switchTo(/^Лев,/);
+  await at('fridge');
+  expect((await look(page)).state.characters[0]!.carrying?.dishId).toBe('toast');
+  await at('counter', 75);
+  await at('stove', 15);
+  await shot('board-and-pan');
+  expect((await view(page)).food).toContainEqual({ at: 'pan-stove', frame: 'food-toast-heating' });
+  // Lev stands in front of the right edge. Aim at the exposed wood beside him, once.
+  const board = await page.evaluate(() => window.__bistro!.targetRect!('cutting-board')!);
+  await page.touchscreen.tap(board.left + (board.right - board.left) / 3, (board.top + board.bottom) / 2);
+  await wait(page, 20);
+  expect(await page.evaluate(() => window.__bistro!.tapped)).toBe('cutting-board');
+  await expect(page.getByText('Спершу візьми продукти', { exact: true })).toBeVisible();
+  await shot('board');
+  await button(page, 'Огляд').tap();
+  await page.clock.runFor(500);
+  await shot('busy');
+  const before = (await look(page)).state;
+  expect(before.guests.map(g => g.phase)).toEqual(['eating', 'waiting-food']);
+  await checkRoom(page, before);
+  // One second at a time, with no input. The drawing clock can also finish a tick.
+  let left = 600;
+  for (let i = 0; i < 70 && left > 0; i++) {
+    await wait(page, Math.min(10, left));
+    left = before.tick + 600 - (await look(page)).state.tick;
+  }
+  await shot('one-minute');
+  const after = (await look(page)).state;
+  expect(after.tick - before.tick).toBe(600);
+  expect(after.guests.map(g => g.phase)).toEqual(['paying', 'waiting-food', 'ordering']);
+  await checkRoom(page, after);
+  await button(page, 'Пауза').tap();
+  await expect.poll(() => saved(page)).toEqual(after);
+});
 
 test('844×390: three days from the title by pictures, taps and hand work', oneEngine, async ({ page }) => {
   test.setTimeout(360_000);

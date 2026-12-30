@@ -109,7 +109,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [hard] Play days 1–3 at 844×390 from a new game.
   - [x] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts.
   - [x] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8).
-  - [ ] [hard] Answer Playtest2 §7's three questions in pictures at 844×390. From a fresh shift find the tea, tap the board beside the pan at first try, then leave a busy room alone for a minute of play. Check all people, dishes and ware against the saved shift and visible signals. Fix misleading pictures or taps in src/scene, src/ui or art and repeat the affected first-day, touch and ware checks. Name the pictures and answers in the commit.
+  - [x] [hard] Answer Playtest2 §7's three questions in pictures at 844×390.
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
@@ -153,6 +153,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T62 tune (GDD §15 «Tuned from the picture play»): hand work 4.5 / 2.3 s; Days 2–3 patience ×1.25 / ×1.1 and arrivals eased ¾; take 1 s. All five first-day.spec plays pass; npm run test:sim parts all pass.
-- For the next slice, from that run: Day 2 still lost guest g2-6 (eggs never served, heating 23 s, 46 s between moves); the solo late shift lost one tea and had one unanswered stove tap (worst wait 142 s). Door waits on Days 2–3 stayed 29 / 35 s in picture play.
-- The long simulations take 25+ minutes one file at a time: run files and `-t` groups side by side (pace by strategy and hand work, team by seed).
+- T62 pictures in first-day.spec.ts «minute away». The tea and fridge tags now sit clear of the models. The exposed board took the first tap. After 600 ticks the room and save agreed on five people, burnt toast and all eight pieces of ware.
+- T62 tuning left one lost guest on Day 2 and one lost tea on the solo late shift. The long simulations take 25+ minutes one file at a time.

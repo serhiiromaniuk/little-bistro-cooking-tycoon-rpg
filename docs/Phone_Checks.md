@@ -327,3 +327,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T62 days 1–3: try the counter after chopping and the stove after switching heroes on both phones. Some taps went unanswered in desktop Chromium.
 
 - T62 late shifts: check repeated unanswered pass taps on both phones; desktop Chromium recovered with a different aim.
+- T62 pictures: check the tea and fridge tags, the board beside a hot pan and the till after a minute away on both phones. Desktop Chromium only.
