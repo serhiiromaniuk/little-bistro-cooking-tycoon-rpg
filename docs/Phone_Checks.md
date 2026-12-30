@@ -349,3 +349,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Doorway, table 7 and the name on its post: 844×390 and 667×320 browser checked; real phones not checked.
 - T48 review: on both phones check the arrow with the dish over a waiting guest, the order tags over the fridge and the kettle, and that Lev is whole beside the sink; desktop browsers only.
 - Gas flames, steam curls and the tap stream: check they read as fire, steam and water at phone size; desktop screenshots only.
+- T50 night and «Бістро»: on both phones scroll the menu with large text and check the rail, safe edges and main action. Desktop browsers only.

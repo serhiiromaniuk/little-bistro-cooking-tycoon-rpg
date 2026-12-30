@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Session } from '../app/session';
 import { NEEDED_PORTIONS, type SpendingReport } from '../core/day';
 import { CASH_FLOOR_MINOR, LOAN_MINOR, REPAYMENT_MINOR } from '../core/ledger';
 import type { GameState, HeroId } from '../core/state';
-import { sectionsOf, type Hint, type NightTab, type Story } from '../core/story';
+import { sectionsOf, type Hint, type NightTab, type Section, type Story } from '../core/story';
 import type { SceneId } from '../content/story';
 import type { SupplierId } from '../content/suppliers';
 import { money } from '../content/money';
@@ -26,6 +26,7 @@ import { finishedProjects } from '../core/works';
 import { recipeCards } from '../core/newRecipes';
 import { recipePath } from '../core/lab';
 import { Icon } from './Icon';
+import { Button, TabRail, trapTab } from './parts';
 
 export { money };
 export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'devShift' | 'breaks' | 'newRecipes' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { dirtyWare: number; resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[]; growth: GameState['growth']; reachedBuildMoney: boolean; opened: Story['opened'] };
@@ -34,9 +35,36 @@ export type BistroData = NightData & Pick<GameState, 'phase'>;
 
 const sectionNames: Record<NightTab, string> = { stock: 'Запаси', shop: 'Магазин', menu: 'Меню', staff: 'Персонал', shift: 'Зміна', build: 'Будівництво', decor: 'Декор', skills: 'Герої', book: 'Книга', lab: 'Лабораторія' };
 
-/** A tab's picture over its word; a new one says so under both. */
-function SectionFace({ id, newId }: { id: NightTab; newId: string | undefined }) {
-  return <><Icon of="section" id={id} />{sectionNames[id]}{newId && <small id={newId} className="tab-new">Нове</small>}</>;
+/** The rail and the way out stay in place while the selected section scrolls. */
+function BistroPanel({ sections, tab, hinted = null, select, viewing = false, title, status, action, children }: {
+  sections: Section[];
+  tab: NightTab;
+  hinted?: NightTab | null;
+  select: (id: NightTab) => void;
+  viewing?: boolean;
+  title: string;
+  status: ReactNode;
+  action: ReactNode;
+  children: ReactNode;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const titleId = viewing ? 'bistro-title' : 'night-title';
+  useLayoutEffect(() => { heading.current?.focus(); }, []);
+  const tabs = sections.map(section => ({
+    ...section, name: sectionNames[section.id], icon: <Icon of="section" id={section.id} />,
+  }));
+  return <section className="strategy-screen night-screen" aria-labelledby={titleId} onKeyDown={viewing ? trapTab : undefined}>
+    <div className="night-paper">
+      <header className="night-content night-head night-title">
+        <h2 ref={heading} id={titleId} tabIndex={-1}>{title}</h2>
+        {action}
+        <p>{status}</p>
+      </header>
+      <TabRail label={viewing ? 'Бістро' : 'Ніч'} tabs={tabs} active={tab} hinted={hinted} select={select} />
+      {/* A new section starts from its top. */}
+      <div className="night-content night-body" data-tab={tab} key={tab}>{children}</div>
+    </div>
+  </section>;
 }
 
 const salesForms: Partial<Record<Intl.LDMLPluralRule, string>> = { one: 'продаж', few: 'продажі' };
@@ -70,32 +98,20 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
   const hintedTab = hint?.lessonId === 'shop' ? 'shop' : hint?.lessonId === 'stock' ? 'stock' : hint?.lessonId === 'skill' ? 'skills' : null;
   const hinted = (of: typeof tab) => hintedTab === of ? hint!.targetId : null;
   // The late shift is chosen far down its tab, and its card stands at the top.
-  const body = useRef<HTMLDivElement>(null);
-  // An explanation card travels as a hint too.
   const card: string | undefined = hint?.lessonId;
-  useEffect(() => { if (card === 'late-shift') body.current?.querySelector('.hint-card')?.scrollIntoView({ block: 'nearest' }); }, [card]);
-  // The mark is read out as a description, so a tab keeps its name.
-  const tabButton = ({ id, isNew }: (typeof sections)[number]) => <button key={id} type="button" aria-label={sectionNames[id]} aria-describedby={isNew ? `new-${id}` : undefined}
-    aria-pressed={tab === id} data-hinted={(hintedTab === id && tab !== id) || undefined} onClick={() => { setWanted(null); setTab(id); }}>
-    <SectionFace id={id} newId={isNew ? `new-${id}` : undefined} />
-  </button>;
+  useEffect(() => {
+    if (card === 'late-shift') document.querySelector('.night-body .hint-card')?.scrollIntoView({ block: 'nearest' });
+  }, [card]);
   // The story and the day's spending lead their tabs, but in the shop they would push everything for sale off a low screen.
   const asides = <>
     {scene && <StoryLines sceneId={scene} />}
     {data.spending && (tab === 'stock' || tab === 'shop' || tab === 'decor') && <Spending spending={data.spending} />}
   </>;
-  // The top stays put and only the tab below it scrolls, so the way to the morning is always in reach.
-  return <section className="strategy-screen night-screen" aria-labelledby="night-title">
-    <div className="strategy-content night-content night-head">
-      <div className="night-title">
-        <div><h2 id="night-title" tabIndex={-1}>Ніч · День {day}</h2><p>Каса: {money(cash)}{data.debtMinor > 0 && ` · борг: ${money(data.debtMinor)}`}{data.dirtyWare > 0 && ` · брудний посуд: ${data.dirtyWare}`}</p></div>
-        <UpdateNote save={session.saveForUpdate} />
-        <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</button>
-      </div>
-      <nav className="night-tabs" aria-label="Ніч">{sections.map(tabButton)}</nav>
-    </div>
-    {/* A new tab starts from its top. */}
-    <div ref={body} className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+  return <BistroPanel sections={sections} tab={tab} hinted={hintedTab} select={id => { setWanted(null); setTab(id); }}
+    title={`Ніч · День ${day}`}
+    status={<>Каса: {money(cash)}{data.debtMinor > 0 && ` · борг: ${money(data.debtMinor)}`}{data.dirtyWare > 0 && ` · брудний посуд: ${data.dirtyWare}`}</>}
+    action={<Button tone="main" disabled={data.pending} onClick={event => { if (event.detail <= 1) next(); }}>Перейти до ранку</Button>}>
+      <UpdateNote save={session.saveForUpdate} />
       {recipeCards(night).map(dish => { const { id, name } = dish; return <section className="night-loan night-recipe" key={id} aria-label={`Новий рецепт: ${name}`}>
         <Icon of="dish" id={id} />
         <p><strong>Новий рецепт: {name}</strong></p>
@@ -125,8 +141,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {tab === 'build' && <BuildTab data={data} cash={cash} session={session} />}
       {tab === 'skills' && <><Heroes data={data} /><SkillTab data={data} cash={cash} session={session} hinted={hinted('skills')} open={wanted} /></>}
       {tab === 'shop' && asides}
-    </div>
-  </section>;
+  </BistroPanel>;
 }
 
 /** The same available sections during the day, with navigation but no game-changing controls. */
@@ -136,13 +151,10 @@ export function BistroScreen({ data, cash, session }: { data: BistroData; cash: 
   const { sections, focus: tab } = sectionsOf({ ...data, story: { opened: data.opened } }, chosen);
   const unseen = sections.some(section => section.id === tab && section.isNew);
   useEffect(() => { if (unseen) session.openSection(tab); }, [session, tab, unseen]);
-  return <section className="strategy-screen night-screen" aria-labelledby="bistro-title">
-    <div className="strategy-content night-content night-head">
-      <div className="night-title"><div><h2 id="bistro-title">Бістро · День {data.day} · перегляд</h2><p>Змінити можна вночі · Каса: {money(cash)}{data.debtMinor > 0 && ` · борг за позикою: ${money(data.debtMinor)}`}</p></div>
-        <button type="button" onClick={session.closeBistroView}>Закрити</button></div>
-      <nav className="night-tabs" aria-label="Бістро">{sections.map(({ id, isNew }) => <button key={id} type="button" aria-label={sectionNames[id]} aria-describedby={isNew ? `day-new-${id}` : undefined} aria-pressed={tab === id} onClick={() => { setWanted(null); setTab(id); }}><SectionFace id={id} newId={isNew ? `day-new-${id}` : undefined} /></button>)}</nav>
-    </div>
-    <div className="strategy-content night-content night-body" data-tab={tab} key={tab}>
+  return <BistroPanel viewing sections={sections} tab={tab} select={id => { setWanted(null); setTab(id); }}
+    title={`Бістро · День ${data.day} · перегляд`}
+    status={<>Змінити можна вночі · Каса: {money(cash)}{data.debtMinor > 0 && ` · борг за позикою: ${money(data.debtMinor)}`}</>}
+    action={<Button tone="main" onClick={session.closeBistroView}>Закрити</Button>}>
       {tab === 'stock' && <DayStockTab data={data} cash={cash} />}
       {tab === 'menu' && <DayMenuTab data={data} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} />}
@@ -153,6 +165,5 @@ export function BistroScreen({ data, cash, session }: { data: BistroData; cash: 
       {tab === 'shift' && <ShiftTab data={data} />}
       {tab === 'build' && <BuildTab data={data} cash={cash} />}
       {tab === 'skills' && <><Heroes data={data} /><SkillTab data={data} cash={cash} open={wanted} /></>}
-    </div>
-  </section>;
+  </BistroPanel>;
 }

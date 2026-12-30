@@ -98,4 +98,51 @@
 .ui-panel-body { display: grid; gap: var(--space-2); overflow: auto; touch-action: pan-y; overscroll-behavior: contain; }
 .ui-panel .ui-button[data-tone="quiet"] { color: var(--ink); background: transparent; border-color: #85664d; }
 .ui-panel .ui-button[data-tone="quiet"]:focus-visible { outline-color: var(--ink); }
+.ui-rail {
+  grid-row: 1 / -1;
+  grid-column: 1;
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  grid-auto-rows: 1fr;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  background: #e4d5bd;
+  border-right: 1px solid #ad9174;
+}
+.ui-rail .ui-button {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 var(--space-1);
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+  border-radius: var(--radius-small);
+  font-weight: 600;
+}
+.ui-rail .ui-button[aria-pressed="true"] {
+  color: var(--cream);
+  background: var(--main);
+  border-color: var(--main);
+  box-shadow: none;
+}
+.ui-rail .ui-button:not([aria-pressed="true"]):focus-visible { outline-color: var(--ink); }
+.ui-rail .ui-button[data-hinted] { border: 2px dashed #14617c; }
+.ui-rail .icon { --icon: 26px; border-radius: 6px; }
+.tab-new {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+  font-size: 0;
+}
+@media (max-height: 320px) {
+  .ui-rail .icon { --icon: 22px; }
+}
 .ui-toast { padding: var(--space-1) var(--space-3); border-radius: var(--radius-small); background: var(--slate); color: var(--cream); font-size: var(--type); }

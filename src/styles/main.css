@@ -320,104 +320,146 @@ p.prep-count { justify-content: center; }
 .report-advice > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .strategy-content .report-advice button { margin-top: .25rem; }
 .report-advice small { display: block; font-size: .75rem; opacity: .8; }
-/* The night keeps its top still and scrolls the tab under it. Only the top needs to stay clear of «Назад». */
-.night-screen { display: flex; flex-direction: column; overflow: hidden; padding-top: calc(var(--safe-top) + .5rem); padding-bottom: calc(var(--safe-bottom) + .5rem); }
-.night-content { width: 100%; max-width: 44rem; text-align: left; }
-.night-head { flex: none; }
-.night-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; }
-/* The map lies wholly below «Назад» and has no rows to pass under it, so it takes the full width. */
-.night-body[data-tab="skills"] { padding-right: 0; }
-.night-title { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.night-content h2 { margin: 0; font-size: 1.15rem; }
-.night-content p { margin: .4rem 0; }
-.night-title p { margin: 0; font-size: .85rem; }
-.night-title h2 { white-space: nowrap; }
-.night-title .update-note { flex-direction: column; font-size: .75rem; }
-.night-title button { margin: 0; min-width: 0; }
+/* The paper fills the safe rectangle. The rail and heading never enter the scrollport. */
+.game-screen:has(.night-screen) { overflow: clip; }
+.strategy-screen.night-screen {
+  padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 8px)
+    calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 8px);
+  overflow: clip;
+}
+.night-paper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100%;
+  max-width: 900px;
+  margin: auto;
+  overflow: clip;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius);
+  font-size: var(--type);
+  line-height: 1.35;
+}
+.night-head {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid #ad9174;
+}
+.night-title h2 { margin: 0; text-wrap: pretty; font: 400 var(--type-title)/1.4 var(--heading); }
+.night-title p { grid-column: 1 / -1; margin: 0; font-size: var(--type-small); }
+.night-title button { max-width: 11em; }
+.game-screen:has(.fullscreen-note) .night-title button { max-width: 7em; margin-right: 0; }
+
 /* Keep the morning transition clear of the opening button underneath it on a second tap. */
-.night-title > button { margin-right: 8rem; }
-/* The tabs sit below «Назад», so they may use the room kept free for it. */
-.night-tabs { display: flex; gap: .15rem; flex-wrap: wrap; margin: .4rem -5rem 0 0; }
-/* Ten tabs keep to one row down to 667x320. */
-.strategy-content .night-tabs button { padding: .2rem .15rem; font-size: .85rem; }
-@media (max-width: 760px) { .strategy-content .night-tabs button { font-size: .75rem; } }
-.night-tabs button[aria-pressed="true"] { outline: 2px solid #efc997; }
-.strategy-content .night-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding-block: 1px; line-height: 1.1; }
-.night-tabs .icon { --icon: 26px; border-radius: .35rem; }
-/* The mark is a second line inside its tab: the row grows no wider and the mark covers nothing. */
-/* A sticker over the foot of the picture, so a new tab is no taller than the others. */
-.tab-new { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 0 .2rem; border-radius: .25rem; background: #2b1d14; color: #ffdf71; font-size: .6rem; font-weight: 700; line-height: 1.1; }
+.night-title:where(:has(#night-title)) button { margin-right: 80px; }
+.game-screen:has(.night-screen) .back-button { font-size: var(--type); }
+.night-body {
+  grid-column: 2;
+  padding: var(--space-2) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.night-body p { margin: .4rem 0; }
+.night-content h3 { margin: .35rem 0; font: 400 var(--type-title)/1.4 var(--heading); }
+.night-content button { min-width: 44px; min-height: 44px; }
+.night-body button { box-shadow: none; padding: var(--space-1) var(--space-2); background: #fff9ed; color: var(--ink); border: 1px solid #85664d; }
+.night-body button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #855038; }
+.night-body :is(button, summary, input, select):focus-visible { outline: 3px solid #623e2b; outline-offset: -4px; }
+.night-body small { font-size: var(--type-small); }
+.night-body .update-note { font-size: var(--type); }
+.night-body .update-note button { margin: 0; }
 .night-panel { margin-top: .5rem; }
 .report-bistro { margin: 0; font: italic 1rem Georgia, serif; color: #efc997; }
 .decor-name { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .decor-name input { min-height: 44px; min-width: 0; width: 16rem; font: inherit; padding: 0 .5rem; }
+@container (width < 390px) {
+  .night-body .supplier-cards { grid-template-columns: 1fr; }
+  .night-body:not([data-tab="shop"]) .night-row, .night-body .night-loan { flex-wrap: wrap; }
+  .night-body:not([data-tab="shop"]) .night-row > button, .night-body .night-loan button { max-width: 100%; }
+  .night-body:not([data-tab="shop"]) .night-row > .icon + span { flex-basis: calc(100% - 56px); }
+  .night-body .basket-controls { margin-left: auto; }
+}
 .night-content .decor-name button, .night-content .decor-colours button { margin: 0; min-width: 44px; }
 .decor-colours { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .4rem 0; }
 .decor-colours > span { width: 4.5rem; }
 .night-content .decor-colours button { display: flex; align-items: center; gap: .35rem; padding: .25rem .6rem; }
-.decor-colours button[aria-pressed="true"] { outline: 2px solid #ffdf71; }
+
 .decor-swatch { width: 1.1rem; height: 1.1rem; border: 1px solid #fffaf0; border-radius: 50%; }
-.decor-atmosphere { width: 100%; border-collapse: collapse; font-size: .85rem; }
-.decor-atmosphere th, .decor-atmosphere td { padding: .15rem .3rem; border-bottom: 1px solid #ffffff26; text-align: left; vertical-align: top; }
+.decor-atmosphere { width: 100%; border-collapse: collapse; font-size: var(--type); }
+.decor-atmosphere th, .decor-atmosphere td { padding: .15rem .3rem; border-bottom: 1px solid #ad9174; text-align: left; vertical-align: top; }
 .decor-atmosphere td:last-child { text-align: right; white-space: nowrap; }
 .decor-atmosphere tfoot { font-weight: 700; }
 .shift-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
 .shift-option { display: flex; flex-direction: column; gap: .2rem; }
-.night-content .shift-option p { margin: 0; font-size: .85rem; line-height: 1.25; }
+.night-content .shift-option p { margin: 0; font-size: var(--type); line-height: 1.25; }
 .night-content .shift-option button { margin: auto 0 0; min-width: 0; }
-.night-content .shift-option button[aria-pressed="true"] { outline: 2px solid #efc997; }
+
 .radar { margin-top: .8rem; }
 .radar h3 { margin: 0; }
-.radar table { width: 100%; border-collapse: collapse; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.radar th, .radar td { padding: .15rem .25rem; border-bottom: 1px solid #ffffff26; text-align: right; }
+.radar table { width: 100%; border-collapse: collapse; font-size: var(--type-small); font-variant-numeric: tabular-nums; }
+.radar th, .radar td { padding: .15rem .25rem; border-bottom: 1px solid #ad9174; text-align: right; }
 .radar th:first-child { text-align: left; white-space: nowrap; }
 .radar tfoot { font-weight: bold; }
-.night-spending { margin-top: .5rem; border: 1px solid #586463; border-radius: .5rem; padding: 0 .6rem; font-size: .85rem; }
-.night-loan { display: flex; align-items: center; gap: .6rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .25rem .25rem .25rem .6rem; font-size: .8rem; line-height: 1.25; }
+.night-spending { margin-top: .5rem; border: 1px solid #586463; border-radius: .5rem; padding: 0 .6rem; font-size: var(--type); }
+.night-loan { display: flex; align-items: center; gap: .6rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .25rem .25rem .25rem .6rem; font-size: var(--type); line-height: 1.25; }
 .night-loan p { flex: 1; margin: 0; }
-.night-loan button { flex: none; margin: 0; }
+.night-loan button { max-width: 50%; margin: 0; }
 /* A recipe's steps take their own line, under the name and the two answers. */
 .night-recipe { flex-wrap: wrap; }
 .night-recipe small { flex-basis: 100%; font-size: inherit; }
 .night-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-bottom: 1px solid #586463; padding: .3rem 0; }
-.night-row button, .night-tabs button { min-width: 44px; margin: 0; }
-/* A long description must not squeeze the shop button narrower than its longest word. */
-.night-row > button { min-width: min-content; }
-.staff-card p, .staff-card li { font-size: .9rem; }
+.night-row button { min-width: 44px; margin: 0; }
+/* Leave room for the description beside a long dish name. */
+.night-row > button { max-width: 38%; overflow-wrap: anywhere; }
+.staff-card p, .staff-card li { font-size: var(--type); }
 .staff-card ul { margin: .4rem 0; padding-left: 1.2rem; }
-.staff-warning { padding: .25rem .6rem; border: 2px solid #ffdf71; border-radius: .5rem; }
+.staff-warning { padding: .25rem .6rem; border: 2px solid #97632d; border-radius: .5rem; }
 .staff-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .night-content .staff-card button { min-width: 0; margin: 0 0 .6rem; }
 .night-content .staff-shift { margin: 0; }
-.stock-dates { display: block; opacity: .8; }
-.stock-dates strong { color: #ffdf71; }
-.stock-warning { margin: .25rem 0; padding: .25rem .6rem; border: 2px solid #ffdf71; border-radius: .5rem; }
+.stock-dates { display: block; }
+.stock-dates strong { color: var(--danger); }
+.stock-warning { margin: .25rem 0; padding: .25rem .6rem; border: 2px solid #97632d; border-radius: .5rem; }
 .supplier-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin-top: .4rem; }
-.supplier-cards button { display: flex; flex-direction: column; gap: .1rem; margin: 0; padding: .35rem .4rem; min-width: 0; font-size: .75rem; line-height: 1.2; text-align: left; }
-.supplier-cards button[aria-pressed="true"] { box-shadow: inset 0 0 0 3px #ffdf71; }
-.suppliers p { margin: .3rem 0; font-size: .8rem; }
+.supplier-cards button { display: flex; flex-direction: column; gap: .1rem; margin: 0; padding: .35rem .4rem; min-width: 0; font-size: var(--type-small); line-height: 1.2; text-align: left; }
+.supplier-cards button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #855038; }
+.suppliers p { margin: .3rem 0; font-size: var(--type); }
 .basket-controls { display: flex; align-items: center; gap: .6rem; }
 .strategy-content .story-lines { margin-bottom: .5rem; }
 /* The night's hint lies along the top, and outlines what to tap next. */
-.night-content .hint-card { max-width: none; margin-top: .3rem; font-size: .8rem; line-height: 1.35; }
-.night-content .hint-card button { flex: none; margin: 0; border: 0; background: transparent; color: #6fe0ff; font-size: 1.3rem; }
-.night-content [data-hinted] { outline: 3px solid #6fe0ff; outline-offset: 2px; }
+.night-content .hint-card { max-width: none; margin-top: .3rem; font-size: var(--type); line-height: 1.35; }
+.night-content .hint-card button { flex: none; margin: 0; border: 0; background: transparent; color: #6fe0ff; font-size: var(--type-title); }
+.night-content [data-hinted] { outline: 3px solid #14617c; outline-offset: 2px; }
 
 /* Until it is closed, the fullscreen note keeps the right edge: the evening and the night stand beside it. */
 .game-screen:has(.fullscreen-note) .strategy-screen { padding-right: calc(var(--safe-right) + 9.5rem); }
 .game-screen:has(.fullscreen-note) .strategy-content { padding-right: 0; }
-.game-screen:has(.fullscreen-note) .night-tabs { margin-right: 0; }
-.game-screen:has(.fullscreen-note) .night-title > button { margin-right: 2rem; }
 /* Lists, fields and folds are targets too; 16 px keeps iOS from zooming the page into a field. */
-.night-content select, .night-content input { min-height: 44px; min-width: 44px; max-width: 100%; font: inherit; font-size: 16px; }
+.night-content select, .night-content input { min-height: 44px; min-width: 44px; max-width: 100%; font: inherit; font-size: max(16px, var(--type)); }
+.night-content select { display: block; width: 100%; }
 .night-content summary { min-height: 44px; padding: .65rem 0; cursor: pointer; }
 /* The night's bulletin folds into one row of headlines; a breakdown colours it. */
-.night-content .district-bulletin summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .2rem .6rem; font-size: .8rem; line-height: 1.2; }
+.night-content .district-bulletin summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: .35rem; border: 1px solid #586463; border-radius: .5rem; padding: .2rem .6rem; font-size: var(--type-small); line-height: 1.2; }
 .district-bulletin summary::after { content: "▾"; }
 .district-bulletin details[open] summary::after { content: "▴"; }
-.night-content .district-bulletin summary[data-broken] { border: 2px solid #ffdf71; background: #5a3a1c; }
-.district-bulletin summary strong { color: #ffdf71; }
-/* On a low screen every line above the first thing for sale counts. */
+.night-content .district-bulletin summary[data-broken] { border: 2px solid #97632d; background: #fff9ed; }
+.district-bulletin summary strong { color: var(--danger); }
+/* On a narrow column a short headline opens the complete bulletin. */
+.district-bulletin .short-headline { display: none; }
+@container (width < 490px) {
+  .district-bulletin details:not([open]) .headlines { display: none; }
+  .district-bulletin details:not([open]) .short-headline { display: inline; }
+}
+.night-body[data-tab="shop"] .night-row > button { align-self: flex-start; }
+
 .night-body[data-tab="shop"] h3 { margin: .2rem 0 0; }
 .book-tab section { border-bottom: 1px solid #586463; padding: .5rem 0; }
 .book-tab h3 { margin: 0; }
@@ -452,8 +494,8 @@ button:hover { background: #6f402e; }
   .title-card { grid-template-columns: minmax(0, 1fr); }
   .title-picture { position: static; max-height: 42dvh; }
 }
-.hud button:not(.ui-button), .night-tabs button { border: 1px solid #f4ddb680; }
-.game-screen[data-opaque="true"] :is(.hud button:not(.ui-button), .night-tabs button) { background: #79462f; }
+.hud button:not(.ui-button) { border: 1px solid #f4ddb680; }
+.game-screen[data-opaque="true"] :is(.hud button:not(.ui-button)) { background: #79462f; }
 
 /* The dialog itself scrolls: four comic buttons and long settings never squeeze the list away. */
 .pause-overlay, .pause-overlay:has(.hint-list) { display: block; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: calc(var(--safe-top) + .5rem) calc(var(--safe-right) + 11rem) calc(var(--safe-bottom) + 3.75rem) calc(var(--safe-left) + .5rem); text-align: center; background: #172126; }
@@ -465,8 +507,4 @@ button:hover { background: #6f402e; }
 .graphics-settings, .comic-list { overflow: visible; }
 .graphics-settings label:has(input) { min-height: 44px; }
 .fullscreen-note { max-height: calc(100% - var(--safe-top) - var(--safe-bottom) - 8.5rem); overflow-y: auto; overflow-wrap: anywhere; touch-action: pan-y; }
-.night-head { min-width: 0; }
-.night-title > div { min-width: 0; }
-.night-title h2 { white-space: normal; }
-.night-body { min-height: 0; }
 .night-loan p, .night-content .hint-text { min-width: 0; overflow-wrap: anywhere; }

@@ -68,8 +68,10 @@ test('the works are bought at night, finish after five days and a new table serv
   await expect(page.getByRole('region', { name: 'Підказка' })).toContainText('Бістро можна розширити');
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
   const hall = page.getByRole('region', { name: 'Більша зала' });
-  // Eight tabs still make one row on the narrowest phone.
-  expect(new Set(await page.locator('.night-tabs button').evaluateAll(tabs => tabs.map(tab => tab.getBoundingClientRect().top))).size).toBe(1);
+  // All eight sections stay within reach on the narrowest phone.
+  const tabs = page.locator('.night-tabs button');
+  await expect(tabs).toHaveCount(8);
+  for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
   for (const text of ['Ціна: 3 500 ₴', 'Роботи: 5 днів', 'коротші на 25%: 6 год — лише до 13:30', 'утримання 180 ₴ за день замість 100 ₴']) await expect(hall).toContainText(text);
   await page.screenshot({ path: testInfo.outputPath('before.png') });
   await hall.getByRole('button', { name: 'Почати: Більша зала' }).tap();

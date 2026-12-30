@@ -209,20 +209,24 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
   const [trail, setTrail] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const map = useRef<HTMLDivElement>(null);
-  const shown = useRef(zoom);
-  const scale = ZOOMS[zoom]!;
+  const [textScale, setTextScale] = useState(1);
+  useLayoutEffect(() => {
+    setTextScale(Number(getComputedStyle(map.current!).getPropertyValue('--text-scale')) || 1);
+  }, []);
+  const scale = ZOOMS[zoom]! * textScale;
+  const shown = useRef(scale);
   const shownSkills = skills.filter(node => isShown(node, data));
   const skill = shownSkills.find(node => node.id === selected);
   // Zooming keeps the middle of the view where it was.
   useLayoutEffect(() => {
-    const view = map.current, ratio = scale / ZOOMS[shown.current]!;
-    shown.current = zoom;
+    const view = map.current, ratio = scale / shown.current;
+    shown.current = scale;
     if (!view || ratio === 1) return;
     view.scrollLeft = (view.scrollLeft + view.clientWidth / 2) * ratio - view.clientWidth / 2;
     view.scrollTop = (view.scrollTop + view.clientHeight / 2) * ratio - view.clientHeight / 2;
   }, [zoom, scale]);
   const at = (place: { x: number; y: number }) => { const { x, y } = middle(place); return { x: x * scale, y: y * scale }; };
-  const font = { fontSize: `${Math.max(12, 13 * scale)}px` };
+  const font = { fontSize: `${13 * Math.max(textScale, scale)}px` };
   const route = skill && !data.skills.includes(skill.id) ? missingRoute(skill, data.skills, data).map(node => node.id) : null;
   /** Puts the node in the middle of the view, as far as the edges of the board allow. */
   const show = (id: string, way: string[]) => {

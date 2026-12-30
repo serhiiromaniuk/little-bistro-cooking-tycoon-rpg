@@ -1,4 +1,4 @@
-import { busyEvening, fullNight } from './late-game-fixture';
+import { busyEvening, checkMenuScroll, fullNight } from './late-game-fixture';
 import type { Page } from '@playwright/test';
 import { expect, seedSave, test } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
@@ -150,12 +150,16 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
 for (const size of sizes) {
-  test(`late game night tabs and skill details fit at ${size.width}×${size.height}`, async ({ page }) => {
+  for (const large of [false, true]) test(`late game night tabs and skill details fit at ${size.width}×${size.height}, large text ${large}`, async ({ page }) => {
+    await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
     test.slow();
     await openNight(page, size, fullNight());
     expect(await auditTabs(page, [...tabs, 'Лабораторія'], size), 'with the note').toEqual({});
     await closeNote(page);
     expect(await auditTabs(page, [...tabs, 'Лабораторія'], size, true)).toEqual({});
+    await page.getByRole('button', { name: 'Меню', exact: true }).tap();
+    await checkMenuScroll(page, large);
+    await page.getByRole('button', { name: 'Лабораторія', exact: true }).tap();
     await expect(page.getByRole('region', { name: 'Сімейна лабораторія' })).toContainText('Тепла мрія');
     await page.getByRole('button', { name: 'Герої', exact: true }).tap();
     await page.locator('.skill-tab').scrollIntoViewIfNeeded();
@@ -219,6 +223,7 @@ test('the night shop shows its first item under the folded bulletin at 667×320'
   }
   await row.tap();
   await expect(forecast).toBeVisible();
+  await expect(row.getByText(/Затупився ніж/)).toBeVisible();
   await expect(bulletin).toContainText('Нарізати можна, тільки повільніше.');
   expect(await layoutProblems(page)).toEqual([]);
 });

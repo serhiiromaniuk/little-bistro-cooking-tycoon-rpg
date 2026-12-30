@@ -32,7 +32,10 @@ export function DistrictBulletin({ seed, day, items, finished = [], morning = fa
   </>;
   return <section className={morning ? 'story-lines district-morning' : 'district-bulletin'} aria-label="Районний вісник">
     {folded ? <details>
-      <summary data-broken={breakdown ? true : undefined}><span>Вісник на завтра: {breakdown && <><strong>⚠ Поломка: {breakdown.fault.headline}</strong> · </>}{weather.headline}{event && ` · ${event.headline}`}</span></summary>
+      <summary data-broken={breakdown ? true : undefined}>
+        <span className="short-headline">Вісник на завтра{breakdown && <strong> · ⚠ Поломка</strong>}</span>
+        <span className="headlines">Вісник на завтра: {breakdown && <><strong>⚠ Поломка: {breakdown.fault.headline}</strong> · </>}{weather.headline}{event && ` · ${event.headline}`}</span>
+      </summary>
       {text}
     </details> : <><h3>Районний вісник · {morning ? 'сьогодні' : 'завтра'}</h3>{text}</>}
     {children}

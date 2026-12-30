@@ -24,6 +24,23 @@ export function Card({ children }: { children: ReactNode }) {
   return <div className="ui-card">{children}</div>;
 }
 
+export function TabRail<T extends string>({ label, tabs, active, hinted, select }: {
+  label: string;
+  tabs: { id: T; name: string; icon: ReactNode; isNew: boolean }[];
+  active: T;
+  hinted: T | null;
+  select: (id: T) => void;
+}) {
+  return <nav className="ui-rail night-tabs" aria-label={label}>
+    {tabs.map(({ id, name, icon, isNew }) => <Button key={id} aria-label={name} aria-pressed={id === active}
+      aria-describedby={isNew ? `new-${id}` : undefined}
+      data-hinted={(hinted === id && active !== id) || undefined} onClick={() => select(id)}>
+      {icon}{name}
+      {isNew && <small id={`new-${id}`} className="tab-new">Нове</small>}
+    </Button>)}
+  </nav>;
+}
+
 /** Tab and Shift+Tab go round inside what covers the screen, never to what lies behind it. */
 export function trapTab(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== 'Tab') return;
@@ -46,8 +63,11 @@ export function useKeptFocus(root: RefObject<HTMLElement | null>) {
     const focus = () => { held = document.activeElement; };
     // A change of the screen may come long after the press, as after the save that opens the bistro.
     const watch = new MutationObserver(() => {
-      if (keyed && held && !held.isConnected && document.activeElement === document.body)
-        element.querySelector<HTMLElement>('.hud-info:enabled, .pause-actions button, #day-title, #night-title')?.focus();
+      if (keyed && held && !held.isConnected && document.activeElement === document.body) {
+        const fromBistro = held.closest('.night-screen[aria-labelledby="bistro-title"]');
+        const returnTo = fromBistro && element.querySelector<HTMLElement>('.view-bistro:enabled');
+        (returnTo || element.querySelector<HTMLElement>('.hud-info:enabled, .pause-actions button, #day-title, #night-title, #bistro-title'))?.focus();
+      }
     });
     watch.observe(element, { childList: true, subtree: true });
     window.addEventListener('keydown', key, true);

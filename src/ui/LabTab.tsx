@@ -27,8 +27,8 @@ export function LabTab({ data, session }: { data: NightData; session?: Session |
   return <section aria-label="Сімейна лабораторія">
     <h3>Сімейна лабораторія</h3><p>Лев готує одну пробу із запасів. Її вартість іде у списання.</p>
     {session ? <>
-    <label>Заміна <select value={id} onChange={e => setId(e.target.value)}>{choices.map(v => <option key={v.id} value={v.id}>{findDish(v.base)!.name}: {ingredientName(v.removes)} → {ingredientName(v.adds)}</option>)}</select></label>
-    {chosen && <p>Вартість проби: {cost === null ? 'бракує продуктів' : money(cost)}<br />Шлях: {recipePath(findDish(chosen.base)!)}</p>}
+    <label>Заміна <select value={id} onChange={e => setId(e.target.value)}>{choices.map(v => <option key={v.id} value={v.id}>{ingredientName(v.removes)} → {ingredientName(v.adds)}</option>)}</select></label>
+    {chosen && <p><strong>{findDish(chosen.base)!.name}</strong><br />Вартість проби: {cost === null ? 'бракує продуктів' : money(cost)}<br />Шлях: {recipePath(findDish(chosen.base)!)}</p>}
     <button type="button" disabled={!chosen || cost === null || data.pending} onClick={e => { if (e.detail <= 1) { session.tryVariant(id, data.lab.sequence); setName(''); setError(false); } }}>Лев пробує</button>
     </> : !latest && data.lab.book.length === 0 && <p>Проб ще не було.</p>}
     {result && latest && <div><h4>Остання проба: {result.quality === 'good' ? 'вдалася' : 'не вдалася'}</h4><p>{findDish(result.base)!.name}: {ingredientName(result.removes)} → {ingredientName(result.adds)}. {result.note}</p><p>Якість: {result.quality === 'good' ? 'вдала' : 'невдала'} · собівартість {money(latest.costMinor)} · {result.tags.map(t => tagNames[t]).join(', ')}<br />Шлях: {recipePath(findDish(result.base)!)}</p>

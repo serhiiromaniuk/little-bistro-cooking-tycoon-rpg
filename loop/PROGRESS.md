@@ -106,7 +106,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
 - [ ] T50 The other screens (RL (d)), 12 turns.
 
-  - [ ] [hard] Set the design for the other screens in src/ui/{parts.tsx,parts.css,NightScreen.tsx} and their styles. Give night and «Бістро» the same paper panel, left rail and single column. Keep every available section one tap away and the main action in reach. Carry «Великий текст» through the shell, preserve safe edges, focus return and scroll the body alone. Done when bistro-view.spec.ts and late-game.spec.ts show all sections at both sizes and text settings, including a scrolled menu with pancakes and a named recipe, with no line showing through the rail.
+  - [x] [hard] Set the design for the other screens in src/ui/{parts.tsx,parts.css,NightScreen.tsx} and their styles.
   - [ ] [worker] Make the menu and stock cards in src/ui/{MenuTab,StockTab}.tsx work by day and night. Put the picture, cost and one useful line on each, opening details and choices on tap. Preserve lab names, substitutes, the stop list, shortages, the basket and read-only day views. Done when recipe-basket, new-recipe and bistro-view exercise the same dishes and quantities at both text sizes, including a long name and a scrolled list.
   - [ ] [worker] Apply the cards to the shop, decor and building in src/ui/{ShopTab,DecorTab,BuildTab}.tsx. Put effects and costs first, move previews, requirements, resale and purchase choices into details. Keep the day's spending reachable. Done when shop.spec.ts, decor.spec.ts and the renovation journey show every price, reason and confirmation at 667×320 with large text, and «Бістро» shows the same items without buying.
   - [ ] [worker] Give the staff and shift tabs the same cards and detail actions in src/ui/{StaffTab,ShiftTab}.tsx. Keep pay, skill links, training, work order, time off and shift choices within reach. Done when the staff and worker-priorities journeys hire, assign, change and dismiss staff and shiftLength.spec.ts reaches the next morning, with keyboard focus returning to the right card after a choice.
@@ -149,12 +149,10 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- All slices of T48 are done, so a planner can review the ticket. T50 is next.
-- WebKit Canvas now has the lane and the hour's colour in the page, under a transparent canvas (`underlay` in `art.ts`); Chromium and WebGL draw as before. Measurements and dropped attempts: RL «WebKit Canvas».
-- `getImageData` on the game canvas shows no lane in WebKit: tests use `shownRoom` of `fixtures.ts`.
-- `stress-perf` now fails when the full cast misses TR §6.1 at either sharpness. WebKit at 1948×900 passes by about 1 FPS, so run it alone on a quiet machine.
-- Timing specs alone: `--project=chromium-timing --project=webkit-timing --no-deps --workers=1`.
-- `lane-arrivals` «with terrace with board» failed once in WebKit among four workers (no step seen on the threshold) and then passed 5 of 5.
-- `art/budget.py` has only 0.02 MB spare at the repaint peak, so no sheet may grow.
-- Vite refuses a second preview of this repo: stop your own before a browser run. A run killed by `timeout` may leave servers on 4317 and 4318.
-- `npm run test` runs two Vitest workers and takes about 7 minutes. Phone checks remain provisional.
+- T50 now shares the paper panel and rail between night and «Бістро». Next are the menu and stock cards.
+- The rail has two columns so ten sections fit at 667×320. Keep the main action outside the keyed, scrolling `.night-body`.
+- `checkMenuScroll` in `tests/e2e/late-game-fixture.ts` checks both dishes and the fixed rail. Update it when the cards open on tap.
+- On narrow columns, the folded bulletin shows a short headline. Opening it reveals every headline and forecast.
+- Both requested specs passed in Chromium and WebKit at both text sizes. Phone checks are pending.
+- The finished cast meets the WebKit Canvas budget by about 1 FPS. Run timing specs alone with `--project=chromium-timing --project=webkit-timing --no-deps --workers=1`.
+- `art/budget.py` has 0.02 MB spare at the repaint peak. Vite refuses a second preview of this repo.

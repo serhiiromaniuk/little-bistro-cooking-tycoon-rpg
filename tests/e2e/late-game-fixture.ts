@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createGameState, type GameState } from '../../src/core/state';
 import { dishes } from '../../src/content/dishes';
 import { knownDishes } from '../../src/core/items';
@@ -77,4 +77,45 @@ export function busyEvening(): GameState {
   state.history = Array.from({ length: 7 }, (_, i) => ({ ...structuredClone(todayRecord(state)), day: 33 + i }));
   beginEvening(state, []);
   return state;
+}
+
+/** A long menu must scroll behind neither the section rail nor the way out. */
+export async function checkMenuScroll(page: Page, large: boolean) {
+  const screen = page.locator('.night-screen');
+  const body = screen.locator('.night-body');
+  const rail = screen.locator('.night-tabs');
+  const action = screen.locator('.night-title button');
+  const tabs = rail.getByRole('button');
+  await expect(tabs).toHaveCount(10);
+  for (const control of [tabs.first(), body, action]) {
+    expect(await control.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(large ? 16.8 : 14);
+  }
+  await expect(screen.locator('h2')).toHaveCSS('font-size', large ? '24px' : '20px');
+  await expect(action).toBeInViewport({ ratio: 1 });
+  await expect(rail).toBeInViewport({ ratio: 1 });
+  const positions = () => screen.evaluate(el => {
+    const rail = el.querySelector('nav')!, body = el.querySelector('.night-body')!;
+    const rect = rail.getBoundingClientRect();
+    const action = el.querySelector('.night-title button')!.getBoundingClientRect();
+    const buttons = [...rail.querySelectorAll('button')];
+    return {
+      rail: rect.toJSON(), action: action.toJSON(), screenScroll: el.scrollTop, railScroll: rail.scrollTop,
+      clear: rect.right <= body.getBoundingClientRect().left && body.scrollWidth === body.clientWidth,
+      accessible: buttons.every(button => {
+        const box = button.getBoundingClientRect();
+        return box.width >= 44 && box.height >= 44 && box.top >= rect.top && box.bottom <= rect.bottom &&
+          box.right <= rect.right && button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      }),
+    };
+  });
+  const before = await positions();
+  expect(before).toMatchObject({ clear: true, accessible: true, screenScroll: 0, railScroll: 0 });
+  for (const name of ['Млинці', 'Тепла мрія']) {
+    const dish = body.getByText(name, { exact: true });
+    await dish.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await expect(dish).toBeInViewport({ ratio: 1 });
+    expect(await body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect(await positions()).toEqual(before);
+  }
+  await page.screenshot({ path: test.info().outputPath('scrolled-menu.png') });
 }
