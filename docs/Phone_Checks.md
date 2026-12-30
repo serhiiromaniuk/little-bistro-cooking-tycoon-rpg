@@ -337,3 +337,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T63 focus return: check both portraits and interrupted gestures on both phones; desktop inspection only.
 - T63 free view: check HUD changes and resizing on both phones; device checks remain pending.
 - T63 visibility: pan until a stove or guest leaves the screen on both phones and check that the right portrait says so and stops on return; desktop browsers only.
+- T63 signals: pan past the tea corner and entrance on both phones; desktop browsers only.

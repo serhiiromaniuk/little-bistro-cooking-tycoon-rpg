@@ -169,7 +169,7 @@ const PICKUP_PER_LINE = 3;
  */
 const tagSpots: Record<string, { x: number; y: number }> = {
   // Keep the door handles and the kettle in sight when the player looks for the first ingredient.
-  fridge: { x: -10, y: 6 }, 'tea-corner': { x: 4, y: 6 },
+  fridge: { x: -10, y: 6 }, 'tea-corner': { x: 24, y: -90 },
   'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 },
   stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 },
 };
@@ -252,7 +252,7 @@ export class BistroScene extends Phaser.Scene {
   /** The boxes of `extras` that the view aimed at makes room for, and what `extras` were then. */
   private extrasShown: Box[] = [];
   private extrasAimed = '';
-  /** «Повна посадка» above the menu board, while nobody new is let in. */
+  /** «Повна посадка» at the board or entrance, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
   private containerTitle!: Phaser.GameObjects.Text;
   private containerHead!: ReturnType<typeof addPanel>;
@@ -994,8 +994,12 @@ export class BistroScene extends Phaser.Scene {
     this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs, ...this.panels.map(box => this.worldBox(box)),
       ...[this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
     if (this.fullSign.visible) {
-      // From its place over the board on every draw, off the edge of the screen and the heroes' talk.
-      const sign = this.fullSign.setPosition(BOARD.x, BOARD.y - 4), { width, height } = this.canvasBox();
+      // Without a menu board, the notice belongs at the entrance where guests turn away.
+      const board = this.signBoxes?.board, entrance = this.station('entrance');
+      const sign = board
+        ? this.fullSign.setOrigin(0, 1).setPosition(BOARD.x, BOARD.y - 4)
+        : this.fullSign.setOrigin(0.5, 1).setPosition(entrance.x, entrance.y - STATION.h - 4);
+      const { width, height } = this.canvasBox();
       if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, this.taken);
       this.taken.push(sign.getBounds());
     }
@@ -1562,12 +1566,22 @@ export class BistroScene extends Phaser.Scene {
     const read = /^(guest|door)-|^pass$/.test(key) && this.framing !== 'kitchen';
     const { width: wide, height: high } = this.canvasBox();
     const screen = this.worldBox({ left: 2, top: 2, right: wide - 2, bottom: high - 2 });
-    const avoid = read ? this.hud.map(panel => this.worldBox(panel)) : key.startsWith('pan-') ? this.besideStoves() : [];
+    const avoid = read || key === 'station-tea-corner' ? this.hud.map(panel => this.worldBox(panel)) : key.startsWith('pan-') ? this.besideStoves() : [];
     if (key === 'station-fridge' || key === 'station-tea-corner') {
       avoid.push(bounds(silhouette(this.station(key.slice('station-'.length)))));
     }
     const { dx, dy } = this.settle(key, box, overlap(box, screen) > 0 ? screen : undefined, avoid);
     const left = box.left + dx, top = box.top + dy;
+    // If the camera puts the kettle behind the HUD, do not detach its tag and float it across the room.
+    if (key === 'station-tea-corner' && (Math.hypot(dx, dy) * this.onScreen() > 80 || this.hud.some(panel => overlap(this.screenBox({ left, top, right: left + width, bottom: top + height }), panel) > 0))) {
+      this.taken.pop();
+      this.placed.pop();
+      this.usedTags--;
+      panel(null);
+      text.setVisible(false);
+      image.setVisible(false);
+      return;
+    }
     y += dy;
     tag.box = { left, top, right: left + width, bottom: top + height };
     panel({ left, top, width, height }, `tag-${kind}`);

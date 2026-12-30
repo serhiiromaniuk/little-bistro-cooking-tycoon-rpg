@@ -510,6 +510,32 @@ test('844×390: tea, the board beside the hot pan and a minute away', oneEngine,
   expect(frame).toBe('kettle');
   expect((await view(page)).marks).toContainEqual({ key: 'station-tea-corner', text: '1', dish: 'tea' });
   expect(apart(tag, kettle)).toBe(true);
+  // The tag belongs above the kettle, not beside the waste bin at floor level.
+  expect(tag.bottom).toBeLessThan(kettle.bottom - 20);
+  const beforePan = await page.evaluate(() => window.__bistro!.camera!());
+  await page.mouse.move(420, 270);
+  await page.mouse.down();
+  await page.mouse.move(460, 280, { steps: 5 });
+  await page.mouse.up();
+  await page.clock.runFor(200);
+  const afterPan = await page.evaluate(() => window.__bistro!.camera!());
+  expect([afterPan.x, afterPan.y]).not.toEqual([beforePan.x, beforePan.y]);
+  const moved = await page.evaluate(() => ({ tag: window.__bistro!.roomSignals!().boxes['station-tea-corner'], kettle: window.__bistro!.targetRect!('tea-corner')! }));
+  if (moved.tag) {
+    expect(moved.tag.bottom).toBeLessThan(moved.kettle.bottom - 20);
+    expect(Math.abs((moved.tag.left + moved.tag.right - moved.kettle.left - moved.kettle.right) / 2)).toBeLessThan(100);
+  }
+  for (const box of await page.locator('.hint-card, .hud-buttons button, .hud-info, .hero button').all()) {
+    const rect = await box.boundingBox();
+    if (rect && moved.tag) expect(apart(moved.tag, { left: rect.x, top: rect.y, right: rect.x + rect.width, bottom: rect.y + rect.height })).toBe(true);
+  }
+  if (!moved.tag) {
+    const hud = await page.locator('.hint-card, .ticket, .hud-info').all();
+    const boxes = await Promise.all(hud.map(box => box.boundingBox()));
+    expect(boxes.some(box => box && !apart(moved.kettle, { left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height }))).toBe(true);
+  }
+  await button(page, /^Лев,/).tap();
+  await wait(page, AFTER_SWITCH);
   await at('tea-corner');
   expect((await view(page)).food).toContainEqual({ at: 'hero-1', frame: 'food-tea-0' });
   expect(await page.evaluate(() => window.__bistro!.decorProp!('kettle-0'))).toBeNull();
@@ -632,6 +658,7 @@ test('844×390: three days from the title by pictures, taps and hand work', oneE
     console.log([...visits].map(([id, v]) => [id, v.dish, v.ordered, v.served, delays.get(id)]));
     expect(waits).toHaveLength(evening.tally.paid);
     expect(wrong).toEqual([]);
+    expect(unanswered).toEqual([]);
     await page.screenshot({ path: test.info().outputPath(`evening-${day}.png`) });
     if (day === 3) break;
     await button(page, 'До ночі').tap();
@@ -736,5 +763,6 @@ for (const [guests, staffed] of [[12, false], [20, true]] as const) test(`844×3
   expect(evening.tally.arrived).toBe(guests);
   expect(waits).toHaveLength(evening.tally.paid);
   expect(wrong).toEqual([]);
+  expect(unanswered).toEqual([]);
   await page.screenshot({ path: test.info().outputPath('late-evening.png') });
 });

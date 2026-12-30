@@ -64,8 +64,12 @@ for (const built of [[], ['terrace']]) {
     expect((await page.evaluate(() => window.__bistro!.state!())).guests).toHaveLength(0);
     const door = (await position())!;
     expect(door).not.toEqual(lane);
-    // The sign over the board is whole on the screen and off the heroes' talk.
+    // With no board the sign belongs to the entrance, including after a camera drag.
     const sign = (await page.evaluate(() => window.__bistro!.doorSignRect!()))!;
+    const entrance = (await page.evaluate(() => window.__bistro!.targetRect!('entrance')))!;
+    expect(await page.evaluate(() => window.__bistro!.signs!().board)).toBeNull();
+    expect(Math.abs((sign.left + sign.right - entrance.left - entrance.right) / 2)).toBeLessThan(100);
+    expect(Math.abs(sign.bottom - entrance.top)).toBeLessThan(100);
     expect(sign.left).toBeGreaterThanOrEqual(0);
     expect(sign.right).toBeLessThanOrEqual(844);
     expect(sign.top).toBeGreaterThanOrEqual(0);
@@ -74,6 +78,21 @@ for (const built of [[], ['terrace']]) {
       expect(sign.right <= x || sign.left >= x + width || sign.bottom <= y || sign.top >= y + height).toBe(true);
     }
     await page.screenshot({ path: info.outputPath('turning.png') });
+    const beforePan = await page.evaluate(() => window.__bistro!.camera!());
+    await page.mouse.move(400, 260);
+    await page.mouse.down();
+    await page.mouse.move(430, 270, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const cameraAfterPan = await page.evaluate(() => window.__bistro!.camera!());
+    expect([cameraAfterPan.x, cameraAfterPan.y]).not.toEqual([beforePan.x, beforePan.y]);
+    const afterPan = await page.evaluate(() => ({ sign: window.__bistro!.doorSignRect!()!, entrance: window.__bistro!.targetRect!('entrance')! }));
+    expect(Math.abs((afterPan.sign.left + afterPan.sign.right - afterPan.entrance.left - afterPan.entrance.right) / 2)).toBeLessThan(100);
+    expect(Math.abs(afterPan.sign.bottom - afterPan.entrance.top)).toBeLessThan(100);
+    for (const box of await page.locator('.toast-story > .story-lines, .hud-buttons button').all()) {
+      const { x, y, width, height } = (await box.boundingBox())!;
+      expect(afterPan.sign.right <= x || afterPan.sign.left >= x + width || afterPan.sign.bottom <= y || afterPan.sign.top >= y + height).toBe(true);
+    }
     await page.locator('.pause-button').tap();
     const held = await position();
     await page.waitForTimeout(500);
