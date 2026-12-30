@@ -17,7 +17,7 @@ const middle = (id: string) => {
 describe('seats', () => {
   it('stands a chair at every table, behind it and close, on the side the core seats its guest', () => {
     expect([...seats.keys()].sort()).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map(n => `table-${n}`));
-    expect([...seats].filter(([, { left }]) => left).map(([id]) => id).sort()).toEqual(['table-4', 'table-6', 'table-7', 'table-8']);
+    expect([...seats].filter(([, { left }]) => left).map(([id]) => id).sort()).toEqual(['table-4', 'table-6', 'table-8']);
     expect(Object.keys(wholeRoom.guestCells.chairSides).sort()).toEqual([...seats.keys()].sort());
     for (const [id, { cell, left, chair, stand }] of seats) {
       expect(wholeRoom.guestCells.chairSides[id]).toBe(left ? 'left' : 'right');

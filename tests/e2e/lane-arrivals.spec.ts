@@ -1,7 +1,7 @@
 import { fullPatience } from '../../src/core/guests';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
-import { cameraSettled, expect, expectThrough, footsteps, resumeWithLooks, seedSave, test, traceGuest, waitForLane } from './fixtures';
+import { cameraSettled, expect, expectThrough, footsteps, nameSeen, resumeWithLooks, seedSave, test, traceGuest, waitForLane, watchName } from './fixtures';
 
 for (const built of [[], ['terrace']]) {
   test(`a scheduled guest approaches the door and pauses with ${built.length ? 'the terrace' : 'the starting room'}`, async ({ page }, info) => {
@@ -31,11 +31,15 @@ for (const built of [[], ['terrace']]) {
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
     await waitForLane(page);
     await traceGuest(page, 'g8-1');
+    await watchName(page, 'g8-1');
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     await page.getByRole('button', { name: 'Огляд' }).tap();
     await expect.poll(position).not.toEqual(start);
     await expect.poll(() => page.evaluate(() => window.__bistro!.state!().guests.map(g => g.id))).toContain('g8-1');
     expectThrough(await footsteps(page), 'in');
+    const read = await nameSeen(page);
+    expect(read.frames).toBeGreaterThan(0);
+    expect(read.over, 'frames with the guest over the name').toBe(0);
     const arrived = await page.evaluate(() => window.__bistro!.state!());
     expect(arrived.tick).toBeGreaterThanOrEqual(1040);
     expect(arrived.arrivals).toHaveLength(0);
@@ -61,13 +65,14 @@ for (const built of [[], ['terrace']]) {
     await expect.poll(position).not.toBeNull();
     const lane = (await position())!;
     await traceGuest(page, 'g8-1');
+    await watchName(page, 'g8-1');
     await expect.poll(() => page.evaluate(() => window.__bistro!.state!().arrivals.length)).toBe(0);
     expect((await page.evaluate(() => window.__bistro!.state!())).guests).toHaveLength(0);
     const door = (await position())!;
     expect(door).not.toEqual(lane);
     // The sign belongs to the entrance even when a menu board is owned.
-    const sign = (await page.evaluate(() => window.__bistro!.doorSignRect!()))!;
-    const entrance = (await page.evaluate(() => window.__bistro!.targetRect!('entrance')))!;
+    // Read in one frame, for the guest is on the way back already.
+    const { sign, entrance, guest } = await page.evaluate(() => ({ sign: window.__bistro!.doorSignRect!()!, entrance: window.__bistro!.targetRect!('entrance')!, guest: window.__bistro!.targetRect!('g8-1')! }));
     expect(!!(await page.evaluate(() => window.__bistro!.signs!().board))).toBe(board);
     expect(await page.evaluate(() => window.__bistro!.doorSign!())).toBe('Повна посадка');
     expect((await page.evaluate(() => window.__bistro!.marks!())).filter(mark => mark.text.includes('Повна посадка'))).toEqual([]);
@@ -76,9 +81,10 @@ for (const built of [[], ['terrace']]) {
     expect(sign.left).toBeGreaterThanOrEqual(0);
     expect(sign.right).toBeLessThanOrEqual(844);
     expect(sign.top).toBeGreaterThanOrEqual(0);
-    const guest = (await page.evaluate(() => window.__bistro!.targetRect!('g8-1')))!;
     expect(guest).not.toBeNull();
-    expect(sign.right <= guest.left || sign.left >= guest.right || sign.bottom <= guest.top || sign.top >= guest.bottom, 'turning guest clear of the full sign').toBe(true);
+    // The sign is pushed until it touches them, which rounding may count as a millionth of a pixel over.
+    const touch = 0.01;
+    expect(sign.right <= guest.left + touch || sign.left >= guest.right - touch || sign.bottom <= guest.top + touch || sign.top >= guest.bottom - touch, 'turning guest clear of the full sign').toBe(true);
     for (const box of await page.locator('.toast-story > .story-lines, .hud-buttons button').all()) {
       const { x, y, width, height } = (await box.boundingBox())!;
       expect(sign.right <= x || sign.left >= x + width || sign.bottom <= y || sign.top >= y + height).toBe(true);
@@ -109,6 +115,9 @@ for (const built of [[], ['terrace']]) {
     const steps = await footsteps(page), turn = steps.map(step => step.y).indexOf(Math.min(...steps.map(step => step.y)));
     expectThrough(steps.slice(0, turn + 1), 'in');
     expectThrough(steps.slice(turn), 'out');
+    const read = await nameSeen(page);
+    expect(read.frames).toBeGreaterThan(0);
+    expect(read.over, 'frames with the turning guest over the name').toBe(0);
     await page.locator('.pause-button').tap();
     await page.reload();
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();

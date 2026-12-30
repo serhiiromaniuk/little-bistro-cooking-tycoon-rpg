@@ -1,4 +1,4 @@
-// The door to the lane and the bistro's name over it (T61): a full line hides neither.
+// The door to the lane and the bistro's name (T61): a full line hides neither, and neither hides a guest.
 import { lookOf } from '../../src/content/looks';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
@@ -40,7 +40,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
         await cameraSettled(page);
         await page.screenshot({ path: info.outputPath(`${framing}.png`) });
         // The name is whole: on the screen, under no control, and over nobody who waits, sits or greets.
-        const ids = ['table-1', 'hero-2', ...state.guests.map(({ id }) => id)];
+        const ids = ['entrance', 'table-1', 'hero-2', ...state.guests.map(({ id }) => id)];
         const { name, hud, others } = await page.evaluate(ids => ({
           name: window.__bistro!.signs!().name,
           hud: window.__bistro!.touch!().hud,
@@ -55,6 +55,15 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
         const meets = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
         expect(hud.filter(box => meets(name, box)), `${framing}: controls over the name`).toEqual([]);
         expect(others.filter(([, box]) => meets(name, box)).map(([id]) => id), `${framing}: under the name`).toEqual([]);
+        // Who sits by the door on the terrace, their patience and their order are read apart from the doorway.
+        const outside = state.guests.find(guest => guest.tableId === 'table-7');
+        if (outside) {
+          const { door, marks } = await page.evaluate(id => ({
+            door: window.__bistro!.targetRect!('entrance')!,
+            marks: [window.__bistro!.targetRect!(id)!, ...[`patience-${id}`, `guest-${id}`].map(key => window.__bistro!.roomSignals!().boxes[key]!)],
+          }), outside.id);
+          expect(marks.map(box => !!box && !meets(door, box)), `${framing}: guest, patience and order clear of the doorway`).toEqual([true, true, true]);
+        }
         expect(await page.evaluate(() => window.__bistro!.state!().guests.filter(g => g.phase === 'queue').length)).toBe(5);
         // Nobody is coming or going, so the door is shut.
         expect(await page.evaluate(() => window.__bistro!.door!())).toBe('entrance-leaf-1');

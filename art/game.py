@@ -115,7 +115,7 @@ SHEETS = {
                 'frame-pick', 'hint-arrow'),
     'stations': ('fridge', 'cutting-board', 'stove', 'stove2', 'sink', 'counter', 'pass',
                  'table-1', 'entrance', 'cash-desk', 'dry-shelf', 'drainer', 'tea-corner', 'shelf', 'rack',
-                 *(f'entrance-leaf-{i}' for i in range(1, 5)), 'entrance-arm'),
+                 *(f'entrance-leaf-{i}' for i in range(1, 5))),
     'standing': tuple(f'standing-{kind}-{direction}' for kind in STANDING for direction in ('front', 'back'))
                 + tuple(f'standing-{kind}-sit-front' for kind, person in STANDING.items() if person in GUESTS),
     **{name: tuple(frames_of(name)) for name in PEOPLE},

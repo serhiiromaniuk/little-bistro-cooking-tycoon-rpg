@@ -453,6 +453,23 @@ export function traceGuest(page: Page, id: string) {
     watch();
   }, id);
 }
+/** Counts, frame by frame from now on, how often this person is drawn over the bistro's name. */
+export function watchName(page: Page, id: string) {
+  return page.evaluate(id => {
+    const seen = { frames: 0, over: 0 };
+    (window as unknown as { nameSeen: typeof seen }).nameSeen = seen;
+    const watch = () => {
+      const person = window.__bistro?.targetRect?.(id), name = window.__bistro?.signs?.().name;
+      if (person && name) {
+        seen.frames++;
+        if (person.left < name.right && name.left < person.right && person.top < name.bottom && name.top < person.bottom) seen.over++;
+      }
+      requestAnimationFrame(watch);
+    };
+    watch();
+  }, id);
+}
+export const nameSeen = (page: Page) => page.evaluate(() => (window as unknown as { nameSeen: { frames: number; over: number } }).nameSeen);
 export const footsteps = (page: Page) => page.evaluate(() => (window as unknown as { footsteps: Footstep[] }).footsteps);
 export const atThreshold = ({ x, y }: { x: number; y: number }) => Math.hypot(x - threshold.x, y - threshold.y) < 8;
 /** Below the step is the lane, and well above it the hall. */

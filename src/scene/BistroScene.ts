@@ -194,16 +194,16 @@ const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 },
 const laneKey = (id: string) => `lane-${id}`;
 /** The leaf starts to swing this many cells before its full width is wanted. */
 const DOOR_AHEAD = 0.6;
-/** The table whose chair stands in the doorway as the screen sees it, and how much of it stays while a guest passes behind. */
+/** The table that stands before the way to the door as the screen sees it, and how much of it stays while a guest passes behind. */
 const DOOR_TABLE = 'table-7', SEEN_THROUGH = 0.35;
 /** Where the door sorts: over the floor behind it, under whoever sits before it on the terrace. */
 const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
 /**
- * The top left corner of the bistro's name, from the threshold: under the iron arm off the far jamb
- * (art/stations.py `sign_arm`), out over the lane, clear of the door's open leaf and below the line.
+ * The middle of the top of the bistro's name: on its chains, high over the right end of the back wall
+ * (art/rooms.py `sign_bracket`), where it hides nobody and nobody walks under it.
  */
-const NAME_AT = { x: 54, y: -63 };
-/** The name takes another line past this width, so that it ends before the menu board. */
+const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 46, y: y - 137 }; })();
+/** The name takes another line past this width, so that its plate stays under the arm. */
 const NAME_WIDTH = 84;
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
@@ -296,7 +296,7 @@ export class BistroScene extends Phaser.Scene {
   private laneArt?: ReturnType<typeof addLane>;
   /** The leaf of the door to the lane, which opens and shuts apart from its frame. */
   private doorLeaf!: Phaser.GameObjects.Image;
-  /** The bistro's name over the door, and the wood it is written on. */
+  /** The bistro's name and the wood it is written on. */
   private nameSign!: Phaser.GameObjects.Text;
   private namePanel!: ReturnType<typeof addPanel>;
   private feet = new Map<string, { x: number; y: number }>();
@@ -396,7 +396,6 @@ export class BistroScene extends Phaser.Scene {
       .setOrigin(0.5).setDepth(99996);
     this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
     const step = project(DOOR, view);
-    addArt(this, step.x, step.y, 'entrance-arm').setDepth(SIGN_DEPTH);
     this.doorLeaf = addArt(this, step.x, step.y, 'entrance-leaf-1');
     for (const entry of wholeRoom.entries) {
       const x = entry.position.x + entry.footprint.w, y = entry.position.y + entry.footprint.h;
@@ -1656,7 +1655,7 @@ export class BistroScene extends Phaser.Scene {
       text.setVisible(false);
     }
   }
-  /** The name over the entrance and, once a board is bought, the menu with its prices. */
+  /** The bistro's name and, once a board is bought, the menu with its prices. */
   private syncBoard() {
     const { name } = this.session.bistro();
     if (this.nameSign.text !== name) this.nameSign.setText(name);
@@ -1669,7 +1668,7 @@ export class BistroScene extends Phaser.Scene {
     });
     const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 2 * SIGN_EDGE : 0));
     const plate = { width: Math.max(90, this.nameSign.width + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.height + 14) };
-    const step = project(DOOR, view), left = step.x + NAME_AT.x, top = step.y + NAME_AT.y;
+    const left = NAME_AT.x - plate.width / 2, top = NAME_AT.y;
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
     const height = 18 + BOARD_LINE * board.menu.length;

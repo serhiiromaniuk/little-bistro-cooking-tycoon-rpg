@@ -173,6 +173,27 @@ def walls(kitchen_depth):
         BACK.slab((u, 0.03, WALL / 2), (0.12, 0.07, WALL), BEAM())
     stones((11.86, -0.1, -0.2), (12.1, 0.24, WALL), 0.17)
     stones((-0.24, -kitchen_depth - 0.1, -0.2), (0.1, -kitchen_depth + 0.14, WALL), 0.17)
+    sign_bracket()
+
+
+def sign_bracket():
+    """A post on the right end of the back wall and its iron arm, level on the screen, with the two chains the
+    bistro's name hangs on. Up there the name stands behind nobody and nobody walks under it. `NAME_AT` in
+    src/scene/BistroScene.ts hangs the name to the chains."""
+    start = Vector((11.98, 0.07, 3.75))
+    along = Vector((-1, -1, 0)).normalized()
+    slab((start.x, start.y, (WALL + start.z) / 2), (0.1, 0.1, start.z - WALL), BEAM(), 0.012)
+    ball((start.x, start.y, start.z + 0.07), 0.065, BRASS, roughness=0.3)
+    paint(cylinder(tuple(start + along), 0.028, 2.0, '#23282B', rotation=(0, math.pi / 2, math.pi / 4)), IRON())
+    ball(tuple(start + along * 2.02), 0.05, BRASS, roughness=0.3)
+    # A curved stay from the post up to the arm.
+    for i in range(17):
+        t = i / 16
+        paint(ball(tuple(start + along * 0.5 * t + Vector((0, 0, -0.5 * (1 - t) ** 1.6))), 0.024, '#23282B'), IRON())
+    for far in (0.4, 1.7):
+        for i in range(7):
+            link = ring(tuple(start + along * far + Vector((0, 0, -0.04 - i * 0.045))), 0.026, 0.009, '#3B4448')
+            link.rotation_euler = (math.pi / 2, 0, math.pi / 4 + (i % 2) * math.pi / 2)
 
 
 def basket(x, y, r=0.2):

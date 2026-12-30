@@ -53,8 +53,9 @@ export const projects: readonly Project[] = [
       // Outside the wall with the door, clear of the floor the larger hall takes.
       floor: { zone: 'terrace', x: 12, y: 3, w: 3, h: 5 },
       entries: [table(7, 13, 5, 14, 'Стіл 7'), table(8, 13, 7, 14, 'Стіл 8')],
-      seats: { 'table-7': { x: 12, y: 5 }, 'table-8': { x: 12, y: 7 } },
-      chairSides: { 'table-7': 'left', 'table-8': 'left' },
+      seats: { 'table-7': { x: 13, y: 4 }, 'table-8': { x: 12, y: 7 } },
+      // Table 7's chair is past it from the hall's door, or its guest would sit in the doorway on the screen.
+      chairSides: { 'table-7': 'right', 'table-8': 'left' },
     },
   },
 ];

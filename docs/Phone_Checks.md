@@ -345,3 +345,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Menu board wall placement: 844×390 browser checked; real phone not checked.
 
 - Full-capacity sign beside a turning guest: desktop browser checked; real phones not checked.
+
+- Doorway, table 7 and the name on its post: 844×390 and 667×320 browser checked; real phones not checked.

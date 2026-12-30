@@ -5,7 +5,6 @@ import math
 import random
 
 import bpy
-from mathutils import Vector
 
 from corner import (BEAM, GREEN, GREEN_DARK, IRON, RED, STEEL, bottle, door, flame, glow, jar, lamp_glass, paint, plant, slab, stones,
                     surface, top, turned_leg)
@@ -380,22 +379,6 @@ def door_leaf(angle):
         ball((side * 0.05, -(wide - 0.09), 0.82), 0.035, BRASS, roughness=0.25).parent = hinge
 
 
-def sign_arm():
-    """The iron arm off the far jamb, level on the screen, with the two chains the bistro's name hangs on."""
-    start = Vector((0, POST, 1.76))
-    along = Vector((1, 1, 0)).normalized()
-    paint(cylinder(tuple(start + along * 1.22), 0.028, 2.45, '#23282B', rotation=(0, math.pi / 2, math.pi / 4)), IRON())
-    ball(tuple(start + along * 2.47), 0.05, BRASS, roughness=0.3)
-    # A curved stay from the jamb up to the arm.
-    for i in range(17):
-        t = i / 16
-        paint(ball(tuple(start + along * 0.62 * t + Vector((0, 0, -0.34 * (1 - t) ** 1.6))), 0.024, '#23282B'), IRON())
-    for far in (1.05, 2.26):
-        for i in range(7):
-            link = ring(tuple(start + along * far + Vector((0, 0, -0.04 - i * 0.045))), 0.026, 0.009, '#3B4448')
-            link.rotation_euler = (math.pi / 2, 0, math.pi / 4 + (i % 2) * math.pi / 2)
-
-
 def cash_desk():
     z = cabinet(0.42, 0.34, 0.6)
     slab((-0.08, 0.02, z + 0.085), (0.36, 0.28, 0.17), IRON(), 0.04)
@@ -438,6 +421,5 @@ STATIONS = {
     'entrance': (entrance, (96, 128), (48, 100), None, None),
     **{f'entrance-leaf-{i + 1}': (lambda angle=angle: door_leaf(angle), (128, 128), (64, 100), None, None)
        for i, angle in enumerate((0, 32, 62, 90))},
-    'entrance-arm': (sign_arm, (320, 128), (160, 100), None, None),
 }
 random.seed(3)
