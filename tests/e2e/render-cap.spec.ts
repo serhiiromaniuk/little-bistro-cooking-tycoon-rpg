@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { leaveShift, alone, expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning } from './fixtures';
+import { cameraSettled, leaveShift, alone, expect, prepareDiningWalk, startNewGame, targetPoint, test, playMorning, oneEngine } from './fixtures';
 
 /** Replace rAF with a source of the given rate: 120 Hz like a Pixel screen, 60 Hz like an iPhone 14 Plus. */
 function simulateScreen(hz: number) {
@@ -131,6 +131,33 @@ test.describe('on a DPR 3 screen', () => {
       expect(Math.abs(points[0]!.y - points[1]!.y)).toBeLessThan(1);
     });
   }
+});
+
+// Only Chromium keeps a lane for a resting camera (art.ts).
+test('a resting camera shows the lane as a moving one does', oneEngine, async ({ page }) => {
+  await play(page, '?renderer=canvas');
+  await page.getByRole('button', { name: 'Міра, готова' }).tap();
+  await page.getByRole('button', { name: 'Огляд' }).tap();
+  await cameraSettled(page);
+  const rests = () => page.evaluate(() => window.__bistro!.laneRests!());
+  await expect.poll(rests).toBe(true);
+  // Lawn and roofs left of the room, where nothing but the lane is drawn (sky.spec.ts).
+  const lawn = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.game-area canvas')!, scale = canvas.width / canvas.getBoundingClientRect().width;
+    return Array.from(canvas.getContext('2d')!.getImageData(2 * scale, 215 * scale, 40 * scale, 40 * scale).data);
+  });
+  const rested = await lawn();
+  // A move too small to see, and the two frames after it.
+  const moving = await page.evaluate(() => new Promise<boolean>(resolve => {
+    const { zoom, x, y } = window.__bistro!.camera!(), height = document.querySelector('canvas')!.height;
+    window.__bistro!.setCamera!(zoom * 540 / height, x - 480 + 1e-6, y - 270);
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve(window.__bistro!.laneRests!())));
+  }));
+  expect(moving).toBe(false);
+  const drawn = await lawn();
+  expect(Math.max(...drawn.map((value, i) => Math.abs(value - rested[i]!)))).toBeLessThanOrEqual(3);
+  expect(new Set(drawn).size).toBeGreaterThan(20);
+  await expect.poll(rests).toBe(true);
 });
 
 test('sharpness changes the automatic canvas and survives a reload', async ({ page }) => {

@@ -113,6 +113,64 @@ function allowBlends(scene: Phaser.Scene) {
   blendModes[3] = 'screen';
 }
 
+/** For so many draws the camera has to rest before the lane is laid out at the size of the screen. */
+const REST = 6;
+
+/**
+ * The lane and its patches drawn once, as large as they are on the screen, for a camera that rests: a canvas
+ * would otherwise scale the whole picture up anew for every frame, most of it behind the room, and a 120 Hz
+ * screen lost frames to that. It waits for a painted room, so it is never held while another is being loaded.
+ */
+function restingLane(scene: Phaser.Scene, layers: () => Phaser.GameObjects.Image[]) {
+  const key = 'lane-at-rest';
+  let image: Phaser.GameObjects.Image | undefined, canvas: HTMLCanvasElement;
+  let rested = 0;
+  const wake = () => {
+    rested = 0;
+    if (!image?.visible) return;
+    image.setVisible(false);
+    for (const layer of layers()) layer.setVisible(true);
+  };
+  const drop = () => {
+    wake();
+    image?.destroy();
+    image = undefined;
+    if (scene.textures.exists(key)) scene.textures.remove(key);
+  };
+  /** A new unseen picture of this size. */
+  const make = (width: number, height: number) => {
+    drop();
+    canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    scene.textures.addImage(key, canvas as unknown as HTMLImageElement);
+    image = scene.add.image(0, 0, key).setOrigin(0).setDepth(LANE_DEPTH).setVisible(false);
+  };
+  return {
+    wake, drop,
+    /** Gives the memory back. A dot stays in its place, so that the game holds as many textures as before. */
+    release: () => make(1, 1),
+    there: () => !!image?.visible,
+    /** One more draw of the same view. */
+    rest(view: Box) {
+      const { width, height } = scene.scale;
+      // A sharpness change keeps the view and resizes the canvas.
+      const fits = canvas?.width === width && canvas.height === height;
+      if (image?.visible && fits || ++rested < REST) return;
+      const parts = layers();
+      if (!parts.length || !rooms.some(room => scene.textures.exists(paintedKey(room)))) return;
+      if (!fits) make(width, height);
+      const ctx = canvas.getContext('2d')!, zoom = width / (view.right - view.left);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.setTransform(zoom, 0, 0, zoom, -view.left * zoom, -view.top * zoom);
+      for (const layer of parts) ctx.drawImage(layer.texture.getSourceImage() as HTMLImageElement, layer.x, layer.y);
+      image!.setPosition(view.left, view.top).setScale(1 / zoom).setVisible(true);
+      for (const layer of parts) layer.setVisible(false);
+    },
+  };
+}
+
 /**
  * The lane is only scenery. It comes by itself after the first drawn frame, past Phaser's loader, so
  * nothing waits for it: the game plays on over the plain ground until it arrives, or without it.
@@ -143,12 +201,17 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
         else stop ??= fetchLate(name, file => { stop = undefined; textures.addImage(key, file); add(); });
       },
       ready: () => !!image,
+      image: () => image,
       clear,
     };
   };
   const base = layer('lane', LANE_DEPTH);
   const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, LANE_DEPTH + 0.01 * (i + 1)) }));
 
+  const resting = restingLane(scene, () => [base, ...patches.map(({ layer }) => layer)].flatMap(layer => layer.image() ?? []));
+  // Only Chromium's canvas gains by it: WebKit fell from 60 to 28 FPS with the second canvas, and iOS names
+  // itself otherwise. WebGL scales a picture at no cost worth a second one.
+  const keeps = !('gl' in scene.sys.renderer) && /Chrome\//.test(navigator.userAgent);
   const street = createStreet(laneBox, __HARNESS__ ? window.streetRandom : undefined), rain = createRain(laneBox), streetKey = sheetKey('street');
   let moving: Phaser.GameObjects.Image[][] | undefined, stopStreet: (() => void) | undefined;
   let falling: Phaser.GameObjects.Image[] = [];
@@ -162,6 +225,8 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const placeRain = () => rain.parts.forEach((part, i) => set(falling[i]!, drawn(part)[0]!));
 
   let light: Light | undefined;
+  /** What the camera showed on the last draw, in units of the world. */
+  let seenLast: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   allowBlends(scene);
   const veil = scene.add.graphics().setDepth(VEIL_DEPTH);
   const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode('MULTIPLY');
@@ -216,6 +281,8 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   };
 
   const ready = () => {
+    // A picture has come or gone.
+    if (keeps) resting.release();
     loadStreet();
     applyLight();
     shown(base.ready() && !!moving && patches.every(({ wanted, layer }) => !wanted || layer.ready()));
@@ -224,7 +291,12 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   events.once('postrender', load);
   return {
     sync(wantHall: boolean, wantTerrace: boolean) {
-      [wantHall, wantTerrace].forEach((wanted, i) => {
+      const wants = [wantHall, wantTerrace];
+      // Asked on every step; only a change is work.
+      if (wants.every((wanted, i) => patches[i]!.wanted === wanted)) return;
+      wants.forEach((wanted, i) => {
+        // Woken before a picture goes, or it would stay hidden under the resting one.
+        resting.wake();
         patches[i]!.wanted = wanted;
         patches[i]!.layer.sync(wanted);
       });
@@ -247,6 +319,19 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
       placeStreet();
       if (light?.rain) placeRain();
     },
+    /** Called on every draw with what the camera shows, to keep the lane of one that rests. */
+    cover(next: Box) {
+      if (next.left === seenLast.left && next.top === seenLast.top && next.right === seenLast.right && next.bottom === seenLast.bottom) {
+        if (keeps) resting.rest(next);
+        return;
+      }
+      seenLast = next;
+      resting.wake();
+    },
+    /** Gives the memory of the resting lane back, while another room is being loaded. */
+    release: () => { if (keeps) resting.release(); },
+    /** Whether the lane is shown as it was laid out for a resting camera. */
+    rests: resting.there,
     /** The light and weather to show. Also called while the game is paused; it moves nothing. */
     light(next: Light) {
       if (light && light.tint === next.tint && light.veil === next.veil && light.glow === next.glow && light.rain === next.rain && light.frost === next.frost) return;
@@ -271,6 +356,7 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
       falling = [];
       panes = [];
       glows = [];
+      resting.drop();
       if (textures.exists(streetKey)) textures.remove(streetKey);
       for (const { clear } of [base, ...patches.map(({ layer }) => layer)]) clear();
     },

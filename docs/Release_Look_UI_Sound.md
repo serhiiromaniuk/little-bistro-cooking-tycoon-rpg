@@ -160,6 +160,17 @@ T61 start measurement (2026-12-30): a fresh production visit through the first p
 
 T61 desktop stress (2026-12-30, headless Canvas, 844×390, 60 cap, two heroes and 20 people): Chromium 161 at 1948×900 rendered 644 intervals, 58.03 FPS, p50 16.7 ms, p95 19.5 ms, 0.16% over 50 ms. WebKit 27.2 had already dropped to 1558×720 and rendered 462 intervals, 42.07 FPS, p50 23 ms, p95 26 ms, 1.73% over 50 ms; it misses the 60-cap targets even after the existing resolution drop. Both held 106 textures and 549–550 objects across 20 scene replacements; Chromium held 17 title listeners. These are desktop software-renderer measurements, not phone results; the phone gate and renderer choice remain provisional.
 
+T63 smoothness (2026-12-30, headless desktop Canvas, 844×390, 60 cap; a shared machine, so take ±3 FPS). In Chromium a camera that rests for six draws has the lane laid once into a picture of the screen's size (7.2 MB at most; projected textures 93.75 MB, repaint peak still 95.98 MB, since it is given back while a room loads). Scaling the lane anew had cost about a third of a frame. Full cast, mean FPS and p50/p95 frame intervals:
+
+| | Chromium 161, 1948×900 | WebKit 27.2 |
+|---|---|---|
+| Stress spec, about 11 s | 58.9, 16.7/17.9 ms | 39.5, 25/29 ms (1948×900, then 1558×720) — miss |
+| Resting overview | 60, 16.7/17.5 ms | 1948×900: 42.3, 23/26 ms — miss; 1558×720: 58, 17/20 ms (53 in another run) |
+| Panning | 58.2, 17/18.5 ms | 1558×720: 55.8, 17/24 ms |
+| Zooming | 58.4, 17.1/18.3 ms | 1558×720: 58.6, 17/18 ms |
+
+Walks pass at 60 and 30 caps on simulated 60 and 120 Hz screens in Chromium (the 120 Hz one gave about 90 callbacks a second before, under the 108 needed) and on 60 Hz in WebKit. **Miss:** WebKit on 120 Hz gives 67–76 callbacks. WebKit's canvas takes about 7 ms for any blend mode whatever its area (the hour's multiply layer, the lamp glows); a second lane canvas made it far slower (28 FPS), so it has none. No phone has run this.
+
 **The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the camera has taken what the part shows off the screen; what leaves the screen or comes onto it by itself goes on, and the visitors wait at most 10 s. What stays in place also stops before it gets within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel, and a glint under one is not drawn. A visitor goes on and thins out unseen there, or it would hang and no other would come. The HUD is opaque and stops nothing.
 
 **Light and weather (T61).** The hour's tint and the rime of a frosty day (`src/scene/sky.ts`) lie between the lane and the room, so nothing inside changes its colours. Lit panes, their glow, drops and rings are frames of `street`. The rain does not stop for what lies over it: a drop or ring under a place or a mark is not drawn. Rings open only on open water and paving (a move of the lane's scenery in `art/lane.py` moves them too), and reduced motion draws no drop.

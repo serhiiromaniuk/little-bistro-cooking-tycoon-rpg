@@ -662,6 +662,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.textureBytes = () => textureBytes(this);
       window.__bistro.lane = () => this.laneShown;
       window.__bistro.sky = () => this.laneArt?.sky() ?? null;
+      window.__bistro.laneRests = () => this.laneArt?.rests() ?? false;
       // Each part that moves outside, and which places and marks it lies under now.
       window.__bistro.street = () => {
         const over = [
@@ -724,7 +725,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.doorSignRect = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.textureBytes = undefined; window.__bistro.lane = undefined; window.__bistro.sky = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.doorSignRect = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.textureBytes = undefined; window.__bistro.lane = undefined; window.__bistro.sky = undefined; window.__bistro.laneRests = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -776,6 +777,7 @@ export class BistroScene extends Phaser.Scene {
       // Detach the image before freeing its canvas. The ground shows through while the files arrive.
       this.roomImage.setTexture(BLANK);
       dropPainting(this);
+      this.laneArt?.release();
       this.paintKey = '';
       loadRoom(this, room);
     }
@@ -900,6 +902,8 @@ export class BistroScene extends Phaser.Scene {
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
     this.cameras.main.setZoom(zoom).centerOn(x, y);
+    const w = this.scale.width / zoom / 2, h = this.scale.height / zoom / 2;
+    this.laneArt?.cover({ left: x - w, right: x + w, top: y - h, bottom: y + h });
     this.cameraCssRatio = this.canvasBox().height / this.scale.height;
   }
   private updateCamera(delta: number, resize = false) {

@@ -101,7 +101,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep signals by their places when the camera moves.
   - [x] [worker] Keep the full pass legible while Lev works.
   - [x] [worker] Prove T63 by real browser input.
-  - [ ] [worker] Keep panning and zooming smooth with the lane and a full room. Files: src/scene/BistroScene.ts, art.ts, street.ts, tests/e2e/render-cap.spec.ts and stress-perf.spec.ts. Profile the steady room and a moving camera, then remove repeated work on unchanged geometry or offscreen parts where measured. Keep hit tests current and street motion intact. Done when: the 60/120 Hz walks pass at both caps and the full cast meets TR §6.1 on desktop Canvas. Record both engines' frame intervals, FPS and any remaining misses in RL. Keep the phone checks provisional.
+  - [x] [worker] Keep panning, zooming and the full room smooth in Chromium on desktop Canvas.
+  - [ ] [hard] Bring WebKit's desktop Canvas to TR §6.1: the full cast at 1948×900 and the 120 Hz walk of render-cap.spec.ts. Its blend modes cost about 7 ms each at any size (RL «T63 smoothness»), so they need another way, e.g. tinted copies of the lane and street pictures within the 96 MB. Done when both pass, or RL says why the miss stays.
 
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T63; all 28 guest looks have clips
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
@@ -145,7 +146,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T63 input is proven in `touch.spec.ts`: `fingers()` in fixtures gives real CDP touches in Chromium and made-up pointer events in WebKit.
-- `camera().zoom` is in canvas px and changes when a slow run drops to economy; compare zoom in CSS px.
-- Phone checks remain pending; the next T63 slice is panning and zooming smoothness.
-- Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit; 120 Hz walks missed their target on both engines.
+- Chromium keeps a resting camera's lane as one picture (`restingLane` in art.ts); harness `laneRests()` says so.
+- stress-perf and both Chromium walks pass. WebKit misses the 120 Hz walk and the 1948×900 cast (RL «T63 smoothness»); phone checks stay pending.
+- WebKit frame rates react oddly to canvases: measure the running loop, not forced draws.

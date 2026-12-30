@@ -69,7 +69,10 @@ def project(looks, room_scale):
     # Only the shift HUD's two portraits and its icon strip are present in play.
     hud = sheet('hud', PAGE)[1]
     textures = 4 * (room + actors + stations[1] + terrace[1] + objects + hud + text + lane[1] + LANE_MOTION_PIXELS)
-    peak = textures + sources
+    # The lane as a resting camera has it, at most the largest canvas (BistroScene). Given back while a room loads.
+    resting = 4 * 2000 * 900
+    peak = max(textures + sources, textures + resting)
+    textures += resting
     sound = 3 * MB
     offline = cached_code + art + sound
     print(f'{looks} looks, {room_scale}× room')
