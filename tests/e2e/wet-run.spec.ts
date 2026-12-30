@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-import { advanceUntil, cameraSettled, expect, seedSave, targetPoint, test } from './fixtures';
+import { advanceUntil, cameraSettled, expect, seedSave, targetPoint, test, waitForLane } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
 import { awaitEggs } from '../unit/waiting';
+import { fullNight } from './late-game-fixture';
 
 async function restore(page: Page, state: GameState) {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -10,7 +11,8 @@ async function restore(page: Page, state: GameState) {
   await page.reload();
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-  await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+  const note = page.getByRole('button', { name: 'Зрозуміло' });
+  if (await note.isVisible()) await note.tap();
   await page.waitForFunction(() => !!window.__bistro?.rooms);
 }
 
@@ -79,19 +81,21 @@ test('the door shows the batch in grey, including the clean wait before stacking
   await shot('wet-run');
 });
 
-test('a new floor replaces the painting and releases both sources again', async ({ page }) => {
+for (const large of [false, true]) test(`a new floor replaces the ${large ? 'largest' : 'starting'} room painting and releases both sources again`, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-  const state = createGameState(1);
+  const state = large ? fullNight() : createGameState(1);
   state.phase = 'night';
   await restore(page, state);
   const rooms = () => page.evaluate(() => window.__bistro!.rooms!());
-  await expect.poll(rooms).toEqual(['room']);
+  const room = large ? 'room-large' : 'room';
+  await expect.poll(rooms).toEqual([room]);
+  await waitForLane(page);
   const requests: string[] = [];
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route(/\/room(-mask)?-[\w-]+\.webp$/, async route => {
+  await page.route(new RegExp(`/${room}(-mask)?-[\\w-]+\\.webp$`), async route => {
     requests.push(route.request().url());
     await gate;
     await route.continue();
@@ -107,7 +111,7 @@ test('a new floor replaces the painting and releases both sources again', async 
     release();
   }
   await expect.poll(() => page.evaluate(() => window.__bistro!.hallDecor!().floor)).toBe('walnut');
-  expect(await rooms()).toEqual(['room']);
+  expect(await rooms()).toEqual([room]);
   expect(requests).toHaveLength(2);
   expect(errors).toEqual([]);
 });
