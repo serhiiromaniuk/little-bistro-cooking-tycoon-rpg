@@ -22,6 +22,7 @@ import { createSession } from '../../src/app/session';
   await page.getByRole('button', { name: 'Купити запаси' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary?.state.cashMinor).toBe(78200);
   await page.getByRole('button', { name: 'Магазин', exact: true }).tap();
+  await page.locator('.night-item-card summary', { hasText: 'Дошка' }).tap();
   await page.getByRole('button', { name: 'Купити: Дошка' }).tap();
   await expect(page.getByRole('button', { name: 'Куплено' })).toBeVisible();
   await page.getByRole('button', { name: 'Меню', exact: true }).tap();

@@ -139,12 +139,14 @@ test('the demo from the evening: shop short, run out, write the board and serve 
 
   // The night: set tomorrow's price, buy the chalkboard and one portion.
   await button(page, 'Меню').tap();
+  await page.locator('.item-card summary', { hasText: 'Чай' }).tap();
   await button(page, 'Збільшити ціну: Чай').tap();
   await expect.poll(async () => (await saved(page)).prices.tea).toBe(3100);
   await page.screenshot({ path: test.info().outputPath('prices.png') });
   // Without D06 the shop says nothing about spending; with it, the estimate follows the purchase.
   const spending = page.getByRole('region', { name: 'Витрати за день' });
   await button(page, 'Магазин').tap();
+  await page.locator('.night-item-card', { hasText: 'Дошка' }).locator('summary').tap();
   await expect(button(page, 'Купити: Дошка')).toBeVisible();
   await expect(spending).toHaveCount(0);
   await button(page, 'Герої').tap();
@@ -152,6 +154,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await button(page, 'Вивчити').tap();
   await expect.poll(async () => (await saved(page)).skills).toEqual(['D06']);
   await button(page, 'Магазин').tap();
+  await page.locator('.night-item-card', { hasText: 'Дошка' }).locator('summary').tap();
   await expect(spending).toContainText('Витрати за день: 100 ₴');
   await expect(spending).toContainText('Обладнання сьогодні не купували: ще 0 продажів.');
   await button(page, 'Купити: Дошка').tap();
@@ -161,6 +164,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await page.screenshot({ path: test.info().outputPath('spending.png') });
   await button(page, 'Запаси').tap();
   const back = (await button(page, 'Назад').boundingBox())!;
+  for (const card of await page.locator('.night-stock-card summary').all()) await card.evaluate(el => (el.parentElement as HTMLDetailsElement).open = true);
   for (const plus of await button(page, /^Більше:/).all()) {
     const box = (await plus.boundingBox())!;
     expect(box.x + box.width).toBeLessThanOrEqual(back.x);
@@ -175,6 +179,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await expect(page.getByText('Каса: 596 ₴')).toBeVisible();
   await expect(page.getByText('Яйця: 1', { exact: false })).toBeVisible();
   await button(page, 'Магазин').tap();
+  await page.locator('.night-item-card', { hasText: 'Дошка' }).locator('summary').tap();
   await expect(button(page, 'Куплено')).toBeVisible();
 
   // Day 2.
@@ -224,7 +229,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
 
 test('every row of the shop and the decorations has its item\'s own picture at 667×320', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 320 });
-  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.addInitScript(() => { localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: true })); Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
   await page.goto('/?renderer=canvas');
   const state = createGameState(1);
   state.phase = 'night';
@@ -235,13 +240,55 @@ test('every row of the shop and the decorations has its item\'s own picture at 6
   for (const [tab, decorations] of [['Магазин', false], ['Декор', true]] as const) {
     await button(page, tab).tap();
     const wares = items.filter(item => !!item.category === decorations);
-    await expect(page.locator('.night-row .icon')).toHaveCount(wares.length);
+    await expect(page.locator('.night-item-card .icon')).toHaveCount(wares.length);
     expect(await paintedIcons(page.locator('.night-panel'))).toEqual(wares.map(({ id }) => `item-${id}`));
-    // The picture takes room from the words, so no row may push its button off the screen.
-    expect(await page.locator('.night-row > button').evaluateAll(all => all.filter(el => el.getBoundingClientRect().right > innerWidth).length)).toBe(0);
-    await page.locator('.night-row').first().evaluate(element => element.scrollIntoView());
+    for (const [index, item] of wares.entries()) {
+      const card = page.locator('.night-item-card').nth(index);
+      await expect(card.locator('summary')).toContainText(item.name);
+      await card.locator('summary').tap();
+      await expect(card.locator('.item-details')).toContainText('Продаж:');
+      await expect(card.getByRole('button', { name: `Купити: ${item.name}` })).toBeVisible();
+      expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await card.locator('summary').tap();
+    }
+    await page.locator('.night-item-card').first().evaluate(element => element.scrollIntoView());
     await page.screenshot({ path: test.info().outputPath(`icons-${decorations ? 'decor' : 'shop'}.png`) });
   }
+});
+
+test('daytime bistro shows the same shop and decor cards without purchase actions', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => { localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: true })); Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }); });
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  state.items = ['plant'];
+  state.skills = ['D03', 'D11'];
+  state.reachedBuildMoney = true;
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+  const note = page.getByRole('note').getByRole('button');
+  if (await note.isVisible()) await note.tap();
+  await button(page, 'Бістро').tap();
+  for (const [tab, decorations] of [['Магазин', false], ['Декор', true]] as const) {
+    await button(page, tab).tap();
+    const cards = page.locator('.night-item-card');
+    const wares = items.filter(item => !!item.category === decorations);
+    await expect(cards).toHaveCount(wares.length);
+    for (const item of wares) {
+      const card = cards.filter({ has: page.getByText(item.name, { exact: true }) });
+      await expect(card.locator('summary')).toContainText(item.name);
+      await card.locator('summary').tap();
+      await expect(card.locator('.item-details')).toContainText('Продаж:');
+      await expect(card.getByRole('button')).toHaveCount(0);
+      await card.locator('summary').tap();
+    }
+  }
+  await button(page, 'Будівництво').tap();
+  const hall = page.locator('details[aria-label="Більша зала"]');
+  await hall.locator('summary').tap();
+  await expect(hall).toContainText('Ціна:');
+  await expect(hall.getByRole('button')).toHaveCount(0);
 });
 
 test('ten units of one product come 5% cheaper once D07 is learned', oneEngine, async ({ page }) => {
@@ -261,7 +308,8 @@ test('ten units of one product come 5% cheaper once D07 is learned', oneEngine, 
   await expect.poll(async () => (await saved(page)).skills).toEqual(['D06', 'D07']);
 
   await button(page, 'Запаси').tap();
-  const row = (name: string) => page.locator('.night-row', { has: button(page, `Більше: ${name}`) });
+  const row = (name: string) => page.locator('.item-card', { has: button(page, `Більше: ${name}`) });
+  for (const name of ['Хліб', 'Яйця', 'Вода']) await page.locator('.item-card summary', { hasText: name }).tap();
   for (let n = 0; n < 9; n++) await button(page, 'Більше: Хліб').click();
   for (let n = 0; n < 9; n++) await button(page, 'Більше: Яйця').click();
   await expect(row('Яйця')).not.toContainText('замість');
@@ -294,9 +342,10 @@ test('the electronic queue takes the order of a guest who sits down, with no tab
   await resume(page);
 
   await button(page, 'Магазин').tap();
-  const row = page.locator('.night-row', { hasText: 'Електронна черга' });
+  const row = page.locator('.night-item-card', { hasText: 'Електронна черга' });
   await expect(row).toContainText(/1\s200 ₴/);
-  await expect(row).toContainText('потрібна навичка «Я не можу розірватися»');
+  await row.locator('summary').tap();
+  await expect(row).toContainText('Потрібна навичка «Я не можу розірватися»');
   await button(page, 'Купити: Електронна черга').tap();
   await expect(row.getByRole('button', { name: 'Куплено' })).toBeDisabled();
   await page.screenshot({ path: test.info().outputPath('queue-shop.png') });
@@ -323,9 +372,11 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
   await resume(page);
 
   await button(page, 'Магазин').tap();
+  await page.locator('.night-item-card', { hasText: 'Книга «Домашні сніданки»' }).locator('summary').tap();
   await expect(button(page, 'Продати за 150 ₴: Книга «Домашні сніданки»')).toBeDisabled();
   await expect(page.getByText('Спершу додай у меню страву не з цієї книги')).toBeVisible();
   await button(page, 'Декор').tap();
+  await page.locator('.night-item-card', { hasText: 'Рослина' }).locator('summary').tap();
   await button(page, 'Продати за 40 ₴: Рослина').tap();
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
   await expect(button(page, /^Продати .*Рослина$/)).toHaveCount(0);
@@ -336,6 +387,7 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
   await resume(page);
   await expect(page.getByText('Каса: 940 ₴')).toBeVisible();
   await button(page, 'Декор').tap();
+  await page.locator('.night-item-card', { hasText: 'Рослина' }).locator('summary').tap();
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
   expect(await saved(page)).toMatchObject({ cashMinor: 94_000, items: ['breakfast-book'], soldItems: ['plant'] });
 });
@@ -375,6 +427,7 @@ test('after a loan is spent the emergency menu feeds the next day', oneEngine, a
   const offer = page.getByRole('region', { name: 'Аварійне меню' });
   await expect(offer).toHaveCount(0);
   await button(page, 'Декор').tap();
+  await page.locator('.night-item-card', { hasText: 'Вініловий програвач' }).locator('summary').tap();
   await button(page, 'Купити: Вініловий програвач').tap();
   await expect(offer).toContainText('запасів лише на 0 з 6 порцій');
   await page.screenshot({ path: test.info().outputPath('supplies-offer.png') });
@@ -384,6 +437,7 @@ test('after a loan is spent the emergency menu feeds the next day', oneEngine, a
   await expect(page.getByText('Хліб: 6 (з них аварійних: 6)', { exact: false })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('supplies-stock.png') });
   await button(page, 'Меню').tap();
+  await page.locator('.item-card summary', { hasText: 'Чай' }).tap();
   await expect(button(page, 'Прибрати: Чай')).toBeDisabled();
   await page.reload();
   await resume(page);

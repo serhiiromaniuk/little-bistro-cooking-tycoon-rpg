@@ -55,8 +55,9 @@ test('the first night leads by its hints to a purchase and the guest book, which
   await expect(outlined).toHaveText('Магазин');
   await page.screenshot({ path: test.info().outputPath('night-hint.png') });
   await outlined.tap();
-  await expect(outlined).toHaveText('Купити: Зручні стільці');
+  await expect(outlined).toContainText('Зручні стільці');
   await outlined.tap();
+  await button(page, 'Купити: Зручні стільці').tap();
   await expect(button(page, 'Куплено')).toBeVisible();
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
 
@@ -288,6 +289,7 @@ test('the week report survives a reload, its choice opens the shop and the game 
   await page.screenshot({ path: test.info().outputPath('week-report.png') });
   await page.locator('.report-advice button').filter({ hasText: 'Зручні стільці' }).tap();
   await expect(page.getByRole('heading', { name: 'Ніч · День 7' })).toBeVisible();
+  await page.locator('.night-item-card summary', { hasText: 'Зручні стільці' }).tap();
   await button(page, 'Купити: Зручні стільці').tap();
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
   await button(page, 'Перейти до ранку').tap();

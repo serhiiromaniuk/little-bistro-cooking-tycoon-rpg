@@ -55,6 +55,7 @@ async function tapTarget(page: Page, id: string) {
 test('the works are bought at night, finish after five days and a new table serves a guest', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 667, height: 320 });
+  await page.addInitScript(() => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: true })));
   await page.goto('/?renderer=canvas');
   const night = createGameState(1);
   // Everything else has been read, so that only the card about building is left to show.
@@ -67,7 +68,8 @@ test('the works are bought at night, finish after five days and a new table serv
   await page.getByRole('button', { name: 'Будівництво' }).tap();
   await expect(page.getByRole('region', { name: 'Підказка' })).toContainText('Бістро можна розширити');
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
-  const hall = page.getByRole('region', { name: 'Більша зала' });
+  const hall = page.locator('details[aria-label="Більша зала"]');
+  await hall.locator('summary').tap();
   // All eight sections stay within reach on the narrowest phone.
   const tabs = page.locator('.night-tabs button');
   await expect(tabs).toHaveCount(8);
@@ -97,6 +99,7 @@ test('the works are bought at night, finish after five days and a new table serv
   await continueFrom(page, state);
   await page.getByRole('button', { name: 'До ночі' }).or(page.getByRole('button', { name: 'Запаси' })).first().tap();
   await page.getByRole('button', { name: 'Будівництво' }).tap();
+  await hall.locator('summary').tap();
   await expect(hall).toContainText('нові кімнати відкриються зранку');
   const rooms = () => page.evaluate(() => window.__bistro!.rooms!());
   expect(await rooms()).toEqual(['room']);

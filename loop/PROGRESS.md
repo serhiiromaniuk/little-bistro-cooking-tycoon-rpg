@@ -108,7 +108,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
   - [x] [hard] Set the design for the other screens in src/ui/{parts.tsx,parts.css,NightScreen.tsx} and their styles.
   - [x] [worker] Make the menu and stock cards in src/ui/{MenuTab,StockTab}.tsx work by day and night.
-  - [ ] [worker] Apply the cards to the shop, decor and building in src/ui/{ShopTab,DecorTab,BuildTab}.tsx. Put effects and costs first, move previews, requirements, resale and purchase choices into details. Keep the day's spending reachable. Done when shop.spec.ts, decor.spec.ts and the renovation journey show every price, reason and confirmation at 667×320 with large text, and «Бістро» shows the same items without buying.
+  - [x] [worker] Apply the cards to the shop, decor and building in src/ui/{ShopTab,DecorTab,BuildTab}.tsx.
   - [ ] [worker] Give the staff and shift tabs the same cards and detail actions in src/ui/{StaffTab,ShiftTab}.tsx. Keep pay, skill links, training, work order, time off and shift choices within reach. Done when the staff and worker-priorities journeys hire, assign, change and dismiss staff and shiftLength.spec.ts reaches the next morning, with keyboard focus returning to the right card after a choice.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
@@ -149,5 +149,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T50 menu and stock cards expand on tap in day and night views. Phone checks remain pending.
-- Next: shop, decor and building cards.
+- Shop, decor and building use expandable cards in day and night views; phone checks remain pending.
+- Final npm run check stalled in Vitest without output and was interrupted; typecheck and requested Chromium journeys passed.
+- Next: staff and shift cards.

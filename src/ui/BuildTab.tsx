@@ -59,15 +59,14 @@ function Fittings({ data, cash, session }: { data: NightData; cash: number; sess
         <p><strong>{stationNames[station]}</strong> · {fitted ? `стоїть «${fitted.name}»` : 'без доробок'}</p>
         {session && busy && <p role="status">{busyText[station]}</p>}
         {session && station === 'dishwasher' && data.dishwasher && !busy && <p role="status">Чистий посуд із машини піде на сушарку, нічого не пропаде.</p>}
-        {modifications.filter(part => part.stations.includes(station)).map(part => <div key={part.id}>
-          <p><strong>{part.name}</strong> · {money(part.priceMinor)}{!session && part === fitted && ' · ✓ стоїть'}{part !== fitted && cash < part.priceMinor && ` · бракує ${money(part.priceMinor - cash)}`}</p>
+        {modifications.filter(part => part.stations.includes(station)).map(part => <details className="item-card" key={part.id}><summary><span><strong>{part.name}</strong> · {money(part.priceMinor)}{!session && part === fitted && ' · ✓ стоїть'}{part !== fitted && cash < part.priceMinor && ` · бракує ${money(part.priceMinor - cash)}`}<br />{part.gain.text} · {part.cost.text}</span></summary><div className="item-details">
           <ul><Effect effect={part.gain} /><Effect effect={part.cost} /></ul>
           {session && <div className="staff-actions">
             {part === fitted
               ? <button type="button" disabled={data.pending || busy} onClick={event => { if (event.detail <= 1) session.fitStation(station, null); }}>Зняти: {part.name}</button>
               : <button type="button" disabled={data.pending || busy || cash < part.priceMinor} onClick={event => { if (event.detail <= 1) session.fitStation(station, part.id); }}>{fitted ? 'Замінити на' : 'Встановити'}: {part.name}</button>}
           </div>}
-        </div>)}
+        </div></details>)}
       </section>;
     })}
   </>;
@@ -80,8 +79,8 @@ export function BuildTab({ data, cash, session }: { data: NightData; cash: numbe
       const built = data.built.includes(project.id);
       const running = data.works?.projectId === project.id ? data.works : null;
       const busy = !!data.works && !running;
-      return <section className="staff-card" key={project.id} aria-label={project.name}>
-        <p><strong>{project.name}</strong> · {project.about}</p>
+      return <details className="item-card" key={project.id} aria-label={project.name}>
+        <summary><span><strong>{project.name}</strong> · {money(project.priceMinor)}<br />{project.about}</span></summary><div className="item-details">
         {built ? <div role="status"><p>Збудовано. Утримує {money(project.upkeepMinor)} на день.</p>
           <ClosedRooms finished={[project.id]} seed={data.seed} day={session ? data.day + 1 : data.day} when={session ? 'завтра' : 'сьогодні'} /></div>
           : running ? <Progress project={project} daysLeft={running.daysLeft} />
@@ -93,7 +92,7 @@ export function BuildTab({ data, cash, session }: { data: NightData; cash: numbe
                   onClick={event => { if (event.detail <= 1) session.startProject(project.id); }}>Почати: {project.name}</button>
               </div>}
             </>}
-      </section>;
+      </div></details>;
     })}
     {data.skills.includes('D09') && <Fittings data={data} cash={cash} session={session} />}
   </div>;

@@ -17,8 +17,9 @@ test('buys the automatic list and informs guests when the menu is unavailable', 
   const note = page.getByRole('note').getByRole('button');
   if (await note.isVisible()) await note.tap();
   await page.getByRole('button', { name: 'Магазин', exact: true }).tap();
-  const row = page.locator('.night-row').filter({ hasText: 'Авто-стоп-лист' });
+  const row = page.locator('.night-item-card').filter({ hasText: 'Авто-стоп-лист' });
   await expect(row).toContainText(/1\s*800/);
+  await row.locator('summary').tap();
   await row.getByRole('button', { name: 'Купити: Авто-стоп-лист' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary?.state.items).toContain('auto-stop-list');
   await row.scrollIntoViewIfNeeded();

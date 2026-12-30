@@ -81,7 +81,8 @@ test('the terrace is built, seats a guest on a dry day and is closed in rain', a
   await resume(page);
 
   await page.getByRole('button', { name: 'Будівництво' }).tap();
-  const card = page.getByRole('region', { name: 'Тераса' });
+  const card = page.locator('details[aria-label="Тераса"]');
+  await card.locator('summary').tap();
   for (const text of ['Два столики надворі', 'Ціна: 1 500 ₴', 'Роботи: 3 дні', 'до 25% більше у суху погоду; у дощ і мороз тут зачинено']) await expect(card).toContainText(text);
   await card.getByRole('button', { name: 'Почати: Тераса' }).tap();
   await expect(card).toContainText('зроблено 0 з 3');

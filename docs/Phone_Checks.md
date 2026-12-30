@@ -352,3 +352,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 night and «Бістро»: on both phones scroll the menu with large text and check the rail, safe edges and main action. Desktop browsers only.
 
 - T50 menu and stock cards: check expanded details, long names and basket controls at both text sizes on phones; desktop browsers only.
+- T50 shop, decor and building cards: real-phone check pending; automated small-screen checks only.

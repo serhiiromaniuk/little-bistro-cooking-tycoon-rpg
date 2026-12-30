@@ -44,10 +44,13 @@ test('the hall keeps its name, colours and purchases and the next guest judges i
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
   }
   await page.screenshot({ path: test.info().outputPath('decor-tab.png') });
-  const row = (name: string) => page.locator('.night-row', { hasText: name });
+  const row = (name: string) => page.locator('.night-item-card', { hasText: name });
+  await row('Рослина').locator('summary').tap();
   await expect(row('Рослина')).toContainText('80 ₴');
   await expect(row('Рослина')).toContainText('без прикраси 50, з нею 55');
   const buy = async (piece: string) => {
+    const card = row(piece);
+    if (!await card.evaluate(el => (el as HTMLDetailsElement).open)) await card.locator('summary').tap();
     await button(page, `Купити: ${piece}`).tap();
     await expect(button(page, new RegExp(`^Продати .*${piece}$`))).toBeVisible();
     // The next button may scroll to the same spot, where a tap this soon would count as a double tap.
@@ -63,7 +66,8 @@ test('the hall keeps its name, colours and purchases and the next guest judges i
   await page.screenshot({ path: test.info().outputPath('decor-atmosphere.png') });
   await button(page, 'Магазин').tap();
   const knife = row('Професійний ніж');
-  await expect(knife).toContainText('потрібна навичка «Точна рука»');
+  await knife.locator('summary').tap();
+  await expect(knife).toContainText('Потрібна навичка «Точна рука»');
   await expect(knife).toContainText('саме 4,5 с → 3,6 с, руками 2,3 с → 1,8 с');
   await button(page, 'Купити: Професійний ніж').tap();
   await expect(knife.getByRole('button', { name: 'Куплено' })).toBeDisabled();
@@ -80,6 +84,7 @@ test('the hall keeps its name, colours and purchases and the next guest judges i
   await expect(page.getByRole('group', { name: 'Підлога' }).getByRole('button', { name: 'Горіх' })).toHaveAttribute('aria-pressed', 'true');
 
   // A sold piece leaves the hall with it.
+  await row('Великий фікус').locator('summary').tap();
   await button(page, /^Продати .*Великий фікус$/).tap();
   await expect(button(page, 'Купити: Великий фікус')).toBeVisible();
 

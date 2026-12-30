@@ -23,10 +23,12 @@ test('buys a dishwasher rack and keeps it after reload', async ({ page }, testIn
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('rack.png') });
   await expect(page.getByRole('region', { name: 'Друга конфорка' })).toContainText('Турбопальник');
+  await card.locator('summary', { hasText: 'Другий поверх кошиків' }).tap();
   await card.getByRole('button', { name: 'Встановити: Другий поверх кошиків' }).tap();
   await expect.poll(async () => (await savedSlots(page)).primary!.state.fitted.dishwasher).toBe('double-rack');
   await page.reload(); await resume();
   await page.getByRole('button', { name: 'Будівництво' }).tap();
+  await card.locator('summary', { hasText: 'Другий поверх кошиків' }).tap();
   await expect(card.getByRole('button', { name: 'Зняти: Другий поверх кошиків' })).toBeVisible();
   expect((await savedSlots(page)).primary!.state.cashMinor).toBe(60_000);
 });

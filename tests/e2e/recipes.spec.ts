@@ -205,7 +205,8 @@ test('the breakfast book unlocks pancakes for shopping and service', oneEngine, 
   await page.reload();
   await resume(page);
   await button(page, 'Магазин').tap();
-  await expect(page.getByText('Рецепт млинців · потрібна навичка «Кулінарні спогади»')).toBeVisible();
+  await page.locator('.night-item-card summary', { hasText: 'Книга «Домашні сніданки»' }).tap();
+  await expect(page.getByText('Потрібна навичка «Кулінарні спогади»')).toBeVisible();
   await button(page, 'Купити: Книга «Домашні сніданки»').tap();
   await expect.poll(async () => (await saved(page)).items).toContain('breakfast-book');
   await button(page, 'Запаси').tap();
@@ -258,6 +259,7 @@ test('the Italian book is bought and its salad is cooked, served and learned', o
   await page.reload();
   await resume(page);
   await button(page, 'Магазин').tap();
+  await page.locator('.night-item-card summary', { hasText: 'Книга італійської кухні' }).tap();
   await button(page, 'Купити: Книга італійської кухні').tap();
   await expect.poll(async () => (await saved(page)).items).toContain('italian-book');
   await button(page, 'Запаси').tap();
