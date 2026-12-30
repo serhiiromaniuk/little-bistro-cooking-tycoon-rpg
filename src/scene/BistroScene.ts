@@ -1050,18 +1050,21 @@ export class BistroScene extends Phaser.Scene {
   private syncPeople() {
     const guests = this.session.guests(), workers = this.session.workers();
     const approaching = this.session.approaching();
+    const outgoing = this.session.outgoing();
+    const lanePeople = [...approaching.map(person => ({ ...person, away: false })), ...outgoing.map(person => ({ ...person, away: true }))];
     const look = ({ id, type }: Pick<typeof guests[number], 'id' | 'type'>) => lookOf(type, id);
     const heroes = this.session.heroes();
     const feet = this.passing.feet([...heroes, ...workers, ...guests], this.session.walkTime());
     const moved = this.syncGuests(guests, feet);
-    for (const [id, image] of this.approaching) if (!approaching.some(person => person.id === id)) { image.destroy(); this.approaching.delete(id); }
-    for (const person of approaching) {
+    for (const [id, image] of this.approaching) if (!lanePeople.some(person => person.id === id)) { image.destroy(); this.approaching.delete(id); }
+    for (const person of lanePeople) {
       const still = graphics.reducedMotion();
       const picture = this.people.picture(look(person)), { foot, step } = guestApproach(still ? 1 : person.share), p = project(foot, view);
+      if (person.away) { step.dx *= -1; step.dy *= -1; }
       let image = this.approaching.get(person.id);
       if (!image) { image = addArt(this, p.x, p.y, picture).setDepth(0.5); this.approaching.set(person.id, image); }
       image.setPosition(p.x, p.y);
-      this.pose(image, picture, { step: !still && person.share < 1 ? step : null });
+      this.pose(image, picture, { step: !still && (person.away || person.share < 1) ? step : null });
     }
     const staffMoved = this.syncStaff(workers, feet);
     // Posed before the sheets are asked for, so that nobody holds one that is dropped.
@@ -1069,7 +1072,7 @@ export class BistroScene extends Phaser.Scene {
     const staged = this.staged.filter(figure => figure.live);
     this.people.sync(
       [...workers.map(({ id }) => findWorker(id)!.frame), ...staged.filter(figure => figure.staff).map(({ person }) => person)],
-      [...guests.map(look), ...approaching.map(look), ...staged.filter(figure => !figure.staff).map(({ person }) => person)],
+      [...guests.map(look), ...lanePeople.map(look), ...staged.filter(figure => !figure.staff).map(({ person }) => person)],
       this.session.arrivals().map(look));
     return { moved: moved || staffMoved || stageMoved, feet };
   }

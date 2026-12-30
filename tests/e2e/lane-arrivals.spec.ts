@@ -37,3 +37,76 @@ for (const built of [[], ['terrace']]) {
     expect(await position()).not.toBeNull();
   });
 }
+
+for (const built of [[], ['terrace']]) {
+  test(`a refused guest turns away and a reload does not repeat the visit ${built.length ? 'with terrace' : 'in the starting room'}`, async ({ page }, info) => {
+    const state = createGameState(3);
+    Object.assign(state, { day: 8, built, tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', seatingStopped: true, skills: ['D03', 'D04', 'D05'], story: { learned: ['larger-hall'], opened: [], hints: false } });
+    state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+    state.arrivals = [{ id: 'g8-1', tick: 1040, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: fullPatience('student', 8) }];
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await resumeWithLooks(page, 1);
+    await waitForLane(page);
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    const position = () => page.evaluate(() => window.__bistro!.spritePosition!('g8-1'));
+    await expect.poll(position).not.toBeNull();
+    const lane = (await position())!;
+    await expect.poll(() => page.evaluate(() => window.__bistro!.state!().arrivals.length)).toBe(0);
+    expect((await page.evaluate(() => window.__bistro!.state!())).guests).toHaveLength(0);
+    const door = (await position())!;
+    expect(door).not.toEqual(lane);
+    await page.screenshot({ path: info.outputPath('turning.png') });
+    await page.locator('.pause-button').tap();
+    const held = await position();
+    await page.waitForTimeout(500);
+    expect(await position()).toEqual(held);
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await expect.poll(position).not.toEqual(door);
+    if (!built.length) await expect.poll(position).toBeNull();
+    await page.locator('.pause-button').tap();
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+    await expect.poll(() => page.evaluate(() => window.__bistro?.state?.().arrivals.length)).toBe(0);
+    await waitForLane(page);
+    expect(await position()).toBeNull();
+  });
+}
+
+for (const built of [[], ['terrace']]) {
+  test(`a payer walks from the door back down the lane ${built.length ? 'with terrace' : 'in the starting room'}`, async ({ page }, info) => {
+    const { awaitEggs } = await import('../unit/waiting');
+    const state = awaitEggs(createGameState(3));
+    Object.assign(state, { day: 8, built, tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', arrivals: [], story: { learned: ['larger-hall'], opened: [], hints: false } });
+    state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+    const guest = state.guests[0]!;
+    guest.id = 'g8-1';
+    Object.assign(state.orders[0]!, { id: guest.id, guestId: guest.id });
+    Object.assign(guest, { phase: 'paying', tableId: null, quality: 90, cell: { ...roomOf(state).layout.guestCells.desk }, path: [], ware: null });
+    state.characters[1]!.cell = { ...roomOf(state).layout.guestCells.deskNext[0]! };
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await resumeWithLooks(page, 1);
+    await waitForLane(page);
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    const till = await page.evaluate(() => window.__bistro!.targetPoint!('cash-desk'));
+    await page.touchscreen.tap(till!.x, till!.y);
+    await expect.poll(() => page.evaluate(id => window.__bistro!.state!().reviews.some(r => r.guestId === id), guest.id)).toBe(true);
+    await expect.poll(() => page.evaluate(id => window.__bistro!.state!().guests.some(g => g.id === id), guest.id), { intervals: [30] }).toBe(false);
+    const position = () => page.evaluate(id => window.__bistro!.spritePosition!(id), guest.id);
+    const door = await position();
+    expect(door).not.toBeNull();
+    await page.locator('.pause-button').tap();
+    const held = await position();
+    await page.waitForTimeout(400);
+    expect(await position()).toEqual(held);
+    await page.screenshot({ path: info.outputPath('payer.png') });
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await expect.poll(position).not.toEqual(door);
+    await expect.poll(position).toBeNull();
+  });
+}

@@ -568,6 +568,10 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** The tick each fresh smile ends at. Only for show, never saved. */
   const smiles = new Map<string, number>();
+  // Lane journeys are ephemeral: a restored game starts with no outgoing figures.
+  let knownPeople = new Map([...state.guests, ...state.arrivals].map(({ id, type }) => [id, type]));
+  const paidLeaving = new Set<string>();
+  let outgoing: { id: string; type: (typeof state.guests)[number]['type']; start: number }[] = [];
   /** The guests who have just gone. Only for show, never saved. */
   let departed: (DepartureSign & { guestId: string; until: number })[] = [];
   const stillShown = ({ guestId, until }: { guestId: string; until: number }) => state.tick < until || state.guests.some(({ id }) => id === guestId);
@@ -598,6 +602,20 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   let knownFacts = new Set(Object.keys(state.book.facts));
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
+    for (const event of events) if (event.type === 'GUEST_LEFT') {
+      if (event.reason === 'paid') paidLeaving.add(event.guestId);
+      else if (events.some(e => e.type === 'GUEST_ARRIVED' && e.guestId === event.guestId)) {
+        const type = knownPeople.get(event.guestId);
+        if (type) outgoing.push({ id: event.guestId, type, start: state.tick });
+      }
+    }
+    for (const id of paidLeaving) if (!state.guests.some(guest => guest.id === id)) {
+      const type = knownPeople.get(id);
+      if (type) outgoing.push({ id, type, start: state.tick });
+      paidLeaving.delete(id);
+    }
+    outgoing = outgoing.filter(person => state.tick - person.start < 25);
+    knownPeople = new Map([...state.guests, ...state.arrivals].map(({ id, type }) => [id, type]));
     for (const event of events) {
       if (event.type === 'GUEST_LEFT') depart(event.guestId, event.reason);
       if (event.type === 'ACTION_SKIPPED' || event.type === 'TASK_QUEUE_SKIPPED') setMessage(refusal(event.reason, event.targetId) ?? 'Наступну роботу вже не виконати');
@@ -1043,6 +1061,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const left = tick - (state.tick + driver.fraction());
       return left <= 25 ? [{ id, type, share: Math.max(0, Math.min(1, 1 - left / 25)) }] : [];
     }) : [],
+    /** Outgoing lane figures are never persisted. */
+    outgoing: () => outgoing.map(person => ({ ...person, share: Math.max(0, 1 - (state.tick + driver.fraction() - person.start) / 25) })),
     /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the rack. */
     guests: () => state.guests.map((guest) => {
       const { id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick } = guest;

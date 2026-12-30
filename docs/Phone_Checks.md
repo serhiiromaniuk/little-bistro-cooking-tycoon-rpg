@@ -309,3 +309,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 light and weather: on both phones check that the frame rate holds under the evening tint and in the rain, and that rain and frost are noticed; desktop engines only.
 
 - T61 guest arrivals: check their lane route and visibility on both phones; desktop engines only.
+
+- T61 guest departures: check their return route and pause on both phones; desktop engines only.
