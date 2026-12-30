@@ -663,3 +663,11 @@ export function paybackDay(baseline: { daily: readonly { resultMinor: number }[]
   }
   return null;
 }
+
+/** Average the daily books before looking for payback. One seed alone can move it by weeks. */
+export function meanRun(runs: ReturnType<typeof simulate>[]) {
+  return {
+    daily: runs[0]!.daily.map((day, i) => ({ ...day, resultMinor: runs.reduce((sum, run) => sum + run.daily[i]!.resultMinor, 0) / runs.length })),
+    purchaseDays: Object.fromEntries(Object.keys(runs[0]!.purchaseDays).map(item => [item, Math.max(...runs.map(run => run.purchaseDays[item]!))])),
+  };
+}

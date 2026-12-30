@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { allStaffRun, authorRun, familyRun, hallRun, hiringRun, italianRun, paybackDay, prepRun, simulate, staffedRun, terraceRun } from './simulation';
+import { allStaffRun, authorRun, familyRun, hallRun, hiringRun, meanRun, paybackDay, simulate, staffedRun, terraceRun } from './simulation';
 import { ALONE, BY_HAND, QUICK } from './player';
 
 /** Orders, waits and losses of a run, for the baseline in GDD §15. */
 const measured = ({ row, shifts: { longestHeld, lost, ...shifts } }: ReturnType<typeof simulate>) =>
   ({ strategy: row.strategy, seed: row.seed, days: row.days, guests: row.guests, paid: row.paid, result: row.result, lost: JSON.stringify(lost), ...shifts, held: longestHeld.ticks / 10, by: `${longestHeld.who} ${longestHeld.what}` });
-
-/** Average the daily books before looking for payback. One seed alone can move it by weeks. */
-function mean(runs: ReturnType<typeof simulate>[]) {
-  return {
-    daily: runs[0]!.daily.map((day, i) => ({ ...day, resultMinor: runs.reduce((sum, run) => sum + run.daily[i]!.resultMinor, 0) / runs.length })),
-    purchaseDays: Object.fromEntries(Object.keys(runs[0]!.purchaseDays).map(item => [item, Math.max(...runs.map(run => run.purchaseDays[item]!))])),
-  };
-}
 
 // The books, XP, bounds and the absence of deadlock are checked inside `simulate`.
 describe('long-running player simulations', () => {
@@ -22,37 +14,6 @@ describe('long-running player simulations', () => {
     const hiring = seeds.slice(0, 2).map(seed => simulate(seed, 30, hiringRun, { habits }));
     console.table([...family, ...hiring].map(run => run.row));
     console.table([...family, ...hiring].map(measured));
-    if (!habits.byHand) {
-      for (const [strategy, item] of [[italianRun, 'italian-book'], [prepRun, 'containers']] as const) {
-        const runs = seeds.map(seed => simulate(seed, 30, strategy));
-        for (const [index, run] of runs.entries()) {
-          const baseline = family[index]!;
-          console.log({ seed: seeds[index], strategy: strategy.name, bought: run.purchaseDays[item], payback: paybackDay(baseline, run, item), waste: run.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, lost: run.row.lost, baselineWaste: baseline.daily.reduce((sum, day) => sum + day.wasteMinor, 0) / 100, baselineLost: baseline.row.lost });
-          expect(run.purchaseDays[item]).toBeGreaterThan(0);
-          expect(run.state.items).toContain(item);
-          expect(run.state.history).toHaveLength(30);
-          if (strategy === prepRun) {
-            expect(run.state.skills).toContain('F07');
-            expect(run.state.history.reduce((sum, day) => sum + day.tally.tipsMinor, 0)).toBeGreaterThan(0);
-            expect(run.log.some(event => event.type === 'FOOD_SERVED' && event.dishId === 'salad')).toBe(true);
-            expect(run.row.result).toBeGreaterThan(0);
-            expect(run.row.till).toBeGreaterThan(0);
-            expect(run.row.prepDays).toBeGreaterThanOrEqual(20);
-            expect(run.row.prepped).toBeGreaterThan(40);
-          }
-        }
-        if (strategy === italianRun) {
-          for (const dishId of ['caprese', 'bruschetta', 'mushroom-pasta', 'pizza']) {
-            expect(runs.some(run => run.log.some(event => event.type === 'FOOD_SERVED' && event.dishId === dishId))).toBe(true);
-          }
-        }
-        const together = mean(runs);
-        const payback = paybackDay(mean(family), together, item);
-        expect(payback).not.toBeNull();
-        expect(payback).toBeGreaterThan(together.purchaseDays[item]!);
-        expect(payback).toBeLessThanOrEqual(30);
-      }
-    }
     for (const { row, state } of [...family, ...hiring]) {
       expect(row.result).toBeGreaterThan(0);
       expect(row.till).toBeGreaterThan(0);
@@ -100,7 +61,7 @@ describe('long-running player simulations', () => {
       expect(run.state.built).toEqual(['terrace']);
       expect(run.log.some(event => event.type === 'GUEST_SEATED' && (event.tableId === 'table-7' || event.tableId === 'table-8'))).toBe(true);
     }
-    const day = paybackDay(mean(family), mean(terrace), 'terrace');
+    const day = paybackDay(meanRun(family), meanRun(terrace), 'terrace');
     console.log({ seeds, reaction: habits.reaction, day });
     expect(day).not.toBeNull();
     expect(day).toBeLessThanOrEqual(40);

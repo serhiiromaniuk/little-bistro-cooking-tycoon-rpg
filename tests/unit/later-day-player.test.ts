@@ -46,10 +46,10 @@ it.each([1, 2, 3, 4, 5, 6, 7].flatMap(day => [ALONE, BY_HAND].map(habits => ({ d
     revenue: each(revenueMinor / 100), result: each(resultMinor / 100), ...measured, held: longestHeld.ticks / 10, heldBy: `${longestHeld.who} ${longestHeld.what}` });
 });
 
-it('keeps kitchen work at 5 seconds alone and 2.5 seconds with strokes', () => {
+it('keeps kitchen work at 4.5 seconds alone and 2.3 seconds with strokes', () => {
   for (const id of ['chop', 'mix', 'assemble']) {
     const operation = findOperation(id)!;
-    expect(operation.work / operation.passiveRate).toBe(50);
-    expect(Math.ceil(operation.work / operation.boostRate)).toBe(25);
+    expect(operation.work / operation.passiveRate).toBe(45);
+    expect(Math.ceil(operation.work / operation.boostRate)).toBe(23);
   }
 });

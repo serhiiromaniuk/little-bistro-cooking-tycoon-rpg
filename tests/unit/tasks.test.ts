@@ -50,7 +50,7 @@ describe('assigning the chop', () => {
     tick(hero().walk!.path.length * 3);
     expect(hero()).toMatchObject({ cell: { x: 2, y: 1 }, walk: null, task: { stage: 'working', mode: 'manual', progress: 0 } });
     tick(1);
-    expect(hero().task!.progress).toBe(3);
+    expect(hero().task!.progress).toBe(4);
   });
 
   it('starts at once when the hero already stands at the board', () => {
@@ -108,18 +108,18 @@ describe('assigning the chop', () => {
     tick(10);
 
     expect(assign()).toEqual({ accepted: true, changed: false, events: [] });
-    expect(hero().task!.progress).toBe(36);
+    expect(hero().task!.progress).toBe(40);
   });
 });
 
 describe('progress', () => {
-  it('finishes in exactly 50 passive ticks and completes once', () => {
+  it('finishes in exactly 45 passive ticks and completes once', () => {
     const { hero, assign, send, tick, arrive, events, completions } = game();
     assign();
     arrive();
     send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
 
-    tick(49);
+    tick(44);
     expect(hero().task!.progress).toBe(176);
     expect(completions()).toEqual([]);
     tick(1);
@@ -129,14 +129,14 @@ describe('progress', () => {
     expect(events.filter(({ type }) => type === 'TASK_ASSIGNED')).toHaveLength(1);
   });
 
-  it('finishes in exactly 25 ticks with five spaced strokes', () => {
+  it('finishes in exactly 23 ticks with five spaced strokes', () => {
     const { hero, assign, stroke, tick, arrive, completions } = game();
     assign();
     arrive();
 
     for (let i = 0; i < 5; i += 1) {
       expect(stroke().accepted).toBe(true);
-      tick(i === 4 ? 4 : 5);
+      tick(i === 4 ? 2 : 5);
       expect(hero().task).not.toBeNull();
       if (i === 4) tick(1);
     }
@@ -154,7 +154,7 @@ describe('progress', () => {
     expect(stroke()).toEqual({ accepted: true, changed: false, events: [] });
     tick(7);
 
-    expect(hero().task).toMatchObject({ progress: 47, boostTicks: 0 });
+    expect(hero().task).toMatchObject({ progress: 52, boostTicks: 0 });
   });
 
   it('leaves exactly the remaining passive time after work by hand', () => {
@@ -165,12 +165,12 @@ describe('progress', () => {
       stroke();
       tick(ticks);
     }
-    expect(hero().task).toMatchObject({ progress: 108, boostTicks: 3 });
+    expect(hero().task).toMatchObject({ progress: 120, boostTicks: 3 });
 
     send({ type: 'SET_PASSIVE', characterId: 'hero-1' });
 
-    expect(hero().task).toMatchObject({ mode: 'passive', progress: 108, boostTicks: 0 });
-    tick(19);
+    expect(hero().task).toMatchObject({ mode: 'passive', progress: 120, boostTicks: 0 });
+    tick(14);
     expect(completions()).toEqual([]);
     tick(1);
     expect(completions()).toHaveLength(1);
@@ -194,12 +194,12 @@ describe('progress', () => {
     tick(2);
     send({ type: 'PAUSE' });
     tick(100);
-    expect(hero().task!.progress).toBe(7);
+    expect(hero().task!.progress).toBe(8);
     send({ type: 'RESUME' });
 
     Object.assign(state, { phase: 'evening', phaseStartTick: state.tick });
     tick(10);
-    expect(hero().task!.progress).toBe(7);
+    expect(hero().task!.progress).toBe(8);
     expect(send({ type: 'GESTURE_PROGRESS', characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'wrong-phase' });
     expect(send({ type: 'CANCEL_TASK', characterId: 'hero-1' }).accepted).toBe(true);
   });
@@ -223,10 +223,10 @@ describe('manual and passive', () => {
       { type: 'CHARACTER_SELECTED', characterId: 'hero-2' },
       { type: 'TASK_MODE_CHANGED', characterId: 'hero-1', mode: 'passive' },
     ]);
-    expect(hero().task).toMatchObject({ ...passive, progress: 14 });
+    expect(hero().task).toMatchObject({ ...passive, progress: 16 });
     tick(2);
     expect(select('hero-1').events).toContainEqual({ type: 'TASK_MODE_CHANGED', characterId: 'hero-1', mode: 'manual' });
-    expect(hero().task).toMatchObject({ mode: 'manual', progress: 21 });
+    expect(hero().task).toMatchObject({ mode: 'manual', progress: 24 });
   });
 
   it('is passive in overview and manual again in focus', () => {
@@ -317,7 +317,7 @@ describe('ending a task early', () => {
     expect(send(walkTo('table-1')).accepted).toBe(false);
     expect(send(walkTo('cutting-board'))).toEqual({ accepted: true, changed: false, events: [] });
     expect(send({ type: 'CANCEL_WALK', characterId: 'hero-1' })).toMatchObject({ accepted: false, reason: 'not-walking' });
-    expect(hero().task!.progress).toBe(18);
+    expect(hero().task!.progress).toBe(20);
   });
 
   it('reports no task to cancel or set aside', () => {
@@ -348,7 +348,7 @@ describe('the professional knife', () => {
     return ticks;
   };
 
-  it.each([['passive', 50, 40], ['manual', 25, 20]] as const)('cuts the %s chop by 20%%: %i ticks become %i', (mode, bare, sharp) => {
+  it.each([['passive', 45, 36], ['manual', 23, 18]] as const)('cuts the %s chop by 20%%: %i ticks become %i', (mode, bare, sharp) => {
     expect(ticksOfWork(chopping(false, mode), mode === 'manual')).toBe(bare);
     expect(ticksOfWork(chopping(true, mode), mode === 'manual')).toBe(sharp);
   });
@@ -356,10 +356,10 @@ describe('the professional knife', () => {
   it('keeps the share done of a chop left over from before the purchase', () => {
     const one = chopping(false, 'passive');
     one.tick(40);
-    expect(one.hero().task!.progress).toBe(144);
+    expect(one.hero().task!.progress).toBe(160);
     Object.assign(one.state, { phase: 'night', skills: ['F01'] });
     expect(one.send({ type: 'BUY_ITEM', itemId: 'pro-knife' }).accepted).toBe(true);
-    expect(one.hero().task!.progress).toBe(115);
+    expect(one.hero().task!.progress).toBe(128);
   });
 });
 

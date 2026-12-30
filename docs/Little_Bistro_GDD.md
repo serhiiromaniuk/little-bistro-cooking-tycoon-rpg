@@ -159,10 +159,10 @@ A hybrid of manual and passive actions.
 
 | Operation | Manual (real s, TUNE) | Passive (real s, TUNE) | Note |
 |---|---:|---:|---|
-| Chop a portion | 2.5 | 5 | 3–5 short swipes or equivalent taps |
+| Chop a portion | 2.3 | 4.5 | 3–5 short swipes or equivalent taps |
 | Wash a plate | 2 | 6 | Swipe/tap, the washed piece stands on the drainer until it is stacked |
-| Stir | 2.5 | 5 | Circular gesture or tap |
-| Assemble a dish | 2.5 | 5 | Tap the ingredients or drag/drop |
+| Stir | 2.3 | 4.5 | Circular gesture or tap |
+| Assemble a dish | 2.3 | 4.5 | Tap the ingredients or drag/drop |
 | Fry / boil | Fixed process, manual flipping/removal | The same heat process | Swipes do not speed up heating; passive needs attention until the finish |
 | Clear a table | 2 | 5 | Daughter, ware → rack, carried by hand |
 | Take products | 1 per source | 1 per source | Dry shelf, fridge or tea corner |
@@ -299,7 +299,7 @@ From Day 8 (T34, TUNE) the shares are: student 27%, grandmother 22%, office gues
 
 - **The regular.** "The usual" is the first dish served to them; it changes only when it is removed from the menu. Only Mira offers it (the electronic queue waits for her, a waiter takes an ordinary order); when the dish is out or too expensive, Mira recommends a similar one and the review counts it as a substitute. Loyalty 0–5 (start 3): a review of 75 or more adds 1, below 55 takes 1 away. At loyalty 3–5 they come every day, at 1–2 every other day, at 0 once in four days.
 - **Patience spending.** Round changes to the nearest patience unit. One reserve for the whole visit: 0.5 per second in the queue; 1 per second while ordering, waiting for food and paying. A guest who has eaten does not leave without paying: zero patience only spoils the review.
-- **Tutorial.** On Day 1 patience ×1.5.
+- **Learning days.** Patience ×1.5 on Day 1, ×1.25 on Day 2 and ×1.1 on Day 3; on Days 2–3 the lunch rush is also eased further (§15, T62).
 - **Honest warning (D04)** restores 20% of the starting patience, once per guest.
 
 **Guest book:** the daughter's first perk (D01), available to buy on the night of Day 1. The guest book section does not exist on any screen until D01 is learned.
@@ -663,61 +663,81 @@ Approved: isometry, switching, the division of labor between Lev (kitchen) and M
 
 "Served" and "lost" do not always add up to the total: the remaining guests are still inside at the end of closing.
 
-**Baseline at a human pace, 28.12.2026** (T58, `tests/unit/player.ts`). One person gives one order at a time, 2 s after seeing the move, changes portraits, and leaves the work alone or strokes the hero in front. These are bot runs.
+**Baseline at a human pace, 30.12.2026** (T58 method, figures after T62; `tests/unit/player.ts`). One person gives one order at a time, 2 s after seeing the move, changes portraits, and leaves the work alone or strokes the hero in front. These are bot runs.
 
 Days 1–7, two tables, one burner, full stock, seeds 1–5, alone / by hand. Days 6 and 7 are the same run.
 
 | Day | Paid | Lost | Served % | Result ₴ | Orders a minute | Order to plate, median and slowest tenth, s | Slowest tenth at the door, s |
 |---|---:|---:|---:|---:|---:|---|---:|
-| 1 | 8 / 8 | 0 / 0 | 100 / 100 | 142.8 / 142.8 | 8.5 / 8.5 | 38, 49.6 / 34.3, 44 | 1.4 / 1.4 |
-| 2 | 12.8 / 13 | 0.2 / 0 | 98 / 100 | 328 / 339 | 11 / 11.2 | 40.9, 52 / 36.4, 44.1 | 7.2 / 1.4 |
-| 3 | 12.8 / 13 | 0.2 / 0 | 98 / 100 | 326.4 / 337.4 | 11.3 / 11.5 | 42.3, 55.9 / 38, 46.2 | 11.4 / 1.4 |
-| 4 | 13.6 / 14 | 0.4 / 0 | 97 / 100 | 358.4 / 378.4 | 11.6 / 12.2 | 43.6, 64.2 / 37.7, 51.8 | 55.5 / 25.5 |
-| 5 | 13.6 / 14.6 | 1.4 / 0.4 | 91 / 97 | 339 / 389.8 | 12.1 / 12.6 | 47.3, 67.4 / 40.8, 58 | 52.9 / 37.1 |
-| 6–7 | 14.4 / 15.6 | 1.6 / 0.4 | 90 / 98 | 365 / 421 | 12.6 / 13.1 | 47.6, 61.3 / 42.5, 55 | 63.8 / 51 |
+| 1 | 8 / 8 | 0 / 0 | 100 / 100 | 142.8 / 142.8 | 8.5 / 8.5 | 37.5, 48.9 / 34, 43.4 | 1.4 / 1.4 |
+| 2 | 13 / 13 | 0 / 0 | 100 / 100 | 339 / 339 | 11.2 / 11.2 | 38.8, 48.5 / 36.6, 43.3 | 1.4 / 1.4 |
+| 3 | 13 / 13 | 0 / 0 | 100 / 100 | 337.4 / 337.4 | 11.3 / 11.5 | 41.3, 52.9 / 36.5, 46 | 2.3 / 1.4 |
+| 4 | 13.6 / 14 | 0.4 / 0 | 97 / 100 | 358.4 / 378.4 | 11.7 / 12.2 | 43.1, 63.7 / 37, 51.1 | 48.6 / 23.6 |
+| 5 | 14.2 / 14.6 | 0.8 / 0.4 | 95 / 97 | 357 / 389.8 | 12.1 / 12.7 | 46.8, 65.5 / 40.1, 57.2 | 51.4 / 36.5 |
+| 6–7 | 14.6 / 15.6 | 1.4 / 0.4 | 91 / 98 | 388.2 / 421 | 12.7 / 13.2 | 46.3, 58.3 / 41.3, 53.9 | 67.4 / 49.3 |
 
 A hundred days, average of seeds 7, 19 and 31. The team is Taras, Ostap and Olia, the last two from the larger hall on.
 
 | Build | Paid / came | Lost a day: food late / unserved at closing / door full / left the line | Result ₴ | Orders a minute, busiest | Order to plate, s | Hall bought |
 |---|---:|---|---:|---:|---|---|
-| Family, alone | 1321 / 1880 | 1.5 / 2.8 / 1.0 / 0.3 | 39808 | 11.8, 22 | 47, 64 | – |
-| Family, by hand | 1450 / 2003 | 1.1 / 2.9 / 1.2 / 0.3 | 46055 | 12.7, 22 | 41, 57 | – |
-| Team, alone | 4549 / 4935 | 3.1 / 0.7 / 0.1 / 0 | 114124 | 11.1, 24 | 48, 87 | Days 18–19 |
-| Team, by hand | 4834 / 5210 | 3.1 / 0.6 / 0 / 0 | 124038 | 11.6, 24 | 46, 88 | Days 14–17 |
+| Family, alone | 1334 / 1887 | 1.5 / 2.8 / 1.0 / 0.3 | 41217 | 11.8, 21 | 46, 64 | – |
+| Family, by hand | 1462 / 2008 | 1.1 / 2.9 / 1.2 / 0.3 | 46691 | 12.8, 21 | 41, 55 | – |
+| Team, alone | 4646 / 5020 | 3.0 / 0.7 / 0.1 / 0 | 116702 | 11.2, 24 | 47, 87 | Days 16–18 |
+| Team, by hand | 4860 / 5234 | 3.0 / 0.6 / 0.1 / 0 | 124790 | 11.6, 24 | 45, 87 | Days 14–16 |
 
 - **What T58 tuned.** Hand work 5 / 2.5 s, then patience +10%, the softened lunch rush of Days 2–7, Ostap's 20 s for Lev, Sofiia's 20 ₴ a dish, and last the terrace: 1800 → 1500 ₴ to build, 20 → 10 ₴ a day.
 - **Lev beside the team** cooks 42–44% at this pace (35% wanted, §2). The bot also takes his break (F11) and learns F12 and F13; without them it was 31% on seed 7.
-- **Noise.** One seed moves the terrace by weeks: alone it pays back on Days 26 and 35 on seeds 19 and 7 and not by Day 45 on seed 31, while the mean pays back on Day 35. More demand than ×1.25 does not help: the heroes cannot serve it.
+- **Noise (measured at T58).** One seed moves the terrace by weeks: alone it pays back on Days 26 and 35 on seeds 19 and 7 and not by Day 45 on seed 31, while the mean pays back on Day 35. More demand than ×1.25 does not help: the heroes cannot serve it.
 - **Still weak.** The family loses about 30% of its guests over the hundred days, half of them unserved at closing.
 
-**Balance of the late days, 28.12.2026** (`npm run test:sim`, the same bots, hand work left alone, seeds 7 / 19 / 31).
+**Balance of the late days, 30.12.2026** (`npm run test:sim`, the same bots, hand work left alone, seeds 7 / 19 / 31).
 
 **100 days**, decisions every 0.5 s.
 
 | Build | Paid / lost | Result ₴ | Till ₴ | Save KB |
 |---|---:|---:|---:|---:|
-| family | 1639/361, 1663/363, 1635/356 | 55957, 55907, 56039 | 53763, 53721, 53838 | 90–92 |
-| with a team, 15 h | 5019/277, 5072/269, 5087/233 | 127156, 130674, 131776 | 120992, 124580, 125751 | 264–274 |
-| signature | 1575/259, 1579/260, 1597/222 | 52608, 51574, 53773 | 51691, 50667, 52874 | 88–89 |
+| family | 1644/366, 1678/353, 1657/341 | 56052, 56386, 56204 | 53808, 54162, 53975 | 91–92 |
+| with a team, 15 h | 5058/255, 5084/263, 5073/239 | 129584, 130229, 132522 | 123399, 124139, 126469 | 265–274 |
+| signature | 1594/238, 1581/263, 1596/226 | 54424, 50661, 52421 | 53161, 49779, 51535 | 87–89 |
 
-The team earns 2.27–2.35 times as much as the family (`test:sim` requires 1.9–2.5), and Lev serves 46–48% of its dishes.
+The team earns 2.31–2.36 times as much as the family (`test:sim` requires 1.9–2.5), and Lev serves 46–48% of its dishes.
 
 **A larger team, 45 days, 15 h, the larger hall**, result ₴.
 
 | Seed, decisions every | Pair (Taras, Ostap) | + Sofiia | + Olia | All four |
 |---|---:|---:|---:|---:|
-| 7, 0.5 s / 2 s | 27394 / 21752 | 31132 / 32393 | 49900 / 37489 | 62625 / 56530 |
-| 19, 0.5 s / 2 s | 28593 / 21424 | 32151 / 32272 | 47971 / 36651 | 64395 / 59775 |
-| 31, 0.5 s / 2 s | 27466 / 22091 | 30262 / 30056 | 49730 / 39127 | 60649 / 61049 |
+| 7, 0.5 s / 2 s | 27330 / 24434 | 31724 / 34745 | 49864 / 41260 | 59706 / 64507 |
+| 19, 0.5 s / 2 s | 28978 / 24832 | 33943 / 36049 | 50445 / 43478 | 60446 / 68124 |
+| 31, 0.5 s / 2 s | 27551 / 22008 | 31284 / 32505 | 50750 / 39133 | 61568 / 62192 |
 
 **Three big choices**, 45 days, decisions every 0.5 s: the result with the node as a % of the game without it; **bold** marks the build whose result `test:sim` holds to 103–115%.
 
 | Choice | Family | Team, hall and 15 h | Signature |
 |---|---:|---:|---:|
-| «Сімейні традиції» (Family Traditions) | 106.1 / 105.8 / 105.1 | 103.1 / 102.2 / 102.6 | **107.2 / 109.2 / 107** |
-| «Кухня майбутнього» (Kitchen of the Future) | 105.8 / 106.9 / 102.4 | **109.6 / 111 / 109.4** | 101.8 / 98.5 / 101.8 |
-| «Місце для своїх» (A Place for Our Own) | **109.2 / 109.4 / 105** | 104.7 / 102.9 / 103.1 | 116.8 / 111 / 112.9 |
+| «Сімейні традиції» (Family Traditions) | 106.5 / 110 / 108.7 | 106.4 / 105.8 / 104.8 | **108.2 / 108.5 / 111.4** |
+| «Кухня майбутнього» (Kitchen of the Future) | 104.8 / 108.5 / 106.6 | **109.5 / 109.7 / 111.1** | 100.6 / 105.4 / 103.7 |
+| «Місце для своїх» (A Place for Our Own) | **107.4 / 108.9 / 110.4** | 102.2 / 103.2 / 104.5 | 117.2 / 112.8 / 119.8 |
 
 - **What T40 tuned.** Terrace upkeep 30 → 25 ₴ (seed 31 paid back on Day 41). A Place for Our Own −15% guests and 15 ₴ tips → −5% and 10 ₴ (it took up to 12% from the team). Ostap waits 20 s instead of 6 s and staff gain 8% speed a level instead of 10% (Lev cooked under 35% beside a team).
 - **A short till.** More guests can empty the stock sooner. The loan card appears on the night the money is spent, above every tab, and again the next night if the player went on without it.
 - **Limits.** A Place for Our Own gives signature cooking more than the family one, and the rating-driven demand alone does not cure the heroes' idle time.
+
+**Tuned from the picture play, 30.12.2026** (T62). The player who reads the screen waited 46–54 s for a plate on Days 1–3, the bot 38–42 s.
+
+- **Hand work 5 / 2.5 → 4.5 / 2.3 s.** It was up to 9 s of a ticket on Days 1–3 and 20 s in a late shift; Playtest2 §3 loosens hand work before the chains.
+- **Days 2–3: patience ×1.25 and ×1.1, arrivals eased ¾ of the way to even** (both were as later days: ×1, ½). Guests waited 26–37 s for a table and one left on Day 2. A bot answering after 3.5 s lost 2.3 and 2.5 guests on those days before and 1.4 and 1.9 after (20 seeds). Days 4–7 keep the lunch rush and the patience.
+- **Take stays 1 s a source.** The notes do not single it out: walking was up to 10 s of a ticket, and a pickup is one or two sources.
+- **Both heroes stay needed.** Beside the team Lev still cooks 42–48% of the dishes.
+- **The book's payback.** Over 30 days seeds 1–4 did not earn back the Italian book on their mean, while over 16 seeds it gains more than before (476 against 408 ₴); `simulation-payback.test.ts` takes eight.
+
+The picture play before and after, one run each, so a change of path moves the tails:
+
+| Shift | Paid | Order to plate, median and worst, s |
+|---|---|---|
+| Day 1 | 8/8 → 8/8 | 46.1, 62.1 → 44.6, 55.5 |
+| Day 2 | 11/14 → 11/14 | 49.7, 65.7 → 47.1, 62.3 |
+| Day 3 | 11/15 → 11/15 | 54.4, 76.4 → 55.4, 75.4 |
+| 12 alone, Day 41 | 12/12 → 11/12 | 45.7, 128.8 → 42, 142.1 |
+| 20 with staff, Day 41 | 20/20 → 20/20 | 49.7, 78.6 → 40.5, 93.2 |
+
+The wait at the door on Days 2–3 did not fall in this play (26 → 29 s, 37 → 35 s), unlike the bots'.

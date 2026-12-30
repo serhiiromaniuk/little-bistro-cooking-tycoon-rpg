@@ -57,11 +57,11 @@ Grid stays 12×8, Lev's zone x 0–5, Mira's x 6–11. Only the marked places ch
 5. One load in hands. No place is highlighted (owner, 28.12, replaces the soft outline): the player remembers the places, the 2 s name identifies them.
 6. The shelf takes one load that is not plated: raw, half-made or just off the stove. If Lev holds a load and the player taps a ready pan while the shelf is free, one button says «Відкласти й зняти»: he walks to the shelf and back, and the pan is judged again when he arrives. Unfinished work at the board or counter can also be moved there.
 7. A begun load is finished, set aside or thrown away («Викинути»); it does not go back to the fridge. It may serve any order for the same dish. Thrown or burnt food is one write-off, as now. Lev takes a thrown load to the bin; Mira, with no bin in the hall, throws it where she stands. Throwing away a plated dish leaves a dirty plate in the hands.
-8. Heat, ready windows, burning, quality, mastery, stamina, breakdowns and prices stay. Hand work of chop, mix, assemble and plate takes 5 s alone and about 2.5 s with good strokes (T58 tune, previously 6 / 3).
+8. Heat, ready windows, burning, quality, mastery, stamina, breakdowns and prices stay. Hand work of chop, mix, assemble and plate takes 4.5 s alone and about 2.3 s with good strokes (T62 tune, previously 5 / 2.5).
 
 ### Full chains
 
-The times in this table and the paper run are the original 6 / 3 s estimates, kept for comparison; current hand work is 5 / 2.5 s.
+The times in this table and the paper run are the original 6 / 3 s estimates, kept for comparison; current hand work is 4.5 / 2.3 s.
 
 Each arrow is one tap. Every hot dish ends with: take it off the burner → counter → pass.
 

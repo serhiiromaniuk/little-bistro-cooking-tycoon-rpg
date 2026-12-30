@@ -108,7 +108,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
   - [x] [hard] Play days 1–3 at 844×390 from a new game.
   - [x] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts.
-  - [ ] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8). Use src/content, src/core and tests/unit/simulation*. Keep both heroes needed. Run the affected shift playthroughs and npm run test:sim. Done when the before and after figures and the long runs support the changes, with the reasons in GDD §15.
+  - [x] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8).
   - [ ] [hard] Answer Playtest2 §7's three questions in pictures at 844×390. From a fresh shift find the tea, tap the board beside the pan at first try, then leave a busy room alone for a minute of play. Check all people, dishes and ware against the saved shift and visible signals. Fix misleading pictures or taps in src/scene, src/ui or art and repeat the affected first-day, touch and ware checks. Name the pictures and answers in the commit.
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
@@ -153,10 +153,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T62 late shifts: Chromium canvas 844×390, same 1.5 s reaction, 1 s switch, strokes and counts as days 1–3. Day 41, fullNight, terrace, all skills and full stock; three basic dishes, no prep. Seeds 49 / 257 chosen for 12 / 20 planned arrivals, alone / all four staff.
-- Solo: 196 taps (137 room incl. opening, 59 portraits), 89 strokes, 0 wrong and 9 unanswered pass taps; 10.6 room commands/min, peak 16. Paid 12/12; waits median / 90th / worst 45.7 / 105.5 / 128.8 s; door / ordering / payment maxima 3.1 / 6.6 / 12.2 s.
-- Staffed: 125 taps (102 room incl. opening, 23 portraits), 33 strokes, 0 wrong and 6 unanswered pass taps; 8.0 room commands/min, peak 12. Paid 20/20; waits 49.7 / 72.1 / 78.6 s; door / ordering / payment maxima 4.8 / 5.1 / 9.4 s. Staff cooked 10, delivered 17, washed 19 and carried 20.
-- Per-ticket sampled maximum solo / staffed: hand work 19.9 / 8.6 s, ware 3.1 / 37.3 s, behind another order 44.4 / 43.7 s. Causes are estimates, especially for simultaneous staff work. Staff idle / work / walk seconds: helper 600.6 / 151.1 / 8, waiter 681.2 / 74.4 / 4.1, cook 542.4 / 217.3 / 0, assistant 712.2 / 47.5 / 0; sampled, not necessarily blocked waits.
-- Days 1–3: 8.8 / 9.8 / 9.8 room commands/min, peaks 12 / 13 / 15, waits median 46.1 / 49.7 / 54.4, worst 62.1 / 65.7 / 76.4 s, paid 8/8, 11/14, 11/15 (stockouts). These late seeds have full stock and later upgrades, so are not controlled comparisons.
-- GDD §15 human-pace bots: days 1–3 alone 8.5 / 11 / 11.3 commands/min, medians 38 / 40.9 / 42.3 s; hundred-day family/team averages 11.8 / 11.1, busiest 22 / 24. This picture-driven sample is slower on waits; runs and builds differ.
-- Both late reports matched live state and IndexedDB, wares conserved. Repeat and tune with the next slice; pass taps were recovered with target-point fallback.
+- T62 tune (GDD §15 «Tuned from the picture play»): hand work 4.5 / 2.3 s; Days 2–3 patience ×1.25 / ×1.1 and arrivals eased ¾; take 1 s. All five first-day.spec plays pass; npm run test:sim parts all pass.
+- For the next slice, from that run: Day 2 still lost guest g2-6 (eggs never served, heating 23 s, 46 s between moves); the solo late shift lost one tea and had one unanswered stove tap (worst wait 142 s). Door waits on Days 2–3 stayed 29 / 35 s in picture play.
+- The long simulations take 25+ minutes one file at a time: run files and `-t` groups side by side (pace by strategy and hand work, team by seed).

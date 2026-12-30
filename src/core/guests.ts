@@ -56,9 +56,12 @@ export function mealTicks(type: GuestTypeId): number {
   return guestTypes.find(item => item.id === type)!.eatingSeconds * 10;
 }
 
-/** The full patience of a visit, in ticks: Day 1 guests wait half as long again. */
+/** Guests of the first days wait longer, while the player learns the kitchen (GDD §15, TUNE). */
+const LEARNING_PATIENCE: Readonly<Record<number, number>> = { 1: 1.5, 2: 1.25, 3: 1.1 };
+
+/** The full patience of a visit, in ticks. */
 export function fullPatience(type: GuestTypeId, day: number): number {
-  return guestTypes.find(item => item.id === type)!.patienceSeconds * 20 * (day === 1 ? 1.5 : 1);
+  return Math.round(guestTypes.find(item => item.id === type)!.patienceSeconds * 20 * (LEARNING_PATIENCE[day] ?? 1));
 }
 
 const ARRIVALS_STREAM = 0x4272c0de;
@@ -116,11 +119,12 @@ export function demandPlan(state: DemandState, duration: number): number[] {
   if (state.day < DISTRICT_FROM_DAY) {
     const offsets = demandOffsets(state.reputation / 100, state.menu.length, duration, attractionOf(state));
     if (state.day === 1 || duration < 4800) return offsets;
-    // Ease the lunch rush halfway towards even spacing. Leave time for the last
-    // guests to sit down before closing, even after the random spread.
+    // Ease the lunch rush towards even spacing, more on the learning days. Leave time
+    // for the last guests to sit down before closing, even after the random spread.
+    const eased = state.day in LEARNING_PATIENCE ? 0.75 : 0.5;
     return offsets.map((offset, i) => {
       const even = (i + 0.5) * duration / offsets.length;
-      return Math.max(1, Math.round((offset + even) / 2) - 500);
+      return Math.max(1, Math.round(offset + (even - offset) * eased) - 500);
     });
   }
   const offsets = districtArrivals(state, duration).map(arrival => arrival.tick);
@@ -248,7 +252,7 @@ export function leave(state: GameState, guest: Guest, reason: LeaveReason, event
 export function greet(guest: Guest, state?: GameState): GuestEvent[] {
   if (guest.greeted) return [];
   guest.greeted = true;
-  if (state?.skills.includes('D03')) guest.patience += fullPatience(guest.type, state.day) * 0.1;
+  if (state?.skills.includes('D03')) guest.patience += Math.round(fullPatience(guest.type, state.day) * 0.1);
   return [{ type: 'GUEST_GREETED', guestId: guest.id }];
 }
 

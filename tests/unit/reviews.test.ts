@@ -76,10 +76,10 @@ describe('the review of each way of leaving', () => {
   });
 
   //   office: 15, 40, 10, 5, 15, 15 · couple: 20, 10, 20, 35, 5, 10 · gourmet: 50, 5, 15, 15, 5, 10
-  // On Day 2 they wait 1540, 2420 and 2200 ticks; 30% of it left is a speed of 60.
+  // Past the learning days they wait 1540, 2420 and 2200 ticks; 30% of it left is a speed of 60.
   it.each([['office', 462, 75], ['couple', 726, 70], ['gourmet', 660, 80]] as const)('weighs the visit of the %s guest their own way', (type, patience, score) => {
     const state = house(guest('paying', patience, { type, quality: 90 }));
-    state.day = 2;
+    state.day = 4;
     pay(state);
     expect(state.reviews).toEqual([{ guestId: 'g1-1', type, scores: { quality: 90, speed: 60, hospitality: 70, atmosphere: 50, price: 84, reliability: 100 }, score }]);
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { step, type StepEvent } from '../../src/core/clock';
 import { dispatch } from '../../src/core/commands';
-import { advanceGuests, planDay, type Guest } from '../../src/core/guests';
+import { fullPatience, advanceGuests, planDay, type Guest } from '../../src/core/guests';
 import { createPauseController } from '../../src/core/pause';
 import { guestTypes } from '../../src/content/guests';
 import { findDish } from '../../src/content/dishes';
@@ -50,6 +50,9 @@ describe('guest service', () => {
     { id: 'g1-8', tick: 4999, type: 'grandma', budgetMinor: 5133, returnsDishes: false, patience: 3960 },
     ]);
   });
+  it('gives the learning days more patience, always in whole units', () => {
+    expect([1, 2, 3, 4].map(day => fullPatience('office', day))).toEqual([2310, 1925, 1694, 1540]);
+  });
   it('draws the first five types from Day 2 in their shares, each with its own budget, patience and habit of returning', () => {
     const later = createGameState(42);
     Object.assign(later, { day: 2, phase: 'service' });
@@ -62,7 +65,8 @@ describe('guest service', () => {
       for (const { budgetMinor, patience } of guests) {
         expect(budgetMinor).toBeGreaterThanOrEqual(type.budgetMin);
         expect(budgetMinor).toBeLessThanOrEqual(type.budgetMax);
-        expect(patience).toBe(type.patienceSeconds * 20);
+        // Day 2 is still a learning day: a quarter more.
+        expect(patience).toBe(type.patienceSeconds * 25);
       }
     }
   });

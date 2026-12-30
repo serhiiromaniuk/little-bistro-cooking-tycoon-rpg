@@ -382,7 +382,7 @@ describe('saved tasks', () => {
 
   it('round trips mid-task and finishes on the same tick with one completion', () => {
     const { state, pause } = chopping();
-    expect(state.characters[0]!.task).toEqual({ operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 21, boostTicks: 5, boosted: 7, dishId: 'salad' });
+    expect(state.characters[0]!.task).toEqual({ operationId: 'chop', targetId: 'cutting-board', stage: 'working', mode: 'manual', progress: 24, boostTicks: 5, boosted: 8, dishId: 'salad' });
     const restored = accepted(stored(state)).state;
     expect(restored).toStrictEqual(state);
 
@@ -425,7 +425,7 @@ describe('saved tasks', () => {
     ['fractional progress', (_, first) => { first.task.progress = 1.5; }],
     ['a stacked boost', (_, first) => { first.task.boostTicks = 7; }],
     ['a boost on passive work', (_, first) => { first.task.mode = 'passive'; }],
-    ['more boost than progress', (_, first) => { first.task.boosted = 22; }],
+    ['more boost than progress', (_, first) => { first.task.boosted = 25; }],
     ['another station than the operation has', (_, first) => { first.task.targetId = 'counter'; }],
     ['a dish for work that makes no food', (_, first) => { first.task.dishId = 'toast'; }],
     ['work away from the station', (_, first) => { first.cell = { x: 2, y: 3 }; }],
@@ -468,13 +468,13 @@ describe('saved recipes', () => {
 
   it('round trips mid-plating and finishes with the same food', () => {
     const { state, pause } = cookingAll();
-    expect(state.characters[0]!.task).toMatchObject({ targetId: 'counter', dishId: 'fried-eggs', progress: 22, boosted: 22 });
+    expect(state.characters[0]!.task).toMatchObject({ targetId: 'counter', dishId: 'fried-eggs', progress: 24, boosted: 24 });
     const restored = accepted(stored()).state;
     expect(restored).toStrictEqual(state);
     for (let i = 0; i < 100; i += 1) { step(state, pause); step(restored, pause); }
     expect(restored).toStrictEqual(state);
-    // Six boosted ticks at 7.2 out of 180, the rest passive.
-    expect(restored.characters[0]!.carrying).toMatchObject({ stepsDone: 3, boosted: 43, worked: 180 });
+    // Six boosted ticks at 8 out of 180, the rest passive.
+    expect(restored.characters[0]!.carrying).toMatchObject({ stepsDone: 3, boosted: 48, worked: 180 });
   });
 
   it.each<[string, (state: any) => void]>([

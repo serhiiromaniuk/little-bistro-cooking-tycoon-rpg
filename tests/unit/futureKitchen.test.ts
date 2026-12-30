@@ -55,8 +55,8 @@ describe('Kitchen of the future', () => {
       const { stationIds, work, passiveRate, boostRate } = findOperation(id)!;
       const targetId = stationIds[0]!;
       const times = (skills: string[]) => [ticksFor(night(skills), targetId, work, passiveRate), ticksFor(night(skills), targetId, work, boostRate, true)];
-      expect(times([])).toEqual(id === 'wash' ? [60, 20] : [50, 25]);
-      expect(times(['J04'])).toEqual(id === 'wash' ? [45, 15] : [38, 19]);
+      expect(times([])).toEqual(id === 'wash' ? [60, 20] : [45, 23]);
+      expect(times(['J04'])).toEqual(id === 'wash' ? [45, 15] : [34, 17]);
     }
     expect(ticksFor(night(['J04']), 'table-1', 300, 6)).toBe(ticksFor(night([]), 'table-1', 300, 6));
   });
