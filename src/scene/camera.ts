@@ -93,6 +93,25 @@ export function clampRoom(viewport: CameraTransform, width: number, height: numb
   return { ...viewport, x: axis(viewport.x, floor.left, floor.right, width / (2 * viewport.zoom)), y: axis(viewport.y, floor.top, floor.bottom, height / (2 * viewport.zoom)) };
 }
 
+/** Limits in CSS pixels per world unit. At minimum, the floor and room silhouettes fit. */
+export function roomZoomLimits(width: number, height: number, layout: Layout, silhouettes: ReadonlyMap<string, Box>) {
+  const { floor, objects } = contents('overview', layout, silhouettes, []);
+  const x = (floor.left + floor.right) / 2, y = (floor.top + floor.bottom) / 2;
+  const boxes = [floor, ...objects];
+  const halfWidth = Math.max(...boxes.flatMap(b => [Math.abs(b.left - x), Math.abs(b.right - x)]));
+  const halfHeight = Math.max(...boxes.flatMap(b => [Math.abs(b.top - y), Math.abs(b.bottom - y)]));
+  const min = Math.min(width / (2 * halfWidth), height / (2 * halfHeight));
+  return { min, max: Math.max(min, 2.5) };
+}
+
+/** Move and scale around a screen anchor, then constrain the viewport to the room. */
+export function zoomRoom(current: CameraTransform, from: { x: number; y: number }, to: { x: number; y: number }, scale: number, width: number, height: number, layout: Layout, limits: { min: number; max: number }) {
+  const zoom = Math.max(limits.min, Math.min(limits.max, current.zoom * scale));
+  const x = current.x + (from.x - width / 2) / current.zoom - (to.x - width / 2) / zoom;
+  const y = current.y + (from.y - height / 2) / current.zoom - (to.y - height / 2) / zoom;
+  return clampRoom({ x, y, zoom }, width, height, layout);
+}
+
 /** How much of the places and the other boxes this view leaves off the screen or under the HUD, in square CSS px. */
 export function hiddenArea({ x, y, zoom }: CameraTransform, frame: Framing, width: number, height: number, hud: readonly Box[], layout: Layout, silhouettes: ReadonlyMap<string, Box>, others: readonly Box[] = []) {
   return contents(frame, layout, silhouettes, others).objects.reduce((sum, object) => {

@@ -331,3 +331,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61–T62: compare the walk at both frame caps and the full cast on both phones. The desktop 120 Hz simulation missed its callback target on both engines.
 
 - T63 panning: check drag and taps on both phones; only a desktop still was inspected.
+
+- T63 pinch and wheel zoom: check pinch, finger changes and taps on both phones; only a desktop still was inspected.

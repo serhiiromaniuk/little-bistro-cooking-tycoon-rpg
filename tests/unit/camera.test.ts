@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
 import { startLayout } from '../../src/content/layout';
-import { cameraTransition, clampRoom, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
+import { cameraTransition, clampRoom, roomZoomLimits, zoomRoom, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
 import { project, view as iso } from '../../src/scene/iso';
 
 /** Boxes about as large as the models, in place of the outlines of the pictures. */
@@ -152,6 +152,35 @@ describe('free room bounds', () => {
       const top = Math.min(...points.map(p => p.y)), bottom = Math.max(...points.map(p => p.y));
       expect(clampRoom({ x: -1e5, y: -1e5, zoom }, width, height, layout)).toEqual({ x: left + width / 2 / zoom, y: top + height / 2 / zoom, zoom });
       expect(clampRoom({ x: 1e5, y: 1e5, zoom }, width, height, layout)).toEqual({ x: right - width / 2 / zoom, y: bottom - height / 2 / zoom, zoom });
+    }
+  });
+});
+
+describe('free zoom', () => {
+  it('keeps the world point under a moving midpoint or wheel cursor until clamped', () => {
+    const width = 667, height = 320, layout = roomOf({ built: ['larger-hall', 'terrace'] }).layout;
+    const limits = roomZoomLimits(width, height, layout, outlines(layout));
+    const current = clampRoom({ x: 0, y: 0, zoom: 2 }, width, height, layout);
+    for (const to of [{ x: 340, y: 165 }, { x: 335, y: 160 }]) {
+      const from = { x: 335, y: 160 }, next = zoomRoom(current, from, to, 1.1, width, height, layout, limits);
+      expect(next.x + (to.x - width / 2) / next.zoom).toBeCloseTo(current.x + (from.x - width / 2) / current.zoom);
+      expect(next.y + (to.y - height / 2) / next.zoom).toBeCloseTo(current.y + (from.y - height / 2) / current.zoom);
+    }
+  });
+  it.each([[667, 320], [844, 390]])('fits the room at minimum and limits close zoom at %i by %i', (width, height) => {
+    for (const built of [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']]) {
+      const layout = roomOf({ built }).layout, places = outlines(layout), limits = roomZoomLimits(width, height, layout, places);
+      const point = { x: width / 2, y: height / 2 };
+      const min = zoomRoom({ x: 0, y: 0, zoom: 1 }, point, point, 0.001, width, height, layout, limits);
+      expect(min.zoom).toBe(limits.min);
+      for (const box of places.values()) {
+        expect(Math.abs(box.left - min.x) * min.zoom).toBeLessThanOrEqual(width / 2);
+        expect(Math.abs(box.right - min.x) * min.zoom).toBeLessThanOrEqual(width / 2);
+        expect(Math.abs(box.top - min.y) * min.zoom).toBeLessThanOrEqual(height / 2);
+        expect(Math.abs(box.bottom - min.y) * min.zoom).toBeLessThanOrEqual(height / 2);
+      }
+      expect(zoomRoom(min, point, point, 1e6, width, height, layout, limits).zoom).toBe(limits.max);
+      expect(limits.max).toBeGreaterThan(limits.min);
     }
   });
 });

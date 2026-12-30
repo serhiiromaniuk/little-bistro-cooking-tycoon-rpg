@@ -24,7 +24,7 @@ import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, clampRoom, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, zoomRoom, roomZoomLimits, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
 import { bounds, corners, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
@@ -467,15 +467,26 @@ export class BistroScene extends Phaser.Scene {
       const target = hit ? { id: hit.id, small: !hit.moving && this.session.overview() && this.ownedSquare(hit.id) < OVERVIEW_TAP } : null;
       if (gesture.down(event.pointerId, event.clientX, event.clientY, target)) canvas.setPointerCapture(event.pointerId);
     };
+    const changeView = (from: { x: number; y: number }, to: { x: number; y: number }, scale: number) => {
+      const rect = canvas.getBoundingClientRect(), { width, height } = this.canvasBox();
+      const local = (p: { x: number; y: number }) => ({ x: p.x - rect.left, y: p.y - rect.top });
+      const current = this.cameraMotion.current(), zoom = this.onScreen(), layout = this.session.room();
+      const next = zoomRoom({ ...current, zoom }, local(from), local(to), scale, width, height, layout, roomZoomLimits(width, height, layout, this.outlines()));
+      this.freeCamera = true;
+      this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, true);
+      this.applyCamera();
+    };
     const move = (event: PointerEvent) => {
       if (this.session.paused()) { gesture.cancel(); return; }
-      const delta = gesture.move(event.pointerId, event.clientX, event.clientY);
-      if (!delta) return;
-      const current = this.cameraMotion.current(), zoom = this.onScreen(), { width, height } = this.canvasBox();
-      const next = clampRoom({ x: current.x - delta.x / zoom, y: current.y - delta.y / zoom, zoom }, width, height, this.session.room());
-      this.freeCamera = true;
-      this.cameraMotion.retarget({ ...next, zoom: current.zoom }, true);
-      this.applyCamera();
+      const change = gesture.move(event.pointerId, event.clientX, event.clientY);
+      if (change && (change.scale !== 1 || change.from.x !== change.to.x || change.from.y !== change.to.y)) changeView(change.from, change.to, change.scale);
+    };
+    const wheel = (event: WheelEvent) => {
+      if (this.session.paused()) return;
+      event.preventDefault();
+      const point = { x: event.clientX, y: event.clientY };
+      const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.canvasBox().height : 1);
+      changeView(point, point, Math.exp(-Math.max(-500, Math.min(500, delta)) * 0.002));
     };
     const up = (event: PointerEvent) => {
       const tap = gesture.up(event.pointerId, event.clientX, event.clientY);
@@ -492,7 +503,9 @@ export class BistroScene extends Phaser.Scene {
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', cancel);
-    canvas.addEventListener('lostpointercapture', cancel);
+    const lost = (event: PointerEvent) => { if (gesture.has(event.pointerId)) cancel(); };
+    canvas.addEventListener('lostpointercapture', lost);
+    canvas.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('blur', cancel);
     const cleanupGesture = () => {
       cancel();
@@ -500,7 +513,8 @@ export class BistroScene extends Phaser.Scene {
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);
       canvas.removeEventListener('pointercancel', cancel);
-      canvas.removeEventListener('lostpointercapture', cancel);
+      canvas.removeEventListener('lostpointercapture', lost);
+      canvas.removeEventListener('wheel', wheel);
       window.removeEventListener('blur', cancel);
       this.events.off('shutdown', cleanupGesture);
       this.events.off('destroy', cleanupGesture);

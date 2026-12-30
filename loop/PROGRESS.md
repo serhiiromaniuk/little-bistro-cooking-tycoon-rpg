@@ -94,7 +94,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 - [ ] T63 Free camera (owner, 28.12), 6 turns. GDD §4, TR §3.3, Playtest2 §5, Built_Contracts «T10 focus» and «T59 touch».
 
   - [x] [worker] Pan the room by a finger or mouse drag.
-  - [ ] [worker] Pinch to zoom and pan together, and zoom under the mouse wheel. Files: src/scene/camera.ts, gesture module, BistroScene.ts. Keep the world point under the moving midpoint or cursor unless clamped. Fit the whole room at the low end and allow a close view at the high end. Rebase when fingers change, including one left after a pinch. Done when: unit tests prove the anchor, both limits, no jump with coincident fingers or a third finger, and no command from any lift order.
+  - [x] [worker] Pinch to zoom and pan together, and zoom under the mouse wheel.
   - [ ] [worker] Return to the active zone with a Ukrainian button or either portrait. Files: src/ui/Hud.tsx, shift CSS, src/app/session.ts, src/scene/BistroScene.ts. Keep free framing local to the scene. A hero switch, overview or reset wins over a drag or tween. Keep the 180–250 ms transition and reduced-motion snap. Cancel captures on pause, modal, blur, pointer loss, resize and teardown. Done when: session and gesture tests cover a same-hero reset, rapid switches, interrupted taps and a fresh tap after each interruption.
   - [ ] [worker] Keep free views playable as the HUD changes. Files: src/scene/BistroScene.ts, camera.ts, src/ui/notices.ts, Hud.tsx. Preserve the chosen view across ticket and panel changes, re-clamp on resize and use what is actually visible for offscreen heat and guest notices. Keep the 8 CSS px margin, guest-to-table tap and small-place fallback. Done when: camera and touch tests prove the same point picks the same visible model at each scale, and notices follow a stove or guest out of view and back.
   - [ ] [worker] Keep signals by their places when the camera moves. Files: src/scene/BistroScene.ts, tests/e2e/first-day.spec.ts and lane-arrivals.spec.ts. Compare the tea corner, hot board, till and refused guest at 844×390 with the target. Keep the tea tag by the kettle, clear of the bin. With no board, anchor «Повна посадка» at the entrance instead of the roof. Reproduce missed counter, stove and pass taps before changing their aim. Done when: the picture play records first taps and the two signals stay by their models, clear of the HUD.
@@ -144,6 +144,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T63 panning retains the target from pointer-down and acts on release; zoom, interruption handling and browser coverage remain in the following slices.
+- T63 pinch and wheel zoom use CSS-pixel anchors and rebase when pointers change; real phone checks remain pending.
+- Focused camera and gesture tests pass; npm run check was stopped after several minutes without a unit-test summary.
+- T63 reset, interruption handling, HUD changes, signals, browser coverage and performance remain in the following slices.
 - The tea tag, missed taps, pass tag and T48 doorway and board art still need their planned checks.
 - Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit; 120 Hz walks missed their target on both engines.

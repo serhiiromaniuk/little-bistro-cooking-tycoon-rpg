@@ -1,28 +1,45 @@
-/** One pointer owns a room gesture. Coordinates are CSS pixels. */
+type Point = { x: number; y: number };
+type Change = { from: Point; to: Point; scale: number };
+
+/** A room gesture owns every pointer until all are lifted. Coordinates are CSS pixels. */
 export function roomGesture<T>(slop = 8) {
-  let active: { id: number; x: number; y: number; lastX: number; lastY: number; target: T; dragged: boolean } | undefined;
+  const pointers = new Map<number, Point>();
+  let start: Point, target: T, consumed = false;
+  const pair = () => [...pointers.values()].slice(0, 2);
+  const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
   return {
-    down(id: number, x: number, y: number, target: T) {
-      if (active) return false;
-      active = { id, x, y, lastX: x, lastY: y, target, dragged: false };
+    down(id: number, x: number, y: number, value: T) {
+      if (pointers.has(id)) return false;
+      if (!pointers.size) { start = { x, y }; target = value; consumed = false; }
+      else consumed = true;
+      pointers.set(id, { x, y });
       return true;
     },
-    move(id: number, x: number, y: number) {
-      if (!active || active.id !== id) return null;
-      if (!active.dragged && Math.hypot(x - active.x, y - active.y) > slop) active.dragged = true;
-      const delta = active.dragged ? { x: x - active.lastX, y: y - active.lastY } : null;
-      // Include the initial movement when the slop is crossed.
-      if (!active.dragged) return null;
-      if (active.lastX === active.x && active.lastY === active.y) { delta!.x = x - active.x; delta!.y = y - active.y; }
-      active.lastX = x; active.lastY = y;
-      return delta;
+    move(id: number, x: number, y: number): Change | null {
+      const old = pointers.get(id);
+      if (!old) return null;
+      const before = pair();
+      pointers.set(id, { x, y });
+      const after = pair();
+      if (before.length > 1) {
+        const from = midpoint(before[0]!, before[1]!), to = midpoint(after[0]!, after[1]!);
+        const previous = distance(before[0]!, before[1]!), next = distance(after[0]!, after[1]!);
+        // Coincident fingers cannot define a scale. Rebase at their new separation.
+        return { from, to, scale: previous < 1 || next < 1 ? 1 : next / previous };
+      }
+      if (!consumed && Math.hypot(x - start.x, y - start.y) <= slop) return null;
+      const from = consumed ? old : start;
+      consumed = true;
+      return { from, to: { x, y }, scale: 1 };
     },
     up(id: number, x: number, y: number) {
-      if (!active || active.id !== id) return null;
-      const tap = !active.dragged && Math.hypot(x - active.x, y - active.y) <= slop ? { target: active.target } : null;
-      active = undefined;
+      if (!pointers.has(id)) return null;
+      const tap = pointers.size === 1 && !consumed && Math.hypot(x - start.x, y - start.y) <= slop ? { target } : null;
+      pointers.delete(id);
       return tap;
     },
-    cancel() { active = undefined; },
+    has(id: number) { return pointers.has(id); },
+    cancel() { pointers.clear(); },
   };
 }
