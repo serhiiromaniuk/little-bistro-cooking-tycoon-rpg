@@ -10,7 +10,7 @@ import { worksAt } from '../../src/core/state';
 import { findDish } from '../../src/content/dishes';
 import { artPlace, SCALE, sheets } from '../../src/scene/art';
 import { project, view } from '../../src/scene/iso';
-import { cast, clipFrames, clips, facesLeft, fallbackPose, guestClips, hasBack, playClip, seatClip, taskWork, workClip, type ClipId } from '../../src/scene/motion';
+import { cast, clipFrames, clips, facesLeft, fallbackPose, guestClips, hasBack, playClip, seatClip, standsBefore, taskWork, workClip, type ClipId } from '../../src/scene/motion';
 
 const station = (id: string) => startLayout.entries.find(entry => entry.id === id)!;
 
@@ -249,5 +249,23 @@ describe('clips', () => {
     for (const state of [{}, { step }, { seat: { clip: 'eat' as const, left: false } }, { carrying: true }, { work: { operationId: 'wash', left: true } }]) {
       expect(playClip('standing-couple-front', 7, state)).toEqual({ frame: 'standing-couple-front', flip: false });
     }
+  });
+});
+
+describe('who is in front of the furniture', () => {
+  const covering = (x: number, y: number) => startLayout.entries.filter(entry => standsBefore({ x, y }, entry)).map(({ id }) => id);
+
+  it('puts a person on the open side of the left wall over the sink and the drainer beside them', () => {
+    // Lev with the tub, a cell along from the sink: by near corners it would be painted over his body.
+    expect(covering(1.5, 1.5)).toContain('sink');
+    expect(covering(1.5, 2.5)).toEqual(expect.arrayContaining(['sink', 'drainer']));
+  });
+
+  it('leaves the pass, a wall piece and a table over whoever stands behind them', () => {
+    expect(covering(4.5, 2.5)).not.toContain('pass');
+    expect(covering(6.5, 2.5)).toContain('pass');
+    // In the sink's own column but behind it, the sink stays over them.
+    expect(covering(0.5, 1.5)).toEqual(['dry-shelf', 'fridge']);
+    expect(covering(7.5, 2.5)).not.toContain('table-1');
   });
 });

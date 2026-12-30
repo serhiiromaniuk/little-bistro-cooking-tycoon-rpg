@@ -102,6 +102,15 @@ export function workClip(person: string, operationId: string): ClipId | null {
 export const facesLeft = (cell: Cell, { position, footprint }: Pick<LayoutEntry, 'position' | 'footprint'>) =>
   position.x + footprint.w / 2 - cell.x < position.y + footprint.h / 2 - cell.y;
 
+/**
+ * Whether whoever has their foot here is beside this piece of furniture and nearer the camera. The room is sorted
+ * by near corners, which would draw a sink or a counter over somebody on its open side.
+ */
+export function standsBefore({ x, y }: Cell, { position, footprint }: Pick<LayoutEntry, 'position' | 'footprint'>) {
+  const right = position.x + footprint.w, front = position.y + footprint.h;
+  return x >= position.x - 1 && x <= right + 1 && y >= position.y - 1 && y <= front + 1 && (x >= right || y >= front);
+}
+
 /** The art faces right. A cell covers two cycles of alternating planted feet. */
 export function playClip(person: string, tick: number, { step, work, carrying, loaded, seat, reduced, previous }: {
   step?: Step | null;

@@ -99,7 +99,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Anchor the menu board to the building.
   - [x] [worker] Keep the turning guest clear of the full-capacity sign.
   - [x] [worker] Give the doorway, sign and guest at table 7 room to read separately.
-  - [ ] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another. Use art/people.py, src/scene/{seats,motion,BistroScene}.ts and the T48 review in Playtest2 §7. Check the table 6 tag beside guest 3, the eggs tag on the floor and the order over the till in tables.png. Keep the order readable when the terrace conversation covers it at maximum zoom (touch.spec.ts, WebKit). Bring the tea tag back from the sink to the kettle in first-day.spec.ts. Done when the dense hall, queue, couples, kitchen and full pass at 844×390 read against the target, with motion.test.ts and room-signals.spec.ts covering the affected poses and marks.
+  - [x] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another.
   - [ ] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts. Check A7, A10 and A15 against the new models, especially the sink rim, dishwasher and plates. Fix any remaining gaps in RL (c) and acceptance 4. Done when motion.test.ts covers 30 days, the room and entrance specs show the doors, water and heat moving and holding, and stress-cast and stress-perf prove clips, failures and 20 replacements within the 96 MB texture budget. Verify the packed sheets with art/budget.py and compare both sizes.
 
   - [ ] [hard] Profile WebKit Canvas drawing with the finished cast. In src/scene/ separate the cost of static scenery, moving figures and marks, then reduce the measured bottleneck. See RL «T63 smoothness» for attempts already tried. Keep the same picture, input and memory budget. Done when stress-perf.spec.ts and render-cap.spec.ts at 844×390 meet TR §6.1 for the full cast and 120 Hz walk. If the software renderer still misses, record the measured limit and the fastest correct version. Compare Chromium and WebKit at both sharpnesses.
@@ -149,6 +149,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Table 7's chair is on its right (seat (13,4), schema 100); the name hangs on a post above the back wall's right corner (`sign_bracket` in art/rooms.py, `NAME_AT`).
+- Whoever stands on the open side of a piece is drawn over it (`standsBefore` in scene/motion.ts); the serve arrow is ▼ in the guest's own tag, and the fridge and kettle tags hang over their models.
+- The «hands» faults seen at the sink were this draw order, so no sheet was re-rendered.
+- Run browser specs with `--grep`: all of first-day.spec takes 8 minutes, and a run killed by `timeout` leaves its two preview servers on 4317 and 4318.
 - `npm run test` runs two Vitest workers and takes about 7 minutes; without the cap it has produced no results.
 - WebKit Canvas and phone checks remain provisional.

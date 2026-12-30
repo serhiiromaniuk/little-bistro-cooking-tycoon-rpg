@@ -4,7 +4,7 @@ import { lookOf } from '../../src/content/looks';
 import { roomOf } from '../../src/core/room';
 import { createGameState, type GameState } from '../../src/core/state';
 import { awaitEggs } from '../unit/waiting';
-import { advanceUntil, cameraSettled, expect, fingers, resumeWithLooks, screens, seedSave, setScreen, targetPoint, test, touchSquares, type At } from './fixtures';
+import { advanceUntil, apart, cameraSettled, expect, fingers, resumeWithLooks, screens, seedSave, setScreen, targetPoint, test, touchSquares, type At } from './fixtures';
 
 // Each sweep checks millions of points. Running all eight together starves the browser's frame loop.
 test.describe.configure({ timeout: 90_000 });
@@ -254,6 +254,11 @@ for (const screen of screens) {
       // Each model still takes a tap where it is now seen.
       zooms.push(await zoomTo(level));
       await on('guest');
+      await cameraSettled(page);
+      // The heroes' talk lies over the top of the room; the order of the guest moves out from under it.
+      const { talk, order } = await page.evaluate(id => ({ talk: document.querySelector('.toast-story > .story-lines')?.getBoundingClientRect().toJSON() as DOMRect | undefined,
+        order: window.__bistro!.roomSignals!().boxes[`guest-${id}`]! }), state.guests[0]!.id);
+      if (talk) expect(apart(order, talk), `${level}: the order under the talk`).toBe(true);
       await page.screenshot({ path: info.outputPath(`${level}.png`) });
       await eachTakes(page, on, at => page.touchscreen.tap(at.x, at.y), level);
     }

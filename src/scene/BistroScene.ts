@@ -15,7 +15,7 @@ import { ENTRANCE_ID } from '../core/orders';
 import { PREP_PLACES } from '../core/stock';
 import { ASSEMBLE_ID, CHOP_ID, MIX_ID } from '../core/recipes';
 import { compareDepth, depthKey, project, view } from './iso';
-import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
+import { cast, facesLeft, fallbackPose, playClip, standsBefore, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
 import { DOOR, drawn as drawnPoses, guestApproach, poseOval, touches, type Pose } from './street';
@@ -166,10 +166,9 @@ const PICKUP_PER_LINE = 3;
  * Where the tag of what Lev would do hangs, from the foot of its station: clear of the
  * progress bar and the work. A stove's takes the place of its stage sign. The twin stoves stand too
  * close for tags over their middles, so theirs lean apart, and the board's leans away from them.
+ * The fridge and the tea corner have none: theirs stand over the model they name.
  */
 const tagSpots: Record<string, { x: number; y: number }> = {
-  // Keep the door handles and the kettle in sight when the player looks for the first ingredient.
-  fridge: { x: -10, y: 6 }, 'tea-corner': { x: 24, y: -90 },
   'cutting-board': { x: -28, y: -98 }, counter: { x: 30, y: -62 },
   stove: { x: -10, y: -90 }, stove2: { x: 10, y: -90 },
 };
@@ -995,7 +994,7 @@ export class BistroScene extends Phaser.Scene {
     const signs = [...this.tableNumbers.values(), this.nameSign, this.worksSign]
       .filter(text => text.visible).map(text => text.getBounds() as Box);
     this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs, ...this.panels.map(box => this.worldBox(box)),
-      ...[this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
+      ...[this.signBoxes?.name, this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
     if (this.fullSign.visible) {
       // Guests read this at the entrance, regardless of whether a menu board is owned.
       const entrance = this.station('entrance');
@@ -1035,8 +1034,9 @@ export class BistroScene extends Phaser.Scene {
     }
   }
   private layBubbles() {
+    const hud = this.seesHall() ? this.hud.map(panel => this.worldBox(panel)) : [];
     for (const { id, image, head, barred, bubble } of this.guests.values()) {
-      if (bubble.visible) this.hang(`bubble-${id}`, image.x, image.y - head - (barred === null ? BARE_BUBBLE : BUBBLE), [bubble]);
+      if (bubble.visible) this.hang(`bubble-${id}`, image.x, image.y - head - (barred === null ? BARE_BUBBLE : BUBBLE), [bubble], hud);
     }
   }
   /** The arrow over the station the hint is about. */
@@ -1369,15 +1369,16 @@ export class BistroScene extends Phaser.Scene {
   private syncKitchen() {
     /** Without a `size` a picture is as large as it was drawn. */
     const wanted = new Map<string, { x: number; y: number; frame: string; depth: number; size?: number; flip?: boolean }>();
-    const inHand = (id: string, image: Phaser.GameObjects.Image) => {
+    const inHand = (image: Phaser.GameObjects.Image) => {
       const { hand, foot } = artPlace(image.frame.name)!.frame;
       const dx = hand ? (hand[0] - foot[0]) * image.scaleX : 18;
       const dy = hand ? (hand[1] - foot[1]) * image.scaleY : -22;
-      return { x: image.x + (image.flipX ? -dx : dx), y: image.y + dy, depth: this.handDepth(id, image) };
+      // Just over its holder, and so under whatever stands in front of them.
+      return { x: image.x + (image.flipX ? -dx : dx), y: image.y + dy, depth: image.depth + 0.1 };
     };
     for (const { id, returning } of [...this.session.guests(), ...this.staged]) {
       const image = this.guests.get(id)?.image ?? this.actors.find(actor => actor.id === id)?.image;
-      if (returning && image) wanted.set(`return-${id}`, { ...inHand(id, image), frame: `dirty-${returning}`, size: RETURNED_SIZE });
+      if (returning && image) wanted.set(`return-${id}`, { ...inHand(image), frame: `dirty-${returning}`, size: RETURNED_SIZE });
     }
     const wares = this.session.wares();
     // Each food has one picture: in the hands, or on the station where it is worked on.
@@ -1385,10 +1386,10 @@ export class BistroScene extends Phaser.Scene {
       const image = this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image;
       const working = task?.stage === 'working' ? task : null;
       const laid = !!carrying && !!working && LAID.has(working.operationId);
-      if (carrying && image && !laid) wanted.set(id, { ...inHand(id, image), frame: foodFrame(carrying.dishId, carrying.stepsDone), size: inIron(carrying.dishId, carrying.stepsDone) ? FOOD.iron : FOOD.held });
+      if (carrying && image && !laid) wanted.set(id, { ...inHand(image), frame: foodFrame(carrying.dishId, carrying.stepsDone), size: inIron(carrying.dishId, carrying.stepsDone) ? FOOD.iron : FOOD.held });
       // With the tub in both hands or on the hip it lies the other way than in its picture, or as that when they turn.
-      if (load.length && image) wanted.set(`load-${id}`, { ...inHand(id, image), frame: tubFrame(load), size: TUB_SIZE, flip: image.frame.name.includes('-haul-') && !image.flipX });
-      if (image && wares.held?.id === id) wanted.set(`stack-${id}`, { ...inHand(id, image), frame: stackFrame('clean', wares.held.kind, 1)!, size: SLOT_SIZE });
+      if (load.length && image) wanted.set(`load-${id}`, { ...inHand(image), frame: tubFrame(load), size: TUB_SIZE, flip: image.frame.name.includes('-haul-') && !image.flipX });
+      if (image && wares.held?.id === id) wanted.set(`stack-${id}`, { ...inHand(image), frame: stackFrame('clean', wares.held.kind, 1)!, size: SLOT_SIZE });
       // Only the fridge has a door: the dry shelf and the tea corner share the work of taking.
       if (working?.operationId === 'take' && working.targetId === 'fridge') {
         const { x, y, depth } = this.station('fridge'), at = { x: x + FLOOR_MIDDLE.x, y: y + FLOOR_MIDDLE.y };
@@ -1408,7 +1409,7 @@ export class BistroScene extends Phaser.Scene {
         const atCounter = working.targetId === 'counter', pour = pourFrame(carrying.dishId, carrying.stepsDone);
         const at = atCounter ? COUNTER_FOOD : BOARD_FOOD;
         wanted.set(key, { x: station.x + at.x, y: station.y + at.y - beat * 4, frame: foodFrame(carrying.dishId, carrying.stepsDone + 1), depth: station.depth + 0.7, size: pour ? FOOD.held : atCounter ? FOOD.counter : FOOD.work });
-        if (pour && image && this.atWork.get(id) === working.targetId) wanted.set(`pour-${id}`, { ...inHand(id, image), frame: pour, flip: image.flipX });
+        if (pour && image && this.atWork.get(id) === working.targetId) wanted.set(`pour-${id}`, { ...inHand(image), frame: pour, flip: image.flipX });
       } else {
         if (wares.washing) {
           wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${wares.washing}`, depth: station.depth + 0.2 });
@@ -1528,18 +1529,6 @@ export class BistroScene extends Phaser.Scene {
     const people = [...this.actors, ...this.staff.values(), ...this.guests.values()];
     return Math.max(pass.depth + 0.9, ...people.filter(({ image }) => overlap(box, bounds(silhouette(image))) > 0).map(({ image }) => image.depth + 0.1));
   }
-  /**
-   * What is held is in front of its holder. A station they stand before is still sorted over them, by
-   * its near corner, so the hands go over it. The pass and the rack in front of them hide them.
-   */
-  private handDepth(id: string, image: Phaser.GameObjects.Image) {
-    const { x, y } = this.feet.get(id)!;
-    return Math.max(image.depth, ...wholeRoom.entries.flatMap(({ id: station, position, footprint }) => {
-      const right = position.x + footprint.w, front = position.y + footprint.h;
-      const beside = x >= position.x - 1 && x <= right + 1 && y >= position.y - 1 && y <= front + 1;
-      return beside && (x >= right || y >= front) ? [this.station(station).depth + 0.25] : [];
-    })) + 0.5;
-  }
   private addBar(track: string, fill: string, depth: number): Bar {
     return { track: addArt(this, 0, 0, track).setDepth(depth), fill: setFill(this.add.image(0, 0, BLANK), fill, 1).setDepth(depth + 1) };
   }
@@ -1566,17 +1555,17 @@ export class BistroScene extends Phaser.Scene {
     const home = from === 'left' ? x : x - width / 2;
     const box = { left: home, top: y - height / 2, right: home + width, bottom: y + height / 2 };
     // What tells of a guest or is for Mira stays on the screen and clear of the HUD, unless the view is elsewhere.
-    const read = key === 'pass' || (/^(guest|door)-/.test(key) && this.framing !== 'kitchen');
+    const read = key === 'pass' || (/^(guest|door|table)-/.test(key) && this.seesHall());
     const { width: wide, height: high } = this.canvasBox();
     const screen = this.worldBox({ left: 2, top: 2, right: wide - 2, bottom: high - 2 });
-    const avoid = read || key === 'station-tea-corner' ? this.hud.map(panel => this.worldBox(panel)) : key.startsWith('pan-') ? this.besideStoves() : [];
-    if (key === 'station-fridge' || key === 'station-tea-corner') {
-      avoid.push(bounds(silhouette(this.station(key.slice('station-'.length)))));
-    }
+    const source = key === 'station-fridge' || key === 'station-tea-corner';
+    const avoid = read || source ? this.hud.map(panel => this.worldBox(panel)) : key.startsWith('pan-') ? this.besideStoves() : [];
+    const subject = source && this.sourceModel(key.slice('station-'.length));
+    if (subject) avoid.push(bounds(silhouette(subject)));
     const { dx, dy } = this.settle(key, box, overlap(box, screen) > 0 ? screen : undefined, avoid);
     const left = box.left + dx, top = box.top + dy;
     // If the camera puts the kettle behind the HUD, do not detach its tag and float it across the room.
-    if (key === 'station-tea-corner' && (Math.hypot(dx, dy) * this.onScreen() > 80 || this.hud.some(panel => overlap(this.screenBox({ left, top, right: left + width, bottom: top + height }), panel) > 0))) {
+    if (key === 'station-tea-corner' && (Math.hypot(dx, dy) * this.onScreen() > 80 || this.hud.some(panel => overlap(this.screenBox({ left, top, right: left + width, bottom: top + height }), panel) > 1))) {
       this.taken.pop();
       this.placed.pop();
       this.usedTags--;
@@ -1592,6 +1581,23 @@ export class BistroScene extends Phaser.Scene {
     image.setVisible(!!dishId);
     if (dishId) image.setFrame(foodFrame(dishId)).setPosition(left + width - picture - 5, y);
   }
+  /** Whether the hall is what is being looked at: its own view, the overview, or wherever a finger has taken it. */
+  private seesHall() {
+    return this.framing !== 'kitchen' || this.freeCamera;
+  }
+  /** What the tag of a source is about: the fridge, or the kettle on the tea corner while one stands there. */
+  private sourceModel(id: string) {
+    return (id === 'tea-corner' ? this.props.get('kettle-0') : undefined) ?? this.station(id);
+  }
+  /**
+   * The top of all a source tag must clear: the model, the clean stacks that stand beside the tea corner and have
+   * to stay countable, and the arrow of a hint about this place.
+   */
+  private sourceTop(id: string, model: Box) {
+    const stacks = id === 'tea-corner' ? wareKinds.flatMap(kind => this.props.get(`clean-${kind}`) ?? []) : [];
+    const arrow = this.session.hintTarget() === id && this.hintArrow.visible ? [this.hintArrow] : [];
+    return Math.min(model.top, ...[...stacks, ...arrow].map(image => bounds(silhouette(image)).top));
+  }
   /** The order of work as the room shows it, with hints on or off. */
   private layTags({ stations, pans, pass, served, aside }: ReturnType<Session['roomMarks']>) {
     const previous = this.usedTags;
@@ -1601,7 +1607,9 @@ export class BistroScene extends Phaser.Scene {
       const sprite = this.guests.get(guest.id);
       const p = sprite?.image ?? project(guest.foot, view), up = (sprite?.head ?? FIGURE.h) + (sprite?.patience.track.visible ? GUEST_TAG : BARE_TAG);
       const gone = over.find(({ guestId }) => guestId === guest.id);
-      if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - up, gone.text, null, gone.paid ? 'paid' : 'lost');
+      // Where Mira can take what she holds, the arrow joins the order over the guest's head.
+      if (served && guest.tableId && guest.phase === 'waiting-food' && served.tableIds.includes(guest.tableId)) this.tag(`table-${guest.tableId}`, p.x, p.y - up, '▼', served.dishId);
+      else if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - up, gone.text, null, gone.paid ? 'paid' : 'lost');
       // One coin for the till: over whoever pays next, not over those waiting behind them.
       else if (guest.atTill || guest.wantsToPay) this.tag(`guest-${guest.id}`, p.x, p.y - up, '● ₴', null);
       else if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - up, '', guest.dishId);
@@ -1641,12 +1649,12 @@ export class BistroScene extends Phaser.Scene {
       if (stationId === 'shelf') continue;
       // At the counter the tag would cover him at the very work it names.
       if (stationId === 'counter' && this.atWork.get('hero-1') === stationId) continue;
-      const station = this.station(stationId), spot = tagSpots[stationId]!;
-      this.tag(`station-${stationId}`, station.x + spot.x, station.y + spot.y, number === null ? '' : String(number), dishId);
-    }
-    for (const id of served?.tableIds ?? []) {
-      const { x, y } = this.station(id);
-      this.tag(`table-${id}`, x, y + 6, '▲', served!.dishId);
+      const station = this.station(stationId), spot = tagSpots[stationId];
+      // Without a spot of its own the tag stands right over its model, never on the floor before it.
+      const model = spot ? null : bounds(silhouette(this.sourceModel(stationId)));
+      const x = model ? (model.left + model.right) / 2 : station.x + spot!.x;
+      const y = model ? this.sourceTop(stationId, model) - 12 : station.y + spot!.y;
+      this.tag(`station-${stationId}`, x, y, number === null ? '' : String(number), dishId);
     }
     for (let i = this.usedTags; i < previous; i++) {
       const { image, text, panel } = this.tags[i]!;
@@ -1705,11 +1713,13 @@ export class BistroScene extends Phaser.Scene {
     for (const [id, station] of this.atWork) {
       (this.actors.find(actor => actor.id === id)?.image ?? this.staff.get(id)?.image)?.setDepth(this.station(station).depth + AT_WORK);
     }
-    // The pass is two cells long, so its near corner would sort it, and its dishes, over whoever stands on its dining side.
-    const pass = wholeRoom.entries.find(({ id }) => id === 'pass')!;
-    for (const { id, image } of [...this.actors, ...this.staff.values()]) {
-      const { x, y } = this.feet.get(id)!, side = pass.position.x + pass.footprint.w;
-      if (x >= side && x < side + 1 && y >= pass.position.y && y < pass.position.y + pass.footprint.h) image.setDepth(Math.max(image.depth, this.station('pass').depth + AT_WORK));
+    // Whoever stands on the open side of a piece is over it, those nearer the camera over those behind.
+    for (const { id, image } of [...this.actors, ...this.staff.values(), ...this.guests.values()]) {
+      if (this.seated.has(id)) continue;
+      const foot = this.feet.get(id)!;
+      for (const entry of wholeRoom.entries) {
+        if (entry.id !== ENTRANCE_ID && standsBefore(foot, entry)) image.setDepth(Math.max(image.depth, this.station(entry.id).depth + AT_WORK + (foot.x + foot.y) / 10_000));
+      }
     }
     // The leaf swings out in front of its frame.
     this.doorLeaf.setDepth(this.station(ENTRANCE_ID).depth + 0.2);

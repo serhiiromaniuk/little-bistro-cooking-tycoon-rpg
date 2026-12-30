@@ -347,9 +347,30 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
     // At the pass, or on the way to it with its dishes still there.
     await advanceUntil(page, async () => (await carried(page, 1))?.dishId).toBe('fried-eggs');
     await nothingCovered(page, ['table-table-2', 'table-table-3', 'table-table-4']);
+    // Each arrow with its dish hangs over whoever sits at the table, never on the floor before it or the till.
+    const arrows = await page.evaluate(() => ['table-2', 'table-3', 'table-4'].map(id => ({ id,
+      tag: window.__bistro!.roomSignals!().boxes[`table-${id}`]!, table: window.__bistro!.targetRect!(id)! })));
+    for (const { id, tag, table } of arrows) expect(tag.bottom, `the arrow of ${id}`).toBeLessThan(table.top);
     await page.screenshot({ path: test.info().outputPath('tables.png') });
   });
 }
+
+test('the fridge has its order over the door, not on the floor before it', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = awaitEggs(createGameState(1));
+  Object.assign(state, { phase: 'service', phaseStartTick: state.tick, story: { learned: [], opened: [], hints: false } });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+  await expect.poll(async () => (await marks(page)).find(({ key }) => key === 'station-fridge')?.dish).toBe('fried-eggs');
+  await cameraSettled(page);
+  const { tag, fridge } = await page.evaluate(() => ({ tag: window.__bistro!.roomSignals!().boxes['station-fridge']!, fridge: window.__bistro!.targetRect!('fridge')! }));
+  expect(tag.bottom).toBeLessThanOrEqual(fridge.top);
+  await page.screenshot({ path: test.info().outputPath('fridge.png') });
+});
 
 test('both heroes at a full pass, and the guest of table 2 behind them, keep their faces and trays', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
