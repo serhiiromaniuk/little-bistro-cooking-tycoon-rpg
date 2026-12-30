@@ -315,3 +315,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 lane in economy: on both phones choose «Чіткість: Економна», switch heroes on a rainy day and look that nothing outside hangs still or pops; desktop engines only.
 
 - T61 start transfer and full-cast frame pacing: verify startup and sustained performance on both phones; desktop measurements only.
+
+- T61 frost outlines: check their visibility and restraint on both phones; only a desktop screenshot was inspected.

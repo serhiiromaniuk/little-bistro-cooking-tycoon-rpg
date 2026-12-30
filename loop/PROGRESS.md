@@ -97,7 +97,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Verify that a real style change releases the old painting and replacement sources in both starting and largest rooms.
   - [x] [worker] Measure live texture bytes in the largest room at a real style change and offline reload.
   - [x] [worker] Measure start transfer and frame times against RL and TR §6.1 using tests/e2e/offline.spec.ts and stress-perf.spec.ts.
-  - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, bright frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
+  - [x] [worker] Soften the frost outlines seen in the 844×390 noon overview.
+  - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
 
   - [ ] [hard] Play days 1–3 at 844×390 from a new game. Extend tests/e2e/first-day.spec.ts or use its tap helpers for a local playthrough. Choose from the visible orders and pictures, allow human reaction time and use ordinary taps and strokes. Done when the evenings and saves agree, and the handoff gives each day's taps, wrong hits, waits, losses and longest delays by cause.
@@ -147,5 +148,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61 lane visual watch remains; WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Real-phone checks are postponed.
+- T61: compared one 844×390 starting-room noon frost screenshot with the target and softened bright frost lines; no timed watch was done. The full visual matrix remains.
+- `npm run check` was interrupted after Vitest stayed silent for several minutes; typecheck and the focused Chromium frost check passed.
+- WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Real-phone checks are postponed.
 - T51–T53 wait for the owner.

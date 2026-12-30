@@ -166,8 +166,8 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const veil = scene.add.graphics().setDepth(VEIL_DEPTH);
   const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode('MULTIPLY');
   const frost = scene.add.graphics().setDepth(FROST_DEPTH).setVisible(false);
-  // A soft band and a bright line in it.
-  for (const [width, alpha] of [[6, 0.25], [2, 0.7]] as const) {
+  // A faint band and a softer edge keep rime behind the room's signals.
+  for (const [width, alpha] of [[6, 0.15], [2, 0.3]] as const) {
     frost.lineStyle(width, RIME, alpha);
     for (const [x1, y1, x2, y2] of FROST_EDGES) frost.lineBetween(x1, y1, x2, y2);
   }
