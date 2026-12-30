@@ -7,6 +7,7 @@ import { createServer, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { extname, join, relative } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { test as raw, type Page } from '@playwright/test';
 import { leaveShift, alone, expect, savedSlots, seedSave, test as strict, playMorning, skipComic } from './fixtures';
 import { serviceWorker } from '../../scripts/sw-plugin';
@@ -26,7 +27,7 @@ const types: Record<string, string> = {
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.webmanifest': 'application/manifest+json',
 };
 
-type Site = { url: string; publish: (directory: string) => void; lose: (path: RegExp | null) => void; stop: () => Promise<void> };
+type Site = { url: string; publish: (directory: string) => void; lose: (path: RegExp | null) => void; stop: () => Promise<void>; measure: () => { path: string; bytes: number }[] };
 
 /** A throwaway loopback certificate for the production HTTPS fixture. Never written to disk. */
 function httpsServer(serve: RequestListener) {
@@ -42,13 +43,18 @@ const withSite = [{
   site: async ({ browserName, ignoreHTTPSErrors }: { browserName: string; ignoreHTTPSErrors: boolean }, use: (site: Site) => Promise<void>) => {
     let lost: RegExp | null = null;
     let root = dist;
+    const measured: { path: string; bytes: number }[] = [];
+    let measuring = false;
     const serve: RequestListener = (request, response) => {
       const path = new URL(request.url!, 'http://site').pathname;
       const file = path === '/' ? 'index.html' : path.slice(1);
       if (lost?.test(path)) return void response.writeHead(503).end();
       readFile(join(root, file)).then((body) => {
         // No HTTP cache: whatever still loads without the server comes from the worker.
-        response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
+        const compress = measuring && /\.(html|js|css|json|svg|webmanifest)$/.test(file) && /gzip/.test(request.headers['accept-encoding'] ?? '');
+        const payload = compress ? gzipSync(body) : body;
+        if (measuring) measured.push({ path, bytes: payload.length });
+        response.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream', 'cache-control': 'no-store', ...(compress ? { 'content-encoding': 'gzip', vary: 'Accept-Encoding' } : {}) }).end(payload);
       }, () => response.writeHead(404).end());
     };
     // Chromium refuses a worker script with a self-signed certificate even when the page accepts it.
@@ -61,7 +67,7 @@ const withSite = [{
       server.closeAllConnections();
     });
     const protocol = secure ? 'https' : 'http';
-    await use({ url: `${protocol}://127.0.0.1:${(server.address() as AddressInfo).port}`, publish: (directory) => { root = directory; }, lose: (path) => { lost = path; }, stop });
+    await use({ url: `${protocol}://127.0.0.1:${(server.address() as AddressInfo).port}`, publish: (directory) => { root = directory; }, lose: (path) => { lost = path; }, stop, measure: () => { measuring = true; return measured; } });
     await stop();
   },
   baseURL: async ({ site }: { site: Site }, use: (url: string) => Promise<void>) => use(site.url),
@@ -124,6 +130,20 @@ async function toTitle(page: Page) {
   await expect(button(page, 'Нова гра')).toBeVisible();
   await ready(page);
 }
+
+test('first visit transfer stays within the start budget', async ({ page, site }) => {
+  const transfers = site.measure();
+  await noFullscreen(page);
+  // Exclude the separate offline installation, which begins once the morning is playable.
+  await page.addInitScript(() => { Object.defineProperty(navigator.serviceWorker, 'register', { value: async () => undefined }); });
+  await firstVisit(page);
+  await playMorning(page);
+  await expect(button(page, 'Відкрити')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const bytes = transfers.reduce((sum, item) => sum + item.bytes, 0);
+  console.log('FIRST VISIT TRANSFER', JSON.stringify({ bytes, transfers }));
+  expect(bytes).toBeLessThanOrEqual(5_000_000);
+});
 
 test('the game opens, continues and starts anew with its server stopped', alone('webgl'), async ({ page, site, request }) => {
   await noFullscreen(page);

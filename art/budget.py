@@ -49,11 +49,13 @@ def project(looks, room_scale):
     code = sum(len(gzip.compress(p.read_bytes())) for p in files) + 260_000 + 50 * entries
     cached_code = sum(p.stat().st_size for p in files) + 260_000 + 260 * entries
     # Day 1 needs both heroes, four looks each for student and grandma, the fallback,
-    # the smaller room, the object sheets, the interface, title and the first comic.
+    # the smaller room, the lane and moving sheet, the object sheets, the interface,
+    # title and the first comic.
     first_pictures = (960 * 672 + 844 * 390 * 9) * stations[0] / stations[1]
     due = sum(guests[f'{kind}-{n}'][0] for kind in ('student', 'grandma') for n in range(1, 5))
     start = (code + heroes[0] + due + fallback[0] + sheet('room')[0]
-             + (DEST / 'room-mask.webp').stat().st_size + stations[0] + props + interface + first_pictures)
+             + (DEST / 'room-mask.webp').stat().st_size + stations[0] + props + interface + first_pictures
+             + sheet('lane')[0] + motion[0])
     # Only the painting stays. For a style change the old canvas goes before loading
     # the source and quarter-area mask, which coexist with the new canvas during paint.
     _, area, frames = sheet('room-large')

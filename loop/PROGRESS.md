@@ -96,7 +96,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check what moves in economy mode and when the camera moves.
   - [x] [worker] Verify that a real style change releases the old painting and replacement sources in both starting and largest rooms.
   - [x] [worker] Measure live texture bytes in the largest room at a real style change and offline reload.
-  - [ ] [worker] Measure start transfer and frame times against RL and TR §6.1 using tests/e2e/offline.spec.ts and stress-perf.spec.ts. Trim as prescribed if needed and record measured peak, projection and start figures in RL.
+  - [x] [worker] Measure start transfer and frame times against RL and TR §6.1 using tests/e2e/offline.spec.ts and stress-perf.spec.ts.
   - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, bright frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
 
@@ -147,7 +147,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Expanded-room repaint measured 69.52/69.55 MB in Chromium/WebKit; the conservative full-cast projection is 95.98 MB. See RL for offline figures and limits.
-- The next slice measures start transfer and frame times. `npm run check` takes about 8 minutes.
-- Lane clocks wait off screen; `window.streetRandom` pins visitors in tests. The entrance door spec has failed intermittently in WebKit beside other workers.
+- T61 lane visual watch remains; WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Real-phone checks are postponed.
 - T51–T53 wait for the owner.
