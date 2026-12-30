@@ -1563,7 +1563,7 @@ export class BistroScene extends Phaser.Scene {
     const home = from === 'left' ? x : x - width / 2;
     const box = { left: home, top: y - height / 2, right: home + width, bottom: y + height / 2 };
     // What tells of a guest or is for Mira stays on the screen and clear of the HUD, unless the view is elsewhere.
-    const read = /^(guest|door)-|^pass$/.test(key) && this.framing !== 'kitchen';
+    const read = key === 'pass' || (/^(guest|door)-/.test(key) && this.framing !== 'kitchen');
     const { width: wide, height: high } = this.canvasBox();
     const screen = this.worldBox({ left: 2, top: 2, right: wide - 2, bottom: high - 2 });
     const avoid = read || key === 'station-tea-corner' ? this.hud.map(panel => this.worldBox(panel)) : key.startsWith('pan-') ? this.besideStoves() : [];

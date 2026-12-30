@@ -313,8 +313,32 @@ for (const [width, height] of [[667, 320], [844, 390]] as const) {
 
     await tap(page, 'cutting-board');
     await advanceUntil(page, () => page.evaluate(() => window.__bistro!.decorProp!('work-hero-1')?.frame ?? null)).toBe('food-salad-1');
-    await nothingCovered(page, ['progress-0']);
+    const checkPassAtWork = async () => {
+      await nothingCovered(page, ['progress-0', 'pass', 'pick']);
+      const tag = (await page.evaluate(() => window.__bistro!.roomSignals!().boxes)).pass!;
+      const panel = await page.locator('.task-panel').boundingBox();
+      expect(panel).not.toBeNull();
+      expect(apart(tag, { left: panel!.x, top: panel!.y, right: panel!.x + panel!.width, bottom: panel!.y + panel!.height }), 'pass tag over work panel').toBe(true);
+      const shelf = await page.evaluate(() => window.__bistro!.targetRect!('pass')!);
+      const gapX = Math.max(0, shelf.left - tag.right, tag.left - shelf.right);
+      const gapY = Math.max(0, shelf.top - tag.bottom, tag.top - shelf.bottom);
+      expect(Math.hypot(gapX, gapY), 'pass tag stays near the shelf').toBeLessThan(100);
+      expect((await marks(page)).find(mark => mark.key === 'pass')?.text).toBe('→ стіл\n2, 3, 4');
+      for (const [place, dish] of ['fried-eggs', 'tea', 'toast'].entries()) {
+        expect(await page.evaluate(id => window.__bistro!.decorProp!(id)?.frame, `pass-${place}`)).toBe(`food-${dish}`);
+      }
+    };
+    await checkPassAtWork();
     await page.screenshot({ path: test.info().outputPath('chopping.png') });
+    const before = await page.evaluate(() => window.__bistro!.camera!());
+    await page.mouse.move(width * 0.45, height * 0.45);
+    await page.mouse.down();
+    await page.mouse.move(width * 0.45 - 30, height * 0.45 + 10, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => window.__bistro!.camera!().x)).not.toBe(before.x);
+    await checkPassAtWork();
+    await page.getByRole('button', { name: /^Лев,/ }).tap();
+    await cameraSettled(page);
 
     // Mira takes the eggs, and their three tables are named in the hall.
     await page.getByRole('button', { name: /^Міра,/ }).tap();
