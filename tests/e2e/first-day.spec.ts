@@ -1,12 +1,16 @@
 // Day 1 of a new game, from the title to the evening, by taps alone at both phone sizes. The player reacts
 // in 1.5 s, aims at the middle of what is drawn and lets work run alone. A lesson card is followed when it
 // is up; otherwise the next move is what the cards would say to a player who had learned nothing.
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
+import { money } from '../../src/content/money';
 import { expect, oneEngine, savedSlots, targetPoint, test } from './fixtures';
 import { findDish } from '../../src/content/dishes';
 import { explanations, lessons } from '../../src/content/story';
 import type { GameState } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
+import { todayRecord } from '../../src/core/day';
+import { mealTicks } from '../../src/core/guests';
+import { orderTickets } from '../../src/core/orders';
 import { waresWhole } from '../../src/core/wares';
 
 /** Ticks of a tenth of a second: from seeing a thing to do to the tap, and from a hero's button to the room. */
@@ -51,6 +55,8 @@ async function tapPlace(page: Page, targetId: string, again: boolean) {
     return point && document.elementFromPoint(point.x, point.y) instanceof HTMLCanvasElement ? point : null;
   }, targetId);
   point ??= await targetPoint(page, targetId);
+  // Distinguish a touch that never reached the room from a hit on the previous place.
+  await page.evaluate(() => { window.__bistro!.tapped = undefined; });
   await page.touchscreen.tap(point.x, point.y);
   await page.clock.runFor(100);
   return { point, got: await page.evaluate(() => window.__bistro!.tapped) };
@@ -77,12 +83,7 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
-// WebKit plays it on the smallest phone only, where a card is cut and a tap goes astray first; touch.spec and
-// shift-hud.spec tap its 844×390.
-for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] as const) test(`${width}×${height}: day 1 is played to the evening by taps, each lesson coming when the story first needs it`, engines, async ({ page }) => {
-  test.setTimeout(360_000);
-  page.setDefaultTimeout(10_000);
-  await page.setViewportSize({ width, height });
+async function newGame(page: Page) {
   // The game's time passes only when the player lets it, so a slow machine does not add to taps or waits.
   await page.clock.install({ time: 0 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -92,6 +93,15 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
   await readComic(page, 'Як усе почалося');
   await dismissNote(page);
   await page.clock.runFor(500);
+}
+
+// WebKit plays it on the smallest phone only, where a card is cut and a tap goes astray first; touch.spec and
+// shift-hud.spec tap its 844×390.
+for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] as const) test(`${width}×${height}: day 1 is played to the evening by taps, each lesson coming when the story first needs it`, engines, async ({ page }) => {
+  test.setTimeout(360_000);
+  page.setDefaultTimeout(10_000);
+  await page.setViewportSize({ width, height });
+  await newGame(page);
 
   /** Every card in the order it first came up, with the game as it was then. */
   const shown = new Map<string, { title: string; state: GameState }>();
@@ -256,4 +266,247 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
   await reloadAndContinue(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
   await expect(page.locator('.comic, .story-lines')).toHaveCount(0);
+});
+
+// T62. Read the same words and pictures a player gets. Keep the clock and the measurements
+// separate from the choice of move: no peeking at a guest's order, a walk or a pan's timer.
+async function view(page: Page) {
+  return page.evaluate(() => {
+    const game = window.__bistro!;
+    const get = (selector: string) => document.querySelector<HTMLElement>(selector);
+    const portrait = (index: number) => {
+      const button = get(`.hero:nth-child(${index}) button`)!;
+      const words = button.getAttribute('aria-label')!.split(', ')[1]!;
+      return { words, active: button.getAttribute('aria-pressed') === 'true' };
+    };
+    const marks = game.marks!();
+    const { boxes, shown } = game.roomSignals!();
+    const tables = ['table-1', 'table-2'];
+    const centre = (r: { left: number; top: number; right: number; bottom: number }) =>
+      [(r.left + r.right) / 2, (r.top + r.bottom) / 2] as const;
+    // The guest with a question bubble is sitting beside one of the numbered tables.
+    const asks = Object.keys(boxes).filter(key => key.startsWith('bubble-') && !marks.some(m => m.key === key.replace('bubble-', 'guest-')))
+      .map(key => {
+        const [x, y] = centre(game.targetRect!(key.slice(7))!);
+        const distance = (table: string) => {
+          const [tx, ty] = centre(game.targetRect!(table)!);
+          return Math.hypot(x - tx, y - ty);
+        };
+        return [...tables].sort((a, b) => distance(a) - distance(b))[0]!;
+      });
+    return {
+      lev: portrait(1), mira: portrait(2), asks, marks, shown,
+      ware: Object.keys(game.ware!().shown), food: game.food!(),
+      ticket: get('.ticket-next')?.innerText ?? '',
+      pad: get('.task-pad')?.innerText ?? '',
+      card: get('.hint-card')?.dataset.lesson,
+      open: !!get('.open-bistro'), rejection: get('.order-rejection')?.innerText,
+    };
+  });
+}
+
+type View = Awaited<ReturnType<typeof view>>;
+function choose({ lev, mira, asks, marks, shown, ware, food, ticket, pad, card, open }: View) {
+  if (open) return 'open';
+  if (card && explanations.some(e => e.id === card)) return 'card';
+  if (pad) return 'stroke';
+  const held = (id: string) => food.find(f => f.at === id)?.frame;
+  const dirty = ware.find(key => key.startsWith('dirty-table-'));
+  const rack = ware.some(key => key.startsWith('rack-'));
+  const freeMira = /^(готова|Віднеси|Подай)/.test(mira.words);
+  const freeLev = /^(готовий|Візьми|Постав|Збери|Виклади|Налий|Наріж|Зачекай|Зніми|Немає|Руки|Плита|Видача)/.test(lev.words);
+  const call = lev.words === 'готовий' ? ticket : lev.words;
+  const hot = shown.some(s => /^heat-(ready|overcooking|burnt)$/.test(s));
+  if (freeLev && hot && !held('hero-1')) return 'stove';
+  if (freeMira) {
+    if (held('hero-2')) {
+      const table = marks.find(m => m.key.startsWith('table-table-'));
+      if (table) return table.key.slice(6);
+      if (marks.some(m => m.key === 'pass')) return 'pass';
+    } else if (asks.length) return asks[0];
+    else if (marks.some(m => m.key.startsWith('guest-') && m.text.includes('₴'))) return 'cash-desk';
+    else if (marks.some(m => m.key === 'pass')) return 'pass';
+    else if (dirty) return dirty.slice(6);
+  }
+  if (!freeLev) return;
+  if (call.startsWith('Постав на видачу')) return 'pass';
+  if (call.startsWith('Постав на плиту')) return 'stove';
+  if (call.startsWith('Наріж')) return 'cutting-board';
+  if (/^(Збери|Виклади|Налий)/.test(call)) return 'counter';
+  if (call.startsWith('Візьми') && !shown.some(s => s.startsWith('heat-'))) {
+    const source = marks.find(m => m.key.startsWith('station-') && m.text === '1');
+    return source?.key.slice(8) ?? (call.includes('чайник') ? 'tea-corner' : 'fridge');
+  }
+  if (rack && !held('hero-1') && !hot) return 'rack';
+}
+
+async function stroke(page: Page, touch: CDPSession) {
+  const pad = (await page.locator('.task-pad').boundingBox())!;
+  const y = pad.y + pad.height / 2;
+  for (const fraction of [0.25, 0.5, 0.75]) {
+    const x = pad.x + pad.width * fraction;
+    await touch.send('Input.dispatchTouchEvent', { type: fraction === 0.25 ? 'touchStart' : 'touchMove', touchPoints: [{ x, y }] });
+    await page.clock.runFor(50);
+  }
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+// Only the meter reads the game state. Order and serving ticks are exact. For the other
+// waits, count from the first look that sees a change, at most a reaction apart.
+function measure(samples: GameState[]) {
+  type Visit = { arrived: number; seated?: number; ordered?: number; served?: number; paid?: number; meal: number; dish?: string };
+  const visits = new Map<string, Visit>();
+  for (const state of samples) {
+    for (const guest of state.guests) {
+      const visit = visits.get(guest.id) ?? { arrived: guest.tick, meal: mealTicks(guest.type) };
+      visits.set(guest.id, visit);
+      if (guest.phase === 'ordering') visit.seated ??= state.tick;
+      if (guest.phase === 'waiting-food') {
+        visit.ordered = guest.sinceTick;
+        visit.dish = state.orders.find(o => o.guestId === guest.id)!.dishId;
+      }
+      if (guest.phase === 'eating') visit.served = guest.sinceTick;
+    }
+    for (const entry of state.ledger.entries) {
+      if (entry.kind === 'sale') visits.get(entry.entityId)!.paid ??= state.tick;
+    }
+  }
+  const waits = [...visits.values()].filter(v => v.served !== undefined).map(v => (v.served! - v.ordered!) / 10).sort((a, b) => a - b);
+  const longest = { door: 0, order: 0, pay: 0 };
+  for (const v of visits.values()) {
+    if (v.seated) longest.door = Math.max(longest.door, v.seated - v.arrived);
+    if (v.ordered && v.seated) longest.order = Math.max(longest.order, v.ordered - v.seated);
+    if (v.paid && v.served) longest.pay = Math.max(longest.pay, v.paid - v.served - v.meal);
+  }
+  const delays = new Map<string, Record<string, number>>();
+  for (const [i, state] of samples.entries()) {
+    if (!state.orders.length || !samples[i + 1]) continue;
+    const [lev] = state.characters;
+    for (const ticket of orderTickets(state)) {
+      if (!ticket.number) continue;
+      const visit = visits.get(ticket.id)!;
+      const ticks = Math.min(visit.served ?? Infinity, samples[i + 1]!.tick) - state.tick;
+      const reason = ticket.state === 'cooking' && state.stations.stove?.food.dishId === ticket.dishId ? 'heating'
+        : ticket.state === 'pass' || state.characters[1]!.carrying?.dishId === ticket.dishId ? 'delivery'
+        : lev.load || lev.task?.operationId === 'stack' || /Немає чистих/.test(ticket.next) ? 'ware'
+        : ticket.number > 1 && ticket.state === 'waiting' ? 'behind another order'
+        : lev.walk ? 'walking' : lev.task ? 'work' : 'between moves';
+      const spent = delays.get(ticket.id) ?? {};
+      spent[reason] = (spent[reason] ?? 0) + ticks;
+      delays.set(ticket.id, spent);
+    }
+  }
+  return { waits, longest, visits, delays };
+}
+
+async function checkEvening(page: Page, day: number) {
+  await expect(page.getByRole('heading', { name: `Вечір · День ${day}` })).toBeVisible();
+  await expect.poll(async () => (await saved(page))?.phase).toBe('evening');
+  const evening = (await saved(page))!;
+  expect(evening.day).toBe(day);
+  expect(evening).toEqual(await page.evaluate(() => window.__bistro!.state!()));
+  const { tally, closingMinor, revenueMinor } = todayRecord(evening);
+  const lost = Object.values(tally.lost).reduce((sum, n) => sum + n, 0);
+  expect(tally.paid + lost).toBe(tally.arrived);
+  expect(evening.ledger.entries.filter(e => e.kind === 'sale')).toHaveLength(tally.paid);
+  expect(tally.paid).toBeGreaterThan(0);
+  expect(waresWhole(evening)).toBe(true);
+  for (const [name, value] of [
+    ['Прийшло', tally.arrived], ['Обслуговано', tally.paid], ['Втрачено', lost],
+    ['Виручка', money(revenueMinor)], ['Каса зараз', money(closingMinor)],
+  ] as const) {
+    await expect(page.locator('dt').filter({ hasText: name }).locator('+ dd')).toHaveText(String(value));
+  }
+  return evening;
+}
+
+test('844×390: three days from the title by pictures, taps and hand work', oneEngine, async ({ page }) => {
+  test.setTimeout(360_000);
+  page.setDefaultTimeout(5000);
+  const touch = await page.context().newCDPSession(page);
+  await newGame(page);
+  for (let day = 1; day <= 3; day++) {
+    await expect(page.locator('.open-bistro')).toBeVisible();
+    await page.clock.runFor(500);
+    await settle(page);
+    const wrong: string[] = [], unanswered: string[] = [], missed = new Set<string>();
+    const counts = { room: 0, hero: 0, card: 0, stroke: 0 };
+    const samples: GameState[] = [];
+    const commands: number[] = [];
+    let pending = '', next = 0;
+    for (let turn = 0; ; turn++) {
+      expect(turn).toBeLessThan(3000);
+      const { state, paused } = await page.evaluate(() => ({ state: window.__bistro!.state!(), paused: window.__bistro!.session!().paused }));
+      samples.push(state);
+      const { tick, phase } = state;
+      if (phase === 'evening') break;
+      expect(paused).toBe(false);
+      const screen = await view(page);
+      const move = choose(screen);
+      if (screen.rejection) console.log(tick, screen.rejection);
+      if (!move || move !== pending || tick < next) {
+        if (move && move !== pending) next = tick + (move === 'stroke' ? 7 : REACTION);
+        pending = move ?? '';
+        await wait(page, move ? next - tick : 10);
+        continue;
+      }
+      pending = '';
+      if (move === 'open') {
+        await button(page, 'Відкрити').tap();
+        counts.room++;
+      } else if (move === 'card') {
+        await page.locator('.hint-card button').tap();
+        counts.card++;
+      } else if (move === 'stroke') {
+        await stroke(page, touch);
+        counts.stroke++;
+      } else {
+        const mira = move.startsWith('table-') || move === 'cash-desk' || move === 'pass' && !screen.food.some(f => f.at === 'hero-1');
+        if (mira !== screen.mira.active) {
+          await page.locator('.hero button').nth(mira ? 1 : 0).tap();
+          counts.hero++;
+          await wait(page, AFTER_SWITCH);
+          pending = move;
+          next = tick + AFTER_SWITCH;
+          continue;
+        }
+        const { got, point } = await tapPlace(page, move, missed.has(move));
+        commands.push(tick);
+        counts.room++;
+        if (!got || placeOf(got) !== move) {
+          console.log('miss', day, tick, move, point, got, screen.lev.words);
+          await page.screenshot({ path: test.info().outputPath(`miss-${day}-${tick}.png`) });
+          missed.add(move);
+          if (got === undefined) unanswered.push(move);
+          else wrong.push(`${move} → ${got}`);
+        }
+      }
+      await page.clock.runFor(100);
+    }
+    if (day === 1) await readComic(page, 'Перший вечір');
+    const evening = await checkEvening(page, day);
+    const { waits, longest, visits, delays } = measure(samples);
+    const start = samples.find(s => s.phase === 'service')!.phaseStartTick;
+    const busiest = Math.max(...commands.map(t => commands.filter(u => u >= t && u < t + 600).length));
+    console.log(day, counts, { wrong, unanswered }, evening.tally, { waits, longest, busiest, minutes: (evening.tick - start) / 600 });
+    console.log([...visits].map(([id, v]) => [id, v.dish, v.ordered, v.served, delays.get(id)]));
+    expect(waits).toHaveLength(evening.tally.paid);
+    expect(wrong).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`evening-${day}.png`) });
+    if (day === 3) break;
+    await button(page, 'До ночі').tap();
+    await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
+    await page.clock.runFor(300);
+    const add = button(page, 'Додати в меню й до кошика');
+    await add.tap();
+    await expect(add).toHaveCount(0);
+    const fill = button(page, 'Додати потрібні продукти до кошика');
+    await fill.tap();
+    await expect(fill).toBeDisabled();
+    const buy = button(page, 'Купити запаси');
+    await buy.tap();
+    await expect(page.getByText(/Кошик: 0 ₴/)).toBeVisible();
+    await expect.poll(async () => (await saved(page))?.ledger.entries.some(e => e.kind === 'purchase')).toBe(true);
+    await button(page, 'Перейти до ранку').tap();
+  }
 });

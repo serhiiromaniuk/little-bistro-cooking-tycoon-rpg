@@ -106,7 +106,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7).
 - [ ] T62 Whole shifts and tuning, 4 turns
 
-  - [ ] [hard] Play days 1–3 at 844×390 from a new game. Extend tests/e2e/first-day.spec.ts or use its tap helpers for a local playthrough. Choose from the visible orders and pictures, allow human reaction time and use ordinary taps and strokes. Done when the evenings and saves agree, and the handoff gives each day's taps, wrong hits, waits, losses and longest delays by cause.
+  - [x] [hard] Play days 1–3 at 844×390 from a new game.
   - [ ] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts. Use tests/e2e/late-game-fixture.ts and the T62 playthrough. Include the busy minute, ware, hand work and staff waits. Done when the two shifts reach their reports by player input and the handoff compares both with days 1–3 and GDD §15 «human pace».
   - [ ] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8). Use src/content, src/core and tests/unit/simulation*. Keep both heroes needed. Run the affected shift playthroughs and npm run test:sim. Done when the before and after figures and the long runs support the changes, with the reasons in GDD §15.
   - [ ] [hard] Answer Playtest2 §7's three questions in pictures at 844×390. From a fresh shift find the tea, tap the board beside the pan at first try, then leave a busy room alone for a minute of play. Check all people, dishes and ware against the saved shift and visible signals. Fix misleading pictures or taps in src/scene, src/ui or art and repeat the affected first-day, touch and ware checks. Name the pictures and answers in the commit.
@@ -153,8 +153,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61 watch: 80 views (4 layouts, 5 weathers, 4 sizes), each 10 game minutes (9:00–11:30, 16:00–18:30), fast-forwarded in Chromium with a canvas renderer; 60 frames per view recorded, 4 per view looked at, plus automated door, departure, overlap and under-signal checks. Not watched in real time, so smoothness is unjudged.
-- Fixed in `session.ts`: guests who gave up vanished at the door; all now go down the lane, one behind another. The terrace way takes 3 s instead of 2.5 (still quicker than walking indoors, by arithmetic).
-- No art changed: the street stays quieter than the room. A passer on the terrace way briefly covers the door's name sign, as depth requires.
-- `npm run check` and the lane-arrivals, entrance, guest-journey and departures specs (both engines) pass.
-- All T61 slices are ticked; the planner decides on the parent ticket. T51–T53 wait for the owner.
+- T62, first-day.spec.ts, 844×390 Chromium canvas, seed 0. Reacted in 1.5 s, 1 s after switching, swiped the pad. Accepted both new recipes and bought the suggested four servings per dish each night.
+- Each evening matched the live state and IndexedDB. Taps include opening, portraits and cards, excluding night and comics. Room commands per minute and peak exclude opening. Waits in seconds, upper median / 90th percentile / worst from order to plate.
+- Day 1. 123 taps (89 room, 33 portraits, 1 card), 68 strokes, 0 wrong or unanswered. 8.8/min, peak 12. Paid 8/8, no losses. Waits 46.1/62.1/62.1.
+- Day 2. 196 taps (119/74/3), 83 strokes, 0 wrong or unanswered. 9.8/min, peak 13. Paid 11/14, 2 stockouts, 1 left waiting for eggs. Waits 49.7/61.7/65.7.
+- Day 3. 187 taps (120/61/6), 91 strokes, 0 wrong, 2 unanswered counter taps after chopping, both recovered. 9.8/min, peak 15. Paid 11/15, 4 stockouts. Waits 54.4/65.9/76.4.
+- Longest door to seat / seat to order / meal end to payment by day. 2.2/5.6/9.5, 25.8/8.9/10.3, 36.6/9.9/12.2. Sampled at each look, so approximate.
+- Longest time per ticket by cause, days 1/2/3. Between moves 27/30.6/26.3, walking 9.3/10.4/9.9, hand work 9.4/8.6/9.5, heat 12.1/23.5/11.5, delivery 8/20.1/12.8, ware 1.1/15.5/1.6, behind another order 0/6.9/20.4. Includes the lost order.
+- Earlier run had two unanswered counter taps on day 2 and a stove and counter tap on day 3. See miss screenshots. Use the three-day test's view, choose, stroke and measure for the next shifts.
+- First-day spec passed all four tests. npm run check passed.
