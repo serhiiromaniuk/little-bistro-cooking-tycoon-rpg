@@ -343,3 +343,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T63 WebKit Canvas: check the morning wash and evening lamps on the iPhone and measure the full cast and walk on both phones. Desktop only so far.
 
 - Menu board wall placement: 844×390 browser checked; real phone not checked.
+
+- Full-capacity sign beside a turning guest: desktop browser checked; real phones not checked.

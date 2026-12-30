@@ -574,7 +574,7 @@ export class BistroScene extends Phaser.Scene {
       };
       // A place, a hero or a guest.
       window.__bistro.targetRect = (id) => {
-        const target = this.targets.find(item => item.id === id) ?? this.guests.get(id);
+        const target = this.targets.find(item => item.id === id) ?? this.guests.get(id) ?? (this.onLane.has(id) ? { image: this.onLane.get(id)! } : undefined);
         if (!target) return null;
         return this.screenBox(this.bounds(target));
       };
@@ -1002,7 +1002,9 @@ export class BistroScene extends Phaser.Scene {
       const entrance = this.station('entrance');
       const sign = this.fullSign.setOrigin(0.5, 1).setPosition(entrance.x, entrance.y - STATION.h - 4);
       const { width, height } = this.canvasBox();
-      if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, this.taken);
+      // A refused guest turns on the lane, outside the ordinary room figures.
+      const walkers = [...this.onLane.values()].filter(image => image.visible).map(image => bounds(silhouette(image)));
+      if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, [...this.taken, ...walkers]);
       this.taken.push(sign.getBounds());
     }
     if (this.terraceSign.visible) {

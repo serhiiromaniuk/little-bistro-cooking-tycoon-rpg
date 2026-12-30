@@ -76,6 +76,9 @@ for (const built of [[], ['terrace']]) {
     expect(sign.left).toBeGreaterThanOrEqual(0);
     expect(sign.right).toBeLessThanOrEqual(844);
     expect(sign.top).toBeGreaterThanOrEqual(0);
+    const guest = (await page.evaluate(() => window.__bistro!.targetRect!('g8-1')))!;
+    expect(guest).not.toBeNull();
+    expect(sign.right <= guest.left || sign.left >= guest.right || sign.bottom <= guest.top || sign.top >= guest.bottom, 'turning guest clear of the full sign').toBe(true);
     for (const box of await page.locator('.toast-story > .story-lines, .hud-buttons button').all()) {
       const { x, y, width, height } = (await box.boundingBox())!;
       expect(sign.right <= x || sign.left >= x + width || sign.bottom <= y || sign.top >= y + height).toBe(true);
