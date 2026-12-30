@@ -152,24 +152,74 @@ def burnt():
         bar(-7 * side, -7, 7 * side, 7, 4.6, 0.8, 3 + side * 0.05, CORAL)
 
 
-# A narrow stream and separate droplets read against the dark basin at phone size.
-def sink_water(phase):
-    bar(-3, 8, -2, -3, 2.8, 0, 1, '#83C9F4')
-    bar(0, 8, 1, -1, 1.5, 0.5, 1.5, '#DCEFF1')
-    for x, y in ((-5, -5 - phase), (3, -7 + phase)):
-        solid(circle(1.5, x, y), 0, 1.5, '#83C9F4', 0.2)
+# --- what moves at the sink and on the stove: soft shapes, partly seen through, two frames each
+
+def sheer(obj, color, alpha):
+    """Water, steam and flame let what is behind them show through."""
+    import bpy
+
+    name = f'sheer {color} {alpha}'
+    made = bpy.data.materials.get(name)
+    if not made:
+        made = enamel(color).copy()
+        made.name = name
+        shader = made.node_tree.nodes['enamel']
+        shader.inputs['Alpha'].default_value = alpha
+        shader.inputs['Emission Strength'].default_value = GLOW * 4
+    obj.data.materials[-1] = made
+    return paint(obj, made)
 
 
-# Flames below the vessel, steam curls and a few sizzling droplets above it.
-def burner_heat(phase):
-    for x in (-9, 0, 9):
-        height = 5 + (phase if x == 0 else 2 - phase)
-        solid([(x - 3, -13), (x + 3, -13), (x + 1, -13 + height), (x - 1, -11 + height)], 0, 1, '#FFBF38', 0.3)
-    for x in (-5, 4):
-        bar(x, 7, x + 2 - phase, 12, 2, 0, 1, '#DCE4E3')
-        bar(x + 2 - phase, 12, x + phase, 16, 2, 0, 1, '#DCE4E3')
-    for x, y in ((-12, 3 + phase), (12, 6 - phase)):
-        solid(circle(1.4, x, y), 0, 1, '#FFBF38', 0.2)
+def thins(t):
+    return math.sin(math.pi * (0.06 + 0.9 * t))
+
+
+def ribbon(x, low, high, width, sway, turn, color, alpha, z=0, profile=thins):
+    """A strip that sways as it rises, as wide along its height as `profile` says."""
+    left, right = [], []
+    for i in range(13):
+        t = i / 12
+        mid = x + sway * math.sin(math.tau * (0.8 * t + turn))
+        half = max(0.15, width / 2 * profile(t))
+        y = low + (high - low) * t
+        left.append((mid - half, y))
+        right.append((mid + half, y))
+    return sheer(solid(right + left[::-1], z, z + 0.6, color, 0), color, alpha)
+
+
+def drop(x, y, radius, height, lean, color, alpha, z=0):
+    """Round below and pointed above: a tongue of flame or a falling drop."""
+    bowl = [(x + radius * math.cos(a), y + radius * math.sin(a)) for a in (math.pi + math.pi * i / 8 for i in range(9))]
+    tip = [(x + radius * 0.55 + lean * 0.4, y + height * 0.5), (x + lean, y + height), (x - radius * 0.55 + lean * 0.4, y + height * 0.5)]
+    return sheer(solid(bowl + tip, z, z + 0.6, color, 0), color, alpha)
+
+
+# A narrow stream from the tap, a ring where it lands and drops thrown off it.
+def sink_water(beat):
+    poured = lambda t: 1 - 0.4 * t + 0.6 * max(0, 1 - 6 * t)
+    ribbon(0, -5.5, 11, 3, 0.35, beat / 2, '#83C9F4', 0.85, profile=poured)
+    ribbon(0.3, -4, 11, 0.9, 0.35, beat / 2, '#F2FBFF', 0.95, 0.7, poured)
+    grow = 1.2 * beat
+    ring = [(math.cos(math.tau * i / 16), math.sin(math.tau * i / 16)) for i in range(16)]
+    sheer(solid([(x * (5.5 + grow), -5.5 + y * (2.4 + grow / 2)) for x, y in ring], 0, 0.5, '#DCEFF1', 0,
+                [(x * (4 + grow), -5.5 + y * (1.3 + grow / 2)) for x, y in ring]), '#DCEFF1', 0.9)
+    for x, y in ((-5 - beat, -2 + 2 * beat), (5, -beat)):
+        drop(x, y - 1, 1.3, 3, -x / 8, '#BFE4F8', 0.95, 1)
+
+
+# A ring of gas flames under the pan, steam rising past it and fat spitting at its sides.
+def burner_heat(beat):
+    for i, x in enumerate((-10, -5, 0, 5, 10)):
+        tall = (i + beat) % 2
+        y = -12.5 - 2.6 * (1 - (x / 12) ** 2)
+        lean = x / 9 + (0.7 if tall else -0.4)
+        drop(x, y, 2.3, 6.4 + 1.8 * tall, lean, '#F47A1F', 0.95)
+        drop(x, y - 0.3, 1.2, 3.6 + tall, lean * 0.6, '#FFD75A', 1, 0.8)
+        drop(x, y - 1.2, 1, 1.4, 0, '#6FB6FF', 0.9, 1.5)
+    ribbon(-5 + beat, 4 + 2 * beat, 16 + beat, 3.6, 2, beat / 2, '#F4F7F5', 0.78)
+    ribbon(4 - beat, 7 - beat, 17, 3, 1.8, 0.5 + beat / 2, '#F4F7F5', 0.6)
+    for x, y in ((-12, 1 + 3 * beat), (12, 5 - 3 * beat)):
+        drop(x, y, 0.9, 2.2, x / 20, '#FFC65C', 0.95)
 
 
 # --- bars. The game shows as much of a fill as is left, from the left.
@@ -218,8 +268,8 @@ def middle(width, height):
 
 
 MODELS = {
-    **{f'burner-heat-{i}': (lambda i=i: burner_heat(i * 2), *middle(32, 36)) for i in range(2)},
-    **{f'sink-water-{i}': (lambda i=i: sink_water(i * 2), *middle(18, 24)) for i in range(2)},
+    **{f'burner-heat-{i}': (lambda i=i: burner_heat(i), *middle(32, 36)) for i in range(2)},
+    **{f'sink-water-{i}': (lambda i=i: sink_water(i), *middle(18, 24)) for i in range(2)},
     'bubble-order': (bubble_order, (38, 38), (19, 36)),
     'bubble-smile': (bubble_smile, (36, 36), (18, 35)),
     'heat-heating': (heat(heating), *middle(32, 32)),

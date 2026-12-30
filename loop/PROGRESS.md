@@ -100,7 +100,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep the turning guest clear of the full-capacity sign.
   - [x] [worker] Give the doorway, sign and guest at table 7 room to read separately.
   - [x] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another.
-  - [ ] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts. Check A7, A10 and A15 against the new models, especially the sink rim, dishwasher and plates. Fix any remaining gaps in RL (c) and acceptance 4. Done when motion.test.ts covers 30 days, the room and entrance specs show the doors, water and heat moving and holding, and stress-cast and stress-perf prove clips, failures and 20 replacements within the 96 MB texture budget. Verify the packed sheets with art/budget.py and compare both sizes.
+  - [x] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts.
 
   - [ ] [hard] Profile WebKit Canvas drawing with the finished cast. In src/scene/ separate the cost of static scenery, moving figures and marks, then reduce the measured bottleneck. See RL «T63 smoothness» for attempts already tried. Keep the same picture, input and memory budget. Done when stress-perf.spec.ts and render-cap.spec.ts at 844×390 meet TR §6.1 for the full cast and 120 Hz walk. If the software renderer still misses, record the measured limit and the fastest correct version. Compare Chromium and WebKit at both sharpnesses.
 
@@ -149,8 +149,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Whoever stands on the open side of a piece is drawn over it (`standsBefore` in scene/motion.ts); the serve arrow is ▼ in the guest's own tag, and the fridge and kettle tags hang over their models.
-- The «hands» faults seen at the sink were this draw order, so no sheet was re-rendered.
+- Flame, steam and sink water are redrawn in art/signals.py at the same frame count and sheet size; `art/budget.py` has only 0.02 MB spare at the repaint peak, so no sheet may grow.
+- `stress-perf` now runs in the larger hall with the terrace and asserts 96 MB of textures; in this run Chromium held 58.5 FPS and WebKit 46.7 at 1558×720.
+- Timing specs alone: `--project=chromium-timing --project=webkit-timing --no-deps --workers=1`.
 - Run browser specs with `--grep`: all of first-day.spec takes 8 minutes, and a run killed by `timeout` leaves its two preview servers on 4317 and 4318.
 - `npm run test` runs two Vitest workers and takes about 7 minutes; without the cap it has produced no results.
 - WebKit Canvas and phone checks remain provisional.

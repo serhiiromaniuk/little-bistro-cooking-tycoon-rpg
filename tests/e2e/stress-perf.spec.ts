@@ -1,3 +1,4 @@
+import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
 import { cameraSettled, expect, leaveShift, seedSave, test, waitForLane } from './fixtures';
 
@@ -8,7 +9,9 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
   page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
   await page.goto('/?renderer=canvas&scene=stress&fps=60');
   const state = createGameState(0);
-  Object.assign(state, { tick: 700, phase: 'service', phaseStartTick: 600 });
+  // The fullest late-game room, the one the texture budget of RL is for.
+  Object.assign(state, { day: 8, tick: 700, phase: 'service', phaseStartTick: 600, built: ['larger-hall', 'terrace'] });
+  state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
   await seedSave(page, state);
   await page.reload();
   const enter = async () => {
@@ -40,6 +43,11 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
     }
     return total;
   };
+  // RGBA estimate of every texture source: as the room was painted, and as it stays.
+  const memory = () => page.evaluate(() => {
+    const total = (sources: Record<string, number>) => Object.values(sources).reduce((sum, bytes) => sum + bytes, 0);
+    return { painting: total(window.__bistro!.paintTextures!), resident: total(window.__bistro!.textureBytes!()) };
+  });
   const samples = [];
   const titleListeners = [];
   for (let i = 0; i < 20; i++) {
@@ -52,11 +60,12 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
     expect(sample.games).toBe(1);
     expect(sample.guestTextures).toBe(6);
     await expect(page.locator('canvas')).toHaveCount(1);
-    samples.push({ objects: sample.liveObjects, textures: sample.textures });
+    samples.push({ objects: sample.liveObjects, textures: sample.textures, ...await memory() });
   }
   console.log('SCENE REPLACEMENTS', JSON.stringify({ samples, titleListeners }));
   if (cdp) expect(new Set(titleListeners).size).toBe(1);
   expect(Math.max(...samples.map(s => s.textures)) - Math.min(...samples.map(s => s.textures))).toBe(0);
   expect(Math.max(...samples.map(s => s.objects)) - Math.min(...samples.map(s => s.objects))).toBeLessThanOrEqual(8);
+  expect(Math.max(...samples.flatMap(s => [s.painting, s.resident]))).toBeLessThanOrEqual(96_000_000);
   expect(failures).toEqual([]);
 });

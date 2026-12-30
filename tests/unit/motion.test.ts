@@ -140,7 +140,7 @@ describe('clips', () => {
     }
   });
 
-  it('resolves thirty days of planned guest looks to playable clips', () => {
+  it('plays each planned guest of thirty days in the clip of every phase, mirrored and held in reduced motion', () => {
     const looks = new Set<string>();
     let arrivals = 0;
     for (let day = 1; day <= 30; day++) {
@@ -152,11 +152,18 @@ describe('clips', () => {
         const person = lookOf(guest.type, guest.id);
         looks.add(person);
         arrivals++;
-        for (const phase of Object.keys(guestClips) as (keyof typeof guestClips)[]) {
-          const seat = seatClip({ phase, smiling: false });
-          const step = guestClips[phase] === 'walk' ? { dx: 1, dy: 0, distance: 0.25 } : null;
-          const pose = playClip(person, 7, { step, seat: seat ? { clip: seat, left: false } : null });
-          expect(artPlace(pose.frame), `${guest.id} ${phase}`).toBeDefined();
+        for (const phase of Object.keys(guestClips) as (keyof typeof guestClips)[]) for (const smiling of [false, true]) for (const left of [false, true]) {
+          const seat = seatClip({ phase, smiling }), played = seat ?? guestClips[phase];
+          const step = played === 'walk' ? { dx: left ? 0 : 1, dy: left ? 1 : 0, distance: 0.25 } : null;
+          const posed = { step, seat: seat ? { clip: seat, left } : null, previous: { frame: person, flip: left } };
+          for (const reduced of [false, true]) {
+            const pose = playClip(person, 7, { ...posed, reduced }), what = `day ${day} ${guest.id} ${person} ${phase}`;
+            // Never the bare standing picture, save where it is the first idle.
+            expect(pose.frame, what).toMatch(new RegExp(played === 'idle' ? `^${person}(-idle-front-02)?$` : `^${person}-${played}-front-0\\d$`));
+            if (reduced) expect(pose.frame, what).toBe(played === 'idle' ? person : `${person}-${played}-front-01`);
+            expect(pose.flip, what).toBe(left);
+            expect(artPlace(pose.frame)!.frame.foot, what).toEqual([96, 201]);
+          }
         }
       }
     }

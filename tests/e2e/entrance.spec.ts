@@ -72,7 +72,8 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
   }
 }
 
-test('the door opens for one who comes and shuts behind them, and a pause holds it', async ({ page }, info) => {
+for (const reducedMotion of ['no-preference', 'reduce'] as const) test(`the door opens for one who comes and shuts behind them, and a pause holds it (${reducedMotion})`, async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion });
   const state = awaitEggs(createGameState(3), 1);
   state.arrivals = [{ id: 'g1-2', tick: 1030, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000 }];
   state.activeCharacterId = 'hero-2';
@@ -113,5 +114,9 @@ test('the door opens for one who comes and shuts behind them, and a pause holds 
     const seen = await page.evaluate(() => (window as unknown as { doorSeen: string[] }).doorSeen);
     return [seen.includes('entrance-leaf-4'), seen.at(-1)];
   }, { timeout: 15_000 }).toEqual([true, 'entrance-leaf-1']);
+  // With reduced motion it only stands shut or open.
+  const seen = await page.evaluate(() => (window as unknown as { doorSeen: string[] }).doorSeen);
+  if (reducedMotion === 'reduce') expect([...new Set(seen)].sort()).toEqual(['entrance-leaf-1', 'entrance-leaf-4']);
+  else expect(seen.some(frame => /-[23]$/.test(frame))).toBe(true);
   await page.screenshot({ path: info.outputPath('shut.png') });
 });
