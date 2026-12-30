@@ -98,6 +98,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Measure live texture bytes in the largest room at a real style change and offline reload.
   - [x] [worker] Measure start transfer and frame times against RL and TR §6.1 using tests/e2e/offline.spec.ts and stress-perf.spec.ts.
   - [x] [worker] Soften the frost outlines seen in the 844×390 noon overview.
+  - [x] [worker] Inspect the four layouts in clear morning stills at 844×390 beside the style target.
   - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
 
@@ -148,7 +149,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61: compared one 844×390 starting-room noon frost screenshot with the target and softened bright frost lines; no timed watch was done. The full visual matrix remains.
-- `npm run check` was interrupted after Vitest stayed silent for several minutes; typecheck and the focused Chromium frost check passed.
-- WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Real-phone checks are postponed.
-- T51–T53 wait for the owner.
+- T61: inspected 844×390 clear morning stills of all four layouts beside the target; the door and signals were visible and the lane subdued. No art changed.
+- Chromium seeded-room lane fixtures passed all four layouts at all four sizes; only the 844×390 stills were inspected, no timed watch was done. The full watch remains.
+- `npm run check` was stopped after over five minutes with one CPU-bound Vitest worker and no summary; typecheck, isolated terrace and dishwasher tests passed.
+- WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Phone checks are postponed; T51–T53 wait for the owner.
