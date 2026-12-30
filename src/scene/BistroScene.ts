@@ -458,8 +458,9 @@ export class BistroScene extends Phaser.Scene {
     }
     const canvas = this.game.canvas;
     const gesture = roomGesture<{ id: string; small: boolean } | null>();
+    const modalOpen = () => !!document.querySelector('dialog[open], [role="dialog"], [role="alertdialog"]');
     const down = (event: PointerEvent) => {
-      if (this.session.paused() || event.button !== 0) return;
+      if (this.session.paused() || modalOpen() || event.button !== 0) return;
       const rect = canvas.getBoundingClientRect();
       // The camera matrix is the one used for the last drawn frame.
       const p = this.cameras.main.getWorldPoint((event.clientX - rect.left) * this.scale.width / rect.width, (event.clientY - rect.top) * this.scale.height / rect.height);
@@ -477,20 +478,21 @@ export class BistroScene extends Phaser.Scene {
       this.applyCamera();
     };
     const move = (event: PointerEvent) => {
-      if (this.session.paused()) { gesture.cancel(); return; }
+      if (this.session.paused() || modalOpen()) { cancel(); return; }
       const change = gesture.move(event.pointerId, event.clientX, event.clientY);
       if (change && (change.scale !== 1 || change.from.x !== change.to.x || change.from.y !== change.to.y)) changeView(change.from, change.to, change.scale);
     };
     const wheel = (event: WheelEvent) => {
-      if (this.session.paused()) return;
+      if (this.session.paused() || modalOpen()) return;
       event.preventDefault();
       const point = { x: event.clientX, y: event.clientY };
       const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? this.canvasBox().height : 1);
       changeView(point, point, Math.exp(-Math.max(-500, Math.min(500, delta)) * 0.002));
     };
     const up = (event: PointerEvent) => {
+      if (this.session.paused() || modalOpen()) { cancel(); return; }
       const tap = gesture.up(event.pointerId, event.clientX, event.clientY);
-      if (!tap || this.session.paused()) return;
+      if (!tap) return;
       const target = tap.target;
       if (__HARNESS__ && window.__bistro) window.__bistro.tapped = target?.id ?? null;
       if (target?.small) this.session.openZone(target.id);
@@ -498,7 +500,21 @@ export class BistroScene extends Phaser.Scene {
       else if (target) this.session.walkTo(target.id);
       if (__HARNESS__ && window.__bistro) window.__bistro.selected = target?.small ? null : target?.id ?? null;
     };
-    const cancel = () => gesture.cancel();
+    const cancel = () => {
+      for (const id of gesture.cancel()) if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+    };
+    const stopPause = this.session.onPause(cancel);
+    const stopCamera = this.session.onCameraRequest(() => {
+      cancel();
+      this.freeCamera = false;
+      this.framing = this.desiredFraming();
+      this.aimCamera(graphics.reducedMotion(), false);
+      this.cameraSize = this.viewKey();
+    });
+    const observer = new MutationObserver(() => { if (modalOpen()) cancel(); });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'role'] });
+    this.scale.on('resize', cancel);
+    window.addEventListener('resize', cancel);
     canvas.addEventListener('pointerdown', down);
     canvas.addEventListener('pointermove', move);
     canvas.addEventListener('pointerup', up);
@@ -509,6 +525,11 @@ export class BistroScene extends Phaser.Scene {
     window.addEventListener('blur', cancel);
     const cleanupGesture = () => {
       cancel();
+      stopPause();
+      stopCamera();
+      observer.disconnect();
+      this.scale.off('resize', cancel);
+      window.removeEventListener('resize', cancel);
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', up);

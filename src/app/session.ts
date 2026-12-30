@@ -239,6 +239,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   });
   let minute = ticksToGameMinutes(state.tick);
   const listeners = new Set<() => void>();
+  const cameraListeners = new Set<() => void>();
   let announced = isPaused(pause);
   let announcedFailure = false;
   // Whose work the last tap asked the other hero to do; an offer to switch, never saved.
@@ -830,6 +831,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     const oldPhase = state.phase;
     const words = wordsOf(command);
     const result = dispatch(state, pause, command);
+    if (result.accepted && (command.type === 'SELECT_CHARACTER' || command.type === 'TOGGLE_OVERVIEW')) {
+      for (const listener of cameraListeners) listener();
+    }
     const order = command.type === 'WALK' || command.type === 'PICKUP' || command.type === 'ASSIGN_TASK' || command.type === 'QUEUE_TASK' || command.type === 'PREP';
     const shelve = command.type === 'SHELVE_AND_TAKE';
     // The other hero's work is named with an offer to switch instead of a plain refusal.
@@ -1223,6 +1227,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
+    },
+    /** Requests a fresh scene-local frame, even when the selected hero did not change. */
+    onCameraRequest(listener: () => void) {
+      cameraListeners.add(listener);
+      return () => { cameraListeners.delete(listener); };
     },
     /** A lifecycle signal began: pauses until it is cleared and the user resumes. */
     interrupt(reason: LifecycleReason) {

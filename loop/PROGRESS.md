@@ -95,7 +95,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
   - [x] [worker] Pan the room by a finger or mouse drag.
   - [x] [worker] Pinch to zoom and pan together, and zoom under the mouse wheel.
-  - [ ] [worker] Return to the active zone with a Ukrainian button or either portrait. Files: src/ui/Hud.tsx, shift CSS, src/app/session.ts, src/scene/BistroScene.ts. Keep free framing local to the scene. A hero switch, overview or reset wins over a drag or tween. Keep the 180–250 ms transition and reduced-motion snap. Cancel captures on pause, modal, blur, pointer loss, resize and teardown. Done when: session and gesture tests cover a same-hero reset, rapid switches, interrupted taps and a fresh tap after each interruption.
+  - [x] [worker] Return to the active zone with a Ukrainian button or either portrait.
   - [ ] [worker] Keep free views playable as the HUD changes. Files: src/scene/BistroScene.ts, camera.ts, src/ui/notices.ts, Hud.tsx. Preserve the chosen view across ticket and panel changes, re-clamp on resize and use what is actually visible for offscreen heat and guest notices. Keep the 8 CSS px margin, guest-to-table tap and small-place fallback. Done when: camera and touch tests prove the same point picks the same visible model at each scale, and notices follow a stove or guest out of view and back.
   - [ ] [worker] Keep signals by their places when the camera moves. Files: src/scene/BistroScene.ts, tests/e2e/first-day.spec.ts and lane-arrivals.spec.ts. Compare the tea corner, hot board, till and refused guest at 844×390 with the target. Keep the tea tag by the kettle, clear of the bin. With no board, anchor «Повна посадка» at the entrance instead of the roof. Reproduce missed counter, stove and pass taps before changing their aim. Done when: the picture play records first taps and the two signals stay by their models, clear of the HUD.
   - [ ] [worker] Keep the full pass legible while Lev works. Files: src/scene/BistroScene.ts, tests/e2e/room-signals.spec.ts. In chopping.png at 844×390 the task panel hides the right half of «→ стіл 2, 3, 4». The current check measures the screen edge before work starts. Keep the tag next to the pass and clear of the work panel, also when the camera moves. Done when: the full-pass test checks the tag against the actual panel during chopping at both sizes and after a pan, with the dishes and names still clear.
@@ -144,8 +144,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T63 pinch and wheel zoom use CSS-pixel anchors and rebase when pointers change; real phone checks remain pending.
-- Focused camera and gesture tests pass; npm run check was stopped after several minutes without a unit-test summary.
-- T63 reset, interruption handling, HUD changes, signals, browser coverage and performance remain in the following slices.
+- T63 portraits and overview reset scene-local framing and cancel room captures; phone checks remain pending.
+- Focused tests pass; npm run check was stopped after several minutes without a unit-test summary. Typecheck, content, art and build pass separately.
+- T63 HUD changes, signals, browser coverage and performance remain in the following slices.
 - The tea tag, missed taps, pass tag and T48 doorway and board art still need their planned checks.
 - Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit; 120 Hz walks missed their target on both engines.

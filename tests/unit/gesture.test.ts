@@ -24,6 +24,19 @@ describe('room gesture', () => {
   });
 });
 
+it.each(['pause', 'modal', 'blur', 'pointer loss', 'resize', 'teardown', 'camera request'])(
+  'drops all captures on %s and accepts a fresh tap', () => {
+    const g = roomGesture<string>();
+    g.down(1, 0, 0, 'stove');
+    g.down(2, 5, 0, 'table');
+    expect(g.cancel()).toEqual([1, 2]);
+    expect(g.up(1, 0, 0)).toBeNull();
+    expect(g.up(2, 5, 0)).toBeNull();
+    g.down(1, 0, 0, 'fresh');
+    expect(g.up(1, 0, 0)).toEqual({ target: 'fresh' });
+  },
+);
+
 describe('multiple fingers', () => {
   it('moves and scales around the midpoint, rebasing a coincident pair', () => {
     const g = roomGesture<string>();

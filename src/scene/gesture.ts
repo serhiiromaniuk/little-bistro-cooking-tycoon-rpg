@@ -40,6 +40,6 @@ export function roomGesture<T>(slop = 8) {
       return tap;
     },
     has(id: number) { return pointers.has(id); },
-    cancel() { pointers.clear(); },
+    cancel() { const ids = [...pointers.keys()]; pointers.clear(); return ids; },
   };
 }

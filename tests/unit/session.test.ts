@@ -198,6 +198,26 @@ test('overview and portrait taps tell subscribers, and pause ignores them', () =
   expect(session.overview()).toBe(false);
 });
 
+test('camera requests include same-hero resets and rapid accepted switches', () => {
+  const session = createSession(() => {});
+  const seen: string[] = [];
+  const stop = session.onCameraRequest(() => seen.push(session.framing()));
+  session.selectHero('hero-1');
+  session.selectHero('hero-2');
+  session.selectHero('hero-1');
+  session.toggleOverview();
+  session.selectHero('hero-1');
+  session.selectHero('missing');
+  session.pause();
+  session.selectHero('hero-2');
+  session.toggleOverview();
+  expect(seen).toEqual(['kitchen', 'dining', 'kitchen', 'overview', 'kitchen']);
+  stop();
+  session.resume();
+  session.selectHero('hero-2');
+  expect(seen).toHaveLength(5);
+});
+
 test('counter assignment, handoff and passive completion publish each status once and save task changes', () => {
   const saves: ReturnType<typeof createGameState>[] = [];
   const writer = {
