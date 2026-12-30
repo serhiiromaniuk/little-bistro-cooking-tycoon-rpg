@@ -60,6 +60,10 @@ test('the hour tints the lane and lights it from 17:00, and signs keep their col
   await at(page, 'clear', 13);
   expect(await sky(page)).toEqual({ tint: 0xffffff, frost: false, lit: 0, drops: 0 });
   const noon = await spots(page), lawn = await brightness(page, noon.lawn), sign = await brightness(page, noon.sign);
+  // The menu is on the hall wall, not out over the neighbouring roof.
+  const board = (await page.evaluate(() => window.__bistro!.signs!().board))!;
+  expect(board.right).toBeLessThan(844 * 0.9);
+  expect(board.left).toBeGreaterThan(844 * 0.6);
   await page.screenshot({ path: info.outputPath('noon.png') });
 
   await at(page, 'clear', 9);

@@ -187,9 +187,9 @@ const WORDS_FONT = 28;
 /** Where a table's number is, from its foot: on the near rim of the top, on the side away from the chair. */
 const TABLE_NUMBER = { x: 17, y: -33 };
 /**
- * The top left corner of the menu board: past the right end of the hall's back wall, where neither hall has floor.
+ * The menu board hangs on the hall’s back wall, inside its right-hand corner.
  */
-const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x + 12, y: y - 120 }; })();
+const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 148, y: y - 86 }; })();
 /** A guest on the lane and the same guest inside have their feet apart. */
 const laneKey = (id: string) => `lane-${id}`;
 /** The leaf starts to swing this many cells before its full width is wanted. */

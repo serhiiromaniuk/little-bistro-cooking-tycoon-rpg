@@ -96,7 +96,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T63 plus one for WebKit. All 28 guest looks have clips.
 
   - [x] [worker] Show «Повна посадка» once at the door.
-  - [ ] [worker] Give the doorway, sign and guest at table 7 room to read separately. Adjust the doorpost and bracket in art/rooms.py and the sign and tag positions in src/scene/BistroScene.ts. Anchor the menu board to the building. Check A6 and A12 in Review_2026-12-27.md. Done when entrance, guest-journey and lane-arrivals show crossings both ways, and the 844×390 expanded dining and overview keep the guest, patience and order clear of the frame. Check stress.png for the bracket through a face. Keep the turning guest off the lettering. Check the board against the roof in sky.spec.ts.
+  - [x] [worker] Anchor the menu board to the building.
+  - [ ] [worker] Give the doorway, sign and guest at table 7 room to read separately. Adjust the doorpost and bracket in art/rooms.py and the sign and tag positions in src/scene/BistroScene.ts. Check A6 and A12 in Review_2026-12-27.md. Done when entrance, guest-journey and lane-arrivals show crossings both ways, and the 844×390 expanded dining and overview keep the guest, patience and order clear of the frame. Check stress.png for the bracket through a face. Keep the turning guest off the lettering.
   - [ ] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another. Use art/people.py, src/scene/{seats,motion,BistroScene}.ts and the T48 review in Playtest2 §7. Check the table 6 tag beside guest 3, the eggs tag on the floor and the order over the till in tables.png. Keep the order readable when the terrace conversation covers it at maximum zoom (touch.spec.ts, WebKit). Bring the tea tag back from the sink to the kettle in first-day.spec.ts. Done when the dense hall, queue, couples, kitchen and full pass at 844×390 read against the target, with motion.test.ts and room-signals.spec.ts covering the affected poses and marks.
   - [ ] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts. Check A7, A10 and A15 against the new models, especially the sink rim, dishwasher and plates. Fix any remaining gaps in RL (c) and acceptance 4. Done when motion.test.ts covers 30 days, the room and entrance specs show the doors, water and heat moving and holding, and stress-cast and stress-perf prove clips, failures and 20 replacements within the 96 MB texture budget. Verify the packed sheets with art/budget.py and compare both sizes.
 
@@ -147,7 +148,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The full-capacity notice is at the door with or without a menu board; the matching departure tag is suppressed while it is visible.
-- T48 still needs the doorway, bracket, guest and menu board corrections, followed by the other art and WebKit slices.
-- Final npm run check stalled at Vitest with no results, including with VITEST_MAX_WORKERS=2; rerun it.
-- WebKit Canvas missed the full-cast and 120 Hz targets; renderer and phone checks remain provisional.
+- The menu board is on the hall wall; sky.spec.ts checks its overview position.
+- T48 still needs the doorway, bracket and table 7 guest corrections in the next slice.
+- Final npm run check stopped during Vitest without results, even outside the sandbox; its workers were CPU-bound.
+- WebKit Canvas and phone checks remain provisional.

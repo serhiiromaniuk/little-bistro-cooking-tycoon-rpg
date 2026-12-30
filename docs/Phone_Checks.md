@@ -341,3 +341,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T63 gestures: on both phones start a drag, a pinch and a system-edge swipe on a station, a guest and the other hero at the smallest and largest zoom: nothing may happen, and the next tap must work. Also drag while washing by hand. Playwright cannot move a finger in WebKit, so there the pointer events were made up; only Chromium got real touches.
 - T63 smoothness: on both phones drag and pinch a full room in service and watch for stutter; only desktop browsers were measured (RL «T63 smoothness»).
 - T63 WebKit Canvas: check the morning wash and evening lamps on the iPhone and measure the full cast and walk on both phones. Desktop only so far.
+
+- Menu board wall placement: 844×390 browser checked; real phone not checked.
