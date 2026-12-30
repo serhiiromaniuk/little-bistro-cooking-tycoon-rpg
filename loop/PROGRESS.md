@@ -101,6 +101,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Inspect the four layouts in clear morning stills at 844×390 beside the style target.
   - [x] [worker] Inspect starting-room weather and light stills at 844×390 beside the target.
   - [x] [worker] Inspect sunny morning and heat evening stills at 844×390 beside the target.
+  - [x] [worker] Inspect clear morning stills of all four layouts at the four release sizes.
   - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
 
@@ -151,7 +152,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61: inspected sunny morning and heat evening starting-room stills at 844×390 beside the target; door and signals visible, street subdued. No art changed and no timed watch was done.
-- Chromium sky.spec.ts passed 10 tests, including sunny and heat morning/evening; prior clear, rain and frost stills were inspected at 844×390.
-- `npm run check` passed typecheck but was stopped after several minutes without a Vitest summary; content validation, pack check and build did not run in that check.
-- WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Phone checks are postponed; T51–T53 wait for the owner.
+- T61: inspected clear 09:00 dining-view stills of all four layouts at 667×320, 844×390, 926×428 and 915×412 beside the style target; entrance and signals visible, cobbles subdued. No art changed.
+- Chromium seeded-rooms lane size checks passed (4 tests). These were stills, not a timed watch; weather, motion and visitor paths remain in the next slice.
+- `npm run check` passed typecheck; stopped in Vitest without a summary after over two minutes, so later stages did not run.
+- Phone checks remain postponed; renderer choice is provisional. T51–T53 wait for the owner.
