@@ -156,9 +156,9 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 T61 counts the packed kitchen sheets and 4.80 MB for the lane with both patches plus 1.05 MB reserved for motion. With six looks, repaint peaks at 95.98/96 MB.
 
-**The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the part is off the screen, within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel. The HUD is opaque and stops nothing.
+**The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the camera has taken what the part shows off the screen; what leaves the screen or comes onto it by itself goes on, and the visitors wait at most 10 s. What stays in place also stops before it gets within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel, and a glint under one is not drawn. A visitor goes on and thins out unseen there, or it would hang and no other would come. The HUD is opaque and stops nothing.
 
-**Light and weather (T61).** The hour's tint and the rime of a frosty day (`src/scene/sky.ts`) lie between the lane and the room, so nothing inside changes its colours. Lit panes, their glow, drops and rings are frames of `street`. The rain's clocks never stand: a drop or ring under a place or a mark is not drawn.
+**Light and weather (T61).** The hour's tint and the rime of a frosty day (`src/scene/sky.ts`) lie between the lane and the room, so nothing inside changes its colours. Lit panes, their glow, drops and rings are frames of `street`. The rain does not stop for what lies over it: a drop or ring under a place or a mark is not drawn. Rings open only on open water and paving (a move of the lane's scenery in `art/lane.py` moves them too), and reduced motion draws no drop.
 
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T59 must keep their names in the order list.
 

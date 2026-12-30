@@ -17,7 +17,7 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
-import { DOOR, guestApproach, poseOval, touches } from './street';
+import { DOOR, drawn as drawnPoses, guestApproach, poseOval, touches, type Pose } from './street';
 import { lightOf } from './sky';
 import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
@@ -96,8 +96,6 @@ const BASIN = { x: -7, y: -45 }, TABLE_TOP = { x: 0, y: -41 };
 
 /** The middle of a station's floor from its foot, where its fitting's picture stands (art/stations.py). */
 const FLOOR_MIDDLE = { x: 0, y: -16 };
-/** How high above the middle of its floor the fridge's moving door hangs, in units of the world. */
-const FRIDGE_DOOR_UP = 30;
 /**
  * Where each kettle of the tea corner stands on its top, beside the floor middle: apart from each other and
  * from the clean ware on the counter. The second comes with the second burner.
@@ -199,8 +197,6 @@ const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
  * (art/stations.py `sign_arm`), out over the lane, clear of the door's open leaf and below the line.
  */
 const NAME_AT = { x: 54, y: -63 };
-/** How high above the threshold the middle of the door is. */
-const DOOR_UP = 32;
 /** The name takes another line past this width, so that it ends before the menu board. */
 const NAME_WIDTH = 84;
 /** Each dish has a line of the board this high. */
@@ -366,7 +362,10 @@ export class BistroScene extends Phaser.Scene {
     this.events.once('destroy', cleanupResize);
     this.laneShown = false;
     const laneArt = this.laneArt = addLane(this, ready => {
+      // What has just arrived is laid clear of places and marks, though a paused game takes no step.
+      const arrived = ready && !this.laneShown;
       this.laneShown = ready;
+      if (arrived) this.syncStreet(true);
       this.drawStill();
     });
     const cleanupLane = () => {
@@ -588,15 +587,21 @@ export class BistroScene extends Phaser.Scene {
           ...Object.entries(window.__bistro!.roomSignals!()).flatMap(([kind, marks]) => kind === 'boxes' || kind === 'clear'
             ? Object.entries(marks as Record<string, Box>).map(([id, box]) => ({ id, points: corners(box), near: 0 })) : []),
         ];
-        return (this.laneArt?.street() ?? []).map(({ id, area, age, poses, hidden }) => ({
-          id, area: this.screenBox(area), pose: JSON.stringify(poses(age)),
-          under: (hidden ? [] : poses(age)).flatMap(pose => {
-            const oval = poseOval(pose, laneBox);
-            if (!oval) return [];
-            const at = this.screenPoint(oval.x, oval.y), scale = this.onScreen();
-            return over.filter(cover => touches({ ...at, rx: oval.rx * scale, ry: oval.ry * scale }, cover)).map(({ id }) => id);
-          }),
-        }));
+        const onScreen = (pose: Pose) => {
+          const oval = poseOval(pose, laneBox);
+          if (!oval) return [];
+          const at = this.screenPoint(oval.x, oval.y), scale = this.onScreen();
+          return [{ ...at, rx: oval.rx * scale, ry: oval.ry * scale }];
+        };
+        const { width, height } = this.canvasBox();
+        return (this.laneArt?.street() ?? []).map(part => {
+          const shown = drawnPoses(part).flatMap(onScreen);
+          return {
+            id: part.id, area: this.screenBox(part.area), pose: JSON.stringify(part.poses(part.age)),
+            inView: shown.some(({ x, y, rx, ry }) => x + rx > 0 && x - rx < width && y + ry > 0 && y - ry < height),
+            under: shown.flatMap(oval => over.filter(cover => touches(oval, cover)).map(({ id }) => id)),
+          };
+        });
       };
       window.__bistro.terrace = () => this.terraceImage.visible ? this.terraceImage.frame.name : null;
       window.__bistro.terraceSign = () => this.terraceSign.visible ? this.terraceSign.text.replace('\n', ' ') : null;
@@ -1289,7 +1294,7 @@ export class BistroScene extends Phaser.Scene {
       // Only the fridge has a door: the dry shelf and the tea corner share the work of taking.
       if (working?.operationId === 'take' && working.targetId === 'fridge') {
         const { x, y, depth } = this.station('fridge'), at = { x: x + FLOOR_MIDDLE.x, y: y + FLOOR_MIDDLE.y };
-        const moving = !graphics.reducedMotion(), visible = this.cameras.main.worldView.contains(at.x, at.y - FRIDGE_DOOR_UP);
+        const moving = !graphics.reducedMotion(), visible = this.inSight(this.props.get('fridge-door'));
         const frame = moving && !visible ? this.props.get('fridge-door')?.frame.name ?? 'fridge-door-1'
           : fridgeDoorFrame(working.progress / findOperation('take')!.work, moving);
         // Over the books beside it, under whoever stands before it.
@@ -1309,7 +1314,7 @@ export class BistroScene extends Phaser.Scene {
       } else {
         if (wares.washing) {
           wanted.set(key, { x: station.x + BASIN.x, y: station.y + BASIN.y - beat * 2, frame: `work-wash-${wares.washing}`, depth: station.depth + 0.2 });
-          const visible = this.cameras.main.worldView.contains(station.x + BASIN.x, station.y + BASIN.y);
+          const visible = this.inSight(this.props.get('sink-water'));
           const frame = !visible && !graphics.reducedMotion() ? this.props.get('sink-water')?.frame.name ?? 'sink-water-0'
             : sinkWaterFrame(working.progress, !graphics.reducedMotion());
           wanted.set('sink-water', { x: station.x + BASIN.x, y: station.y + BASIN.y - 10, frame, depth: station.depth + 0.25 });
@@ -1319,7 +1324,7 @@ export class BistroScene extends Phaser.Scene {
     // Under whoever leans over the stove.
     for (const { slot, dishId, stepsDone, tick } of this.session.roomMarks().pans) {
       const stove = this.station(slot);
-      const key = `burner-${slot}`, visible = this.cameras.main.worldView.contains(stove.x + PAN.x, stove.y + PAN.y);
+      const key = `burner-${slot}`, visible = this.inSight(this.props.get(key));
       const frame = graphics.reducedMotion() ? 'burner-heat-0' : !visible ? this.props.get(key)?.frame.name ?? 'burner-heat-0' : `burner-heat-${Math.floor(tick / 6) % 2}`;
       wanted.set(key, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame, depth: stove.depth + 0.71 });
       wanted.set(`pan-${slot}`, { x: stove.x + PAN.x, y: stove.y + PAN.y, frame: panFrame(dishId, stepsDone, this.session.stoveStage(slot)!), depth: stove.depth + 0.7, size: FOOD.iron });
@@ -1691,13 +1696,22 @@ export class BistroScene extends Phaser.Scene {
   private syncSky() {
     this.laneArt?.light(lightOf(this.session.sky()));
   }
-  /** Moves what lives on the lane, by the game's time. Paused or with reduced motion it stands as it was. */
-  private syncStreet() {
-    if (this.session.paused() || graphics.reducedMotion()) return;
+  /**
+   * Moves what lives on the lane, by the game's time. Paused it stands as it was, unless it has only now `arrived`;
+   * with reduced motion it is a still picture.
+   */
+  private syncStreet(arrived = false) {
+    const paused = this.session.paused(), calm = graphics.reducedMotion();
+    if (!this.laneArt?.street().length || paused && !arrived) return;
     const { left, right, top, bottom } = this.cameras.main.worldView, near = NEAR_TAP / this.onScreen();
     const places = this.tapImages().map(({ image }) => ({ points: silhouette(image), near }));
-    const marks = this.taken.map(box => ({ points: corners(box), near: 0 }));
-    this.laneArt?.move(this.session.walkTime(), { left, right, top, bottom }, [...places, ...marks]);
+    const covered = [...places, ...this.taken.map(box => ({ points: corners(box), near: 0 }))];
+    if (paused || calm) this.laneArt.still(covered, calm);
+    else this.laneArt.move(this.session.walkTime(), { left, right, top, bottom }, covered);
+  }
+  /** Whether any of what this picture shows is on the screen. One that is not there yet counts as seen. */
+  private inSight(image: Phaser.GameObjects.Image | undefined) {
+    return !image || overlap(bounds(silhouette(image)), this.cameras.main.worldView) > 0;
   }
   /** Moves the people to where the state has them, with all they hold and work on. */
   private syncRoomLife() {
@@ -1739,7 +1753,7 @@ export class BistroScene extends Phaser.Scene {
       ...this.session.guests().filter(({ comesIn, phase }) => comesIn || phase === 'leaving').map(({ id }) => this.feet.get(id)!),
       ...Array.from(this.onLane.keys(), id => this.feet.get(laneKey(id))!),
     ].map(foot => Math.hypot(foot.x - DOOR.x, foot.y - DOOR.y));
-    if (moving && !this.cameras.main.worldView.contains(leaf.x, leaf.y - DOOR_UP)) return;
+    if (moving && !this.inSight(leaf)) return;
     // With reduced motion nobody walks up to it: it stands open while anybody is on the lane.
     const frame = doorFrame(!moving && this.onLane.size ? 0 : Math.min(...away) - DOOR_AHEAD, moving);
     if (leaf.frame.name !== frame) setArt(leaf, frame);

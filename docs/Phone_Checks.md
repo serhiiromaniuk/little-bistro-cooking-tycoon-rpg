@@ -311,3 +311,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 guest arrivals: check their lane route and visibility on both phones; desktop engines only.
 
 - T61 guest departures: check their return route and pause on both phones; desktop engines only.
+
+- T61 lane in economy: on both phones choose «Чіткість: Економна», switch heroes on a rainy day and look that nothing outside hangs still or pops; desktop engines only.

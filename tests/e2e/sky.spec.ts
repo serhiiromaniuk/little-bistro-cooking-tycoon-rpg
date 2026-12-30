@@ -3,13 +3,16 @@ import { createGameState } from '../../src/core/state';
 import { weatherOf } from '../../src/core/district';
 import { roomOf } from '../../src/core/room';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, expect, resumeAfterGap, resumeWithLooks, seedSave, test, waitForLane } from './fixtures';
+import { cameraSettled, canvasHeight, expect, resumeAfterGap, resumeWithLooks, screens, seedSave, setScreen, test, waitForLane } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const sky = (page: Page) => page.evaluate(() => window.__bistro!.sky!()!);
 
-/** A shift of day 8 with two guests, at this hour, on a run whose day brings this weather. */
-async function at(page: Page, weather: string, hour: number) {
+/**
+ * A shift of day 8 with two guests, at this hour, on a run whose day brings this weather. With `held` it stays as
+ * restored, behind the pause, in whatever view it opens.
+ */
+async function at(page: Page, weather: string, hour: number, held = false) {
   let seed = 1;
   while (weatherOf(seed, 8).id !== weather) seed++;
   const fresh = createGameState(seed);
@@ -27,6 +30,11 @@ async function at(page: Page, weather: string, hour: number) {
   await page.goto('/?renderer=canvas');
   await seedSave(page, state);
   await page.reload();
+  if (held) {
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+    await waitForLane(page);
+    return;
+  }
   await resumeWithLooks(page, state.guests.length);
   await waitForLane(page);
   await page.getByRole('button', { name: /^Огляд/ }).tap();
@@ -69,24 +77,58 @@ test('the hour tints the lane and lights it from 17:00, and signs keep their col
   await page.screenshot({ path: info.outputPath('evening.png') });
 });
 
-test('a rainy day rains outside, on a clock that a pause holds', async ({ page }, info) => {
-  await at(page, 'rain', 13);
-  const shown = await sky(page);
-  expect(shown.tint).toBeLessThan(0xffffff);
-  expect([shown.frost, shown.lit, shown.drops > 100]).toEqual([false, 0, true]);
-  const rain = () => page.evaluate(() => window.__bistro!.street!().filter(({ id }) => /^(drop|ripple)-/.test(id)));
-  const first = await rain();
-  await expect.poll(async () => {
-    await resumeAfterGap(page);
-    return (await rain()).filter(({ pose }, i) => pose !== first[i]!.pose).length;
-  }).toBeGreaterThan(20);
-  expect((await rain()).filter(({ under }) => under.length).map(({ id, under }) => `${id} under ${under}`)).toEqual([]);
-  await page.screenshot({ path: info.outputPath('rain.png') });
-  await page.locator('.pause-button').tap();
+const rain = async (page: Page) => (await page.evaluate(() => window.__bistro!.street!())).filter(({ id }) => /^(drop|ripple)-/.test(id));
+const under = async (page: Page) => (await rain(page)).filter(part => part.under.length).map(part => `${part.id} under ${part.under}`);
+
+for (const screen of screens) {
+  test(`a rainy day rains outside, on a clock that a pause holds, at ${screen.width}×${screen.height} in ${screen.sharpness}`, async ({ page }, info) => {
+    await setScreen(page, screen);
+    await at(page, 'rain', 13);
+    expect(await canvasHeight(page)).toBe(screen.sharpness === 'high' ? 900 : 720);
+    const shown = await sky(page);
+    expect(shown.tint).toBeLessThan(0xffffff);
+    expect([shown.frost, shown.lit, shown.drops > 100]).toEqual([false, 0, true]);
+    /** Waits until most of the rain has left these poses. */
+    const moves = (from: Awaited<ReturnType<typeof rain>>) => expect.poll(async () => {
+      await resumeAfterGap(page);
+      return (await rain(page)).filter(({ pose }, i) => pose !== from[i]!.pose).length;
+    }).toBeGreaterThan(20);
+    await moves(await rain(page));
+    expect(await under(page)).toEqual([]);
+    await page.screenshot({ path: info.outputPath('rain.png') });
+    await page.locator('.pause-button').tap();
+    const dialog = page.getByRole('dialog', { name: 'Пауза' });
+    await expect(dialog).toBeVisible();
+    const held = await rain(page);
+    await page.waitForTimeout(500);
+    expect((await rain(page)).map(({ pose }) => pose)).toEqual(held.map(({ pose }) => pose));
+    await dialog.getByRole('button', { name: 'Продовжити' }).tap();
+    await moves(held);
+    // Another view shows other ground, and the rain is there too.
+    await page.getByRole('button', { name: /^Міра,/ }).tap();
+    await cameraSettled(page);
+    await moves(await rain(page));
+    expect((await rain(page)).filter(({ inView }) => inView).length).toBeGreaterThan(10);
+    expect(await under(page)).toEqual([]);
+  });
+}
+
+test('a rainy day restored behind the pause hangs no drop over a place or a mark', async ({ page }) => {
+  await at(page, 'rain', 13, true);
   await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
-  const held = await rain();
-  await page.waitForTimeout(500);
-  expect((await rain()).map(({ pose }) => pose)).toEqual(held.map(({ pose }) => pose));
+  expect((await rain(page)).filter(({ inView }) => inView).length).toBeGreaterThan(10);
+  expect(await under(page)).toEqual([]);
+});
+
+test('with reduced motion a rainy day keeps its grey light and still rings, and hangs no drop in the air', async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await at(page, 'rain', 13);
+  expect((await sky(page)).tint).toBeLessThan(0xffffff);
+  const seen = async (kind: string) => (await rain(page)).filter(({ id, inView }) => inView && id.startsWith(kind)).length;
+  await expect.poll(() => seen('ripple')).toBeGreaterThan(3);
+  expect(await seen('drop')).toBe(0);
+  expect(await under(page)).toEqual([]);
+  await page.screenshot({ path: info.outputPath('rain-still.png') });
 });
 
 test('a frosty day has pale edges and no rain', async ({ page }, info) => {

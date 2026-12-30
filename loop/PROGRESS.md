@@ -93,7 +93,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. For art changes render only changed sheets and compare at 844×390 with `docs/art/style-target.jpg`. For framing or station changes run camera, touch, figures and first-day specs.
 
   - [x] [worker] Make arriving and leaving guests visibly cross the threshold.
-  - [ ] [worker] Check what moves in economy mode and when the camera moves. In src/scene/street.ts and BistroScene.ts use the actual visible pose, including the shared visitor, to stop offscreen motion. Keep ripples off roofs and check glints against terrace patches and marks, including a paused or reduced-motion restore. Done when street and sky specs prove the clocks hold and resume correctly in economy and high at both phone sizes. Inspect the four layouts for blocked visitors and frozen drops.
+  - [x] [worker] Check what moves in economy mode and when the camera moves.
   - [ ] [worker] Measure the largest room through a real style change and offline reload. Use tests/e2e/stress-perf.spec.ts, wet-run.spec.ts and offline.spec.ts, src/scene/art.ts and art/budget.py. Count live texture bytes including text, both patches, source, mask and new canvas at repaint, then verify release of the old surfaces. Check start transfer and frame times against RL and TR §6.1, trim as prescribed if needed. Done when the targeted tests prove the limits and the measured peak, projection and start figures are recorded in RL.
   - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, bright frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
@@ -145,8 +145,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Guests now cross only through the door (`guestRoute` in `src/scene/street.ts`). The terrace rail has a gate, and table 7 thins out while somebody passes behind it.
-- A door off the screen keeps its frame, so a browser test that watches it stays on «Огляд».
+- Lane clocks (`src/scene/street.ts`, rule in RL (a) «The moving sheet»): they wait when the camera takes a part off the screen; visitors and rain never stop under a mark. A test pins the visitors with `window.streetRandom`, never `Math.random`.
+- Rings and glints were ray-cast against `art/lane.py` in all four layouts; after moving lane scenery, check them again.
+- `entrance.spec` «the door opens for one who comes» fails about half the time in WebKit beside other workers, also without this slice.
 - `npm run check` needs about 8 minutes, nearly all in Vitest: run it in the background.
 - To rerun browser specs faster, build the harness once, serve it on 4318 and run with a config that sets `webServer: undefined`.
 - T61 remains open. The lane and both patches use 4.80 MB, and the 95.98 MB repaint peak is a projection: check the actual peak before ticking.

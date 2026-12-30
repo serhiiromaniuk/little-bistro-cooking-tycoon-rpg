@@ -79,6 +79,18 @@ export async function resumeWithLooks(page: Page, expected: number) {
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 }
 
+/** The two sizes of phone and the two sharpnesses a player can set. */
+export const screens = [[667, 320], [844, 390]].flatMap(([width, height]) => (['high', 'economy'] as const).map(sharpness => ({ width: width!, height: height!, sharpness })));
+
+/** Sets the phone's size and the sharpness before the game opens. */
+export async function setScreen(page: Page, { width, height, sharpness }: (typeof screens)[number]) {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript(sharpness => localStorage.setItem('little-bistro-graphics', JSON.stringify({ sharpness })), sharpness);
+}
+
+/** The height of the backing canvas, which the sharpness sets. */
+export const canvasHeight = (page: Page) => page.locator('.game-area canvas').evaluate(canvas => (canvas as HTMLCanvasElement).height);
+
 /** From the title: loads the save, proves it stays at `expected` until resumed, then resumes. */
 export async function continueFrom(page: Page, expected: number) {
   const resume = page.getByRole('button', { name: 'Продовжити', exact: true });

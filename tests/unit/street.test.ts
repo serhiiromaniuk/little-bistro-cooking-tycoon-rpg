@@ -5,7 +5,7 @@ import { corners } from '../../src/scene/touch';
 import { project, view } from '../../src/scene/iso';
 import { startLayout } from '../../src/content/layout';
 import { wholeRoom } from '../../src/core/room';
-import { createRain, createStreet, DOOR, guestApproach, guestRoute, lights, MAX_STEP, poseOval, rainParts, streetParts, SWAY, touches, type Cover, type Pose } from '../../src/scene/street';
+import { createRain, createStreet, DOOR, drawn, FADE, guestApproach, guestRoute, lights, MAX_STEP, poseOval, rainParts, streetParts, SWAY, touches, WAIT, type Cover, type Pose } from '../../src/scene/street';
 
 const parts = streetParts(laneBox);
 const cover = (box: Box): Cover => ({ points: corners(box), near: 0 });
@@ -136,6 +136,66 @@ describe('the clocks of the lane', () => {
     expect(touches({ ...oval, rx: 2, ry: 2 }, { points: at(-15, -15), near: 0 })).toBe(true);
   });
 
+  it('wait while the camera has taken a part off the screen, and go on when it looks again', () => {
+    const street = createStreet(laneBox), cloud = street.parts.find(({ id }) => id === 'cloud')!;
+    run(street, 0, 240);
+    const age = cloud.age, shown = poseBox(cloud.poses(age)[0]!)!;
+    // The view still touches the cloud's way, but not the cloud.
+    const away = { ...everywhere, right: shown.left - 40 };
+    expect(overlap(cloud.area, away)).toBeGreaterThan(0);
+    run(street, 240, WAIT * 2, away);
+    expect(cloud.age).toBe(age);
+    run(street, 240 + WAIT * 2, 10);
+    expect(cloud.age).toBe(age + 10);
+  });
+
+  it('let a visit that the camera has left wait only so long, so that others can come', () => {
+    const street = createStreet(laneBox, () => 0), cat = street.parts.find(({ id }) => id === 'visitors')!;
+    run(street, 0, 260);
+    const age = cat.age, shown = poseBox(cat.poses(age)[0]!)!;
+    const away = { ...everywhere, right: shown.left - 40 };
+    expect(overlap(cat.area, away)).toBeGreaterThan(0);
+    run(street, 260, WAIT, away);
+    expect(cat.age).toBe(age);
+    run(street, 260 + WAIT, 30, away);
+    expect(cat.age).toBeGreaterThan(age + 20);
+  });
+
+  it('let what leaves the screen by itself go on', () => {
+    const street = createStreet(laneBox, () => 0.4), cyclist = street.parts.find(({ id }) => id === 'visitors')!;
+    // A view that the way of the cyclist only starts in.
+    run(street, 0, 1);
+    const start = 200 + 400 * 0.4, first = poseBox(cyclist.poses(start + 10)[0]!)!;
+    const seen = { ...everywhere, left: first.left };
+    run(street, 1, Math.ceil(start) + 200, seen);
+    expect(cyclist.age).toBeGreaterThan(start + 160);
+  });
+
+  it('thin a walker out before a mark and bring it back after', () => {
+    const street = createStreet(laneBox, () => 0.4), cyclist = street.parts.find(({ id }) => id === 'visitors')!;
+    const start = 200 + 400 * 0.4, at = poseBox(cyclist.poses(start + 80)[0]!)!;
+    const x = (at.left + at.right) / 2, y = (at.top + at.bottom) / 2;
+    const mark = cover({ left: x - 2, right: x + 2, top: y - 2, bottom: y + 2 }), dims: number[] = [];
+    for (let now = 0; now <= start + 159; now++) {
+      street.step(now, everywhere, [mark]);
+      if (cyclist.age <= start) continue;
+      dims.push(cyclist.dim);
+      const oval = poseOval(drawn(cyclist)[0]!, laneBox);
+      if (oval) expect(touches(oval, mark)).toBe(false);
+    }
+    expect(dims).toContain(0);
+    expect([dims[0], dims.at(-1)]).toEqual([1, 1]);
+    for (const [i, dim] of dims.slice(1).entries()) if (dim) expect(Math.abs(dim - dims[i]!)).toBeLessThanOrEqual(1 / FADE + 1e-9);
+  });
+
+  it('hold a glint under a mark and leave it out of the picture', () => {
+    const street = createStreet(laneBox), glint = street.parts.find(({ id }) => id === 'glint-1')!, age = glint.age;
+    run(street, 0, 10, everywhere, [cover(glint.area)]);
+    expect([glint.age, glint.dim]).toEqual([age, 0]);
+    run(street, 10, 10);
+    expect([glint.age, glint.dim]).toEqual([age + 10, 1]);
+  });
+
   it('stop a cloud before a mark in its way', () => {
     const street = createStreet(laneBox), { area } = part('cloud');
     const mark = cover({ left: area.right - 200, right: area.right - 150, top: area.top, bottom: area.bottom });
@@ -164,9 +224,23 @@ describe('the rain and the lamps', () => {
   it('lets a drop under a mark fall on unseen, so that none hangs in the air', () => {
     const rain = createRain(laneBox), drop = rain.parts.find(({ id }) => id === 'drop-1')!, age = drop.age;
     run(rain, 0, 20, everywhere, [cover(drop.area)]);
-    expect([drop.age, drop.hidden]).toEqual([age + 20, true]);
+    expect([drop.age, drop.dim]).toEqual([age + 20, 0]);
     run(rain, 20, 5);
-    expect([drop.age, drop.hidden]).toEqual([age + 25, false]);
+    expect([drop.age, drop.dim]).toEqual([age + 25, 1]);
+  });
+
+  it('draws no drop in a still picture of reduced motion, and keeps the rings that are clear', () => {
+    const rain = createRain(laneBox), ring = rain.parts.find(({ id }) => id === 'ripple-1')!;
+    const drops = rain.parts.filter(({ id }) => id.startsWith('drop'));
+    rain.still([cover(ring.area)], false);
+    expect(ring.dim).toBe(0);
+    expect(drops.some(({ dim }) => dim === 1)).toBe(true);
+    rain.still([], true);
+    expect(ring.dim).toBe(1);
+    expect(drops.every(({ dim }) => dim === 0)).toBe(true);
+    // The pause over it ends: the drops are back with the first step.
+    run(rain, 0, 1);
+    expect(drops.every(({ dim }) => dim === 1)).toBe(true);
   });
 
   it('has a pane in the sheet for every lit window and lamp, the lamps lighting the ground below', () => {
@@ -226,11 +300,13 @@ describe('the rare visitors', () => {
       expect(box.top).toBeGreaterThanOrEqual(visitor.area.top);
       expect(box.bottom).toBeLessThanOrEqual(visitor.area.bottom);
     }
+    // Under a mark it goes on unseen, or it would hang there and no other visitor would come.
     const mark = cover(visitor.area), age = visitor.age;
     run(street, 220, 10, everywhere, [mark]);
-    expect(visitor.age).toBe(age);
-    run(street, 230, 10);
-    expect(visitor.age).toBe(age + 10);
+    expect([visitor.age, visitor.dim]).toEqual([age + 10, 0]);
+    expect(drawn(visitor)[0]!.alpha).toBe(0);
+    run(street, 230, FADE);
+    expect(visitor.dim).toBe(1);
   });
 });
 

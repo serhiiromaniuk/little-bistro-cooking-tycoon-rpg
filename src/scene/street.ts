@@ -101,7 +101,7 @@ const smoke: Part = {
 };
 
 /** Open water, clear of the bridge, the trees and the roof, in cells: the stream runs along y, 0.4 below the lawn. */
-const WATER = [[15.31, 1.25], [15.97, 1.28], [15.05, -1.95], [15.08, -2.9], [15.25, -3.87], [15.55, -4.92], [15.25, -5.4]] as const;
+const WATER = [[15.31, 1.25], [15.97, 1.28], [15.05, -2.35], [15.08, -2.9], [15.25, -3.87], [15.55, -4.92], [15.25, -5.4]] as const;
 const GLINT_TICKS = 70;
 const glints = WATER.map(([x, y], i): Part => {
   const from = spot(x, y, -0.38);
@@ -243,10 +243,10 @@ const drops = Array.from({ length: DROPS }, (_, i): Part => {
 
 /** Where rings open in the rain, in cells with the height of the ground there: on the stream, the lane and the path. */
 const PUDDLES = [
-  [15.2, 1.9, -0.38], [16.6, 1.5, -0.38], [17.3, -0.4, -0.38], [15.9, -1.3, -0.38], [15.3, -3.2, -0.38], [16.9, -3.9, -0.38], [15.8, -5.3, -0.38],
-  [12.9, -3.1, -0.05], [13.8, -1.6, -0.05], [12.7, 0.3, -0.05], [13.7, 1.6, -0.05], [15.1, 3.4, -0.05], [14.7, 5.2, -0.05], [15.5, 6.6, -0.05],
+  [15.4, 1.2, -0.38], [16.1, 1.25, -0.38], [15.4, -2.05, -0.38], [15.15, -3.4, -0.38], [15.15, -4.4, -0.38], [15.8, -5.2, -0.38], [15.8, -5.7, -0.38],
+  [13.4, -2.6, -0.05], [13.8, -1.6, -0.05], [12.7, 0.3, -0.05], [13.7, 1.6, -0.05], [15.1, 3.4, -0.05], [14.7, 5.2, -0.05], [15.25, 6.6, -0.05],
   [13.4, 7.9, -0.05], [14.8, 8.6, -0.05], [12.8, 9.4, -0.05], [14.1, 10.8, -0.05], [12.6, 11.9, -0.05], [13.9, 13.2, -0.05],
-  [10.6, 8.7, -0.12], [10.4, 10.9, -0.12],
+  [12.5, 8.2, -0.05], [12.4, 10.4, -0.05],
 ] as const;
 const RIPPLE_TICKS = 16;
 const ripples = PUDDLES.map(([cx, cy, cz], i): Part => {
@@ -264,22 +264,45 @@ const ripples = PUDDLES.map(([cx, cy, cz], i): Part => {
 export const rainParts = (): Part[] => [...ripples, ...drops];
 
 /**
- * Each part has a clock of its own, in ticks of the game. It stands while nobody sees the part or something lies over
- * it (the rain's runs on), and goes on from there, so nothing ever jumps. A caller who does not `step` holds the whole
- * street still.
+ * How a part takes what lies over it, a place or a mark. What `stays` where it is stops before it gets under one and
+ * goes on when the way is free. So does a `glint`, which is not drawn while one lies over it. What walks or falls
+ * goes on unseen, or it would hang there and the next visitor would never come.
+ */
+type Manner = 'stays' | 'glint' | 'walker' | 'ring' | 'drop';
+const mannerOf = (id: string): Manner => id === 'visitors' ? 'walker' : id.startsWith('glint') ? 'glint'
+  : id.startsWith('ripple') ? 'ring' : id.startsWith('drop') ? 'drop' : 'stays';
+/** A walker thins out over so many ticks before something over it, and comes back over as many. */
+export const FADE = 8;
+/** The longest a visit that the camera has left waits to be looked at again, or no other could come. */
+export const WAIT = 200;
+
+export type Clocked = Part & {
+  age: number;
+  /** How much of it is drawn: 0 unseen, 1 all. */
+  dim: number;
+  /** For how long it has waited off the screen for the camera to come back, null if it does not. */
+  waited: number | null;
+};
+/** The poses of a part as they are to be drawn now. */
+export const drawn = ({ poses, age, dim }: Clocked): Pose[] => poses(age).map(pose => dim === 1 ? pose : { ...pose, alpha: pose.alpha * dim });
+
+/**
+ * Each part has a clock of its own, in ticks of the game. It stands while the camera has taken what it shows off the
+ * screen, and while something lies over what stays in place, and goes on from there, so nothing ever jumps. What
+ * leaves the screen or comes onto it by itself goes on. A caller who does not `step` holds the whole street still.
  */
 export const createStreet = (boxOf: FrameBox, random: () => number = Math.random) =>
   clocks([...streetParts(boxOf), visitors(boxOf, random)], boxOf);
 
-/**
- * The rain, which only a rainy day moves. A drop hung still in the air would look wrong, so one that would
- * fall under a place or a mark falls on unseen.
- */
-export const createRain = (boxOf: FrameBox) => clocks(rainParts(), boxOf, true);
+/** The rain, which only a rainy day moves. */
+export const createRain = (boxOf: FrameBox) => clocks(rainParts(), boxOf);
 
-function clocks(all: Part[], boxOf: FrameBox, hides = false) {
-  const parts = all.map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'visitors' ? 0 : START, hidden: false }));
-  let last: number | undefined;
+function clocks(all: Part[], boxOf: FrameBox) {
+  const parts: Clocked[] = all.map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'visitors' ? 0 : START, dim: 1, waited: null }));
+  let last: number | undefined, looked: Box | undefined;
+  const ovals = ({ poses }: Part, age: number) => poses(age).flatMap(pose => poseOval(pose, boxOf) ?? []);
+  const inBox = (shown: Oval[], box: Box) => shown.some(({ x, y, rx, ry }) => overlap({ left: x - rx, right: x + rx, top: y - ry, bottom: y + ry }, box) > 0);
+  const under = (shown: Oval[], covered: readonly Cover[]) => shown.some(oval => covered.some(cover => touches(oval, cover)));
   return {
     parts,
     /** `now` is the game's time in ticks, `seen` the part of the world on the screen and `covered` what nothing may move under. */
@@ -287,12 +310,46 @@ function clocks(all: Part[], boxOf: FrameBox, hides = false) {
       const passed = Math.min(MAX_STEP, Math.max(0, now - (last ?? now)));
       last = now;
       if (!passed) return;
+      const before = looked;
+      looked = { ...seen };
       for (const part of parts) {
         if (!overlap(part.area, seen)) continue;
-        const next = part.poses(part.age + passed).flatMap(pose => poseOval(pose, boxOf) ?? []);
-        const under = next.some(oval => covered.some(cover => touches(oval, cover)));
-        part.hidden = hides && under;
-        if (hides || !under) part.age += passed;
+        const manner = mannerOf(part.id);
+        // Rain falls in from above the screen, so it goes by all it covers and not by where it is.
+        if (manner !== 'drop') {
+          const shown = ovals(part, part.age);
+          if (!shown.length || inBox(shown, seen)) part.waited = null;
+          // It was in sight where the camera looked before: the camera has gone, not the part.
+          else if (part.waited === null && before && inBox(shown, before)) part.waited = 0;
+          if (part.waited !== null) {
+            part.waited += passed;
+            if (manner !== 'walker' || part.waited <= WAIT) continue;
+          }
+        }
+        const next = ovals(part, part.age + passed), hidden = under(next, covered);
+        if (manner === 'stays') {
+          if (!hidden) part.age += passed;
+          continue;
+        }
+        if (manner === 'glint') {
+          if (!hidden) part.age += passed;
+          part.dim = under(ovals(part, part.age), covered) ? 0 : 1;
+          continue;
+        }
+        part.age += passed;
+        if (hidden) part.dim = 0;
+        else if (manner !== 'walker') part.dim = 1;
+        else part.dim = Math.max(0, Math.min(1, part.dim + (under(ovals(part, part.age + FADE), covered) ? -passed : passed) / FADE));
+      }
+    },
+    /**
+     * The still picture of a pause or of reduced motion: no clock moves, and what lies under something is not drawn.
+     * With reduced motion no drop hangs in the air either.
+     */
+    still(covered: readonly Cover[], calm: boolean) {
+      for (const part of parts) {
+        const manner = mannerOf(part.id);
+        if (manner !== 'stays') part.dim = manner === 'drop' && calm || under(ovals(part, part.age), covered) ? 0 : 1;
       }
     },
   };

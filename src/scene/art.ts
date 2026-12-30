@@ -10,7 +10,7 @@ import { wholeRoom } from '../core/room';
 import type { Box } from './camera';
 import { project, view, type Point } from './iso';
 import { FROST_EDGES, type Light } from './sky';
-import { createRain, createStreet, lights, type Cover, type Pose } from './street';
+import { createRain, createStreet, lights, type Cover, type Pose, drawn } from './street';
 import { worldSize } from './profile';
 
 /** Pixels of a sheet for one unit of the world. */
@@ -149,7 +149,7 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const base = layer('lane', LANE_DEPTH);
   const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, LANE_DEPTH + 0.01 * (i + 1)) }));
 
-  const street = createStreet(laneBox), rain = createRain(laneBox), streetKey = sheetKey('street');
+  const street = createStreet(laneBox, __HARNESS__ ? window.streetRandom : undefined), rain = createRain(laneBox), streetKey = sheetKey('street');
   let moving: Phaser.GameObjects.Image[][] | undefined, stopStreet: (() => void) | undefined;
   let falling: Phaser.GameObjects.Image[] = [];
   /** The lit glass of the windows and lamps, and after it the glows, each with its own share of the light. */
@@ -158,11 +158,8 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
     if (image.frame.name !== frame) setLaneFrame(image, frame);
     image.setPosition(x, y).setRotation(angle).setScale(scale).setAlpha(alpha);
   };
-  const placeStreet = () => street.parts.forEach(({ poses, age }, i) => poses(age).forEach((pose, j) => set(moving![i]![j]!, pose)));
-  const placeRain = () => rain.parts.forEach(({ poses, age, hidden }, i) => {
-    const pose = poses(age)[0]!;
-    set(falling[i]!, hidden ? { ...pose, alpha: 0 } : pose);
-  });
+  const placeStreet = () => street.parts.forEach((part, i) => drawn(part).forEach((pose, j) => set(moving![i]![j]!, pose)));
+  const placeRain = () => rain.parts.forEach((part, i) => set(falling[i]!, drawn(part)[0]!));
 
   let light: Light | undefined;
   allowBlends(scene);
@@ -241,6 +238,14 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
       if (!light?.rain) return;
       rain.step(now, seen, covered);
       placeRain();
+    },
+    /** Lays the picture that does not move, for a pause or with reduced motion (`calm`). */
+    still(covered: readonly Cover[], calm: boolean) {
+      if (!moving) return;
+      street.still(covered, calm);
+      rain.still(covered, calm);
+      placeStreet();
+      if (light?.rain) placeRain();
     },
     /** The light and weather to show. Also called while the game is paused; it moves nothing. */
     light(next: Light) {
