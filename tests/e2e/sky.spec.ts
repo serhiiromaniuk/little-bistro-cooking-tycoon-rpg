@@ -136,3 +136,14 @@ test('a frosty day has pale edges and no rain', async ({ page }, info) => {
   expect(await sky(page)).toEqual({ tint: 0xffffff, frost: true, lit: 0, drops: 0 });
   await page.screenshot({ path: info.outputPath('frost.png') });
 });
+
+for (const weather of ['sunny', 'heat'] as const) {
+  test(`${weather} keeps the lane dry from morning to lit windows`, async ({ page }, info) => {
+    await at(page, weather, 9);
+    expect(await sky(page)).toEqual({ tint: expect.any(Number), frost: false, lit: 0, drops: 0 });
+    await page.screenshot({ path: info.outputPath(`${weather}-morning.png`) });
+    await at(page, weather, 18);
+    expect(await sky(page)).toEqual({ tint: expect.any(Number), frost: false, lit: 9, drops: 0 });
+    await page.screenshot({ path: info.outputPath(`${weather}-evening.png`) });
+  });
+}
