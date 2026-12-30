@@ -158,6 +158,8 @@ T61 counts the packed kitchen sheets and 4.48 MB for the lane plus 1.05 MB reser
 
 **The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the part is off the screen, within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel. The HUD is opaque and stops nothing.
 
+**Light and weather (T61).** The hour's tint and the rime of a frosty day (`src/scene/sky.ts`) lie between the lane and the room, so nothing inside changes its colours. Lit panes, their glow, drops and rings are frames of `street`. The rain's clocks never stand: a drop or ring under a place or a mark is not drawn.
+
 In the seeded rooms at 667×320 the counts and the ready triangle are told apart in grey, but the three dishes on the pass are too small to name in the full hall: T59 must keep their names in the order list.
 
 T60 desktop stress measurement (2026-12-29, headless Chromium 161, Canvas, 844×390 viewport, 1948×900 render, 60 cap): 646 rendered intervals over about 11 s, 59.48 FPS, p50 16.7 ms, p95 19.5 ms, 0% over 50 ms. Twenty title/shift scene replacements with 2 heroes, 4 staff and 16 guest looks held 106 textures, 366–367 live objects, one game and 17 window/document listeners at the title; no browser or load errors. Heap and GPU memory were not measured. `art/budget.py`: start 4.49 MB, art 6.77 MB, offline 13.70 MB, textures 86.25 MB, repaint peak 95.69 MB (projected).

@@ -4,7 +4,7 @@ import { laneBox } from '../../src/scene/art';
 import { corners } from '../../src/scene/touch';
 import { project, view } from '../../src/scene/iso';
 import { wholeRoom } from '../../src/core/room';
-import { createStreet, MAX_STEP, poseOval, streetParts, SWAY, touches, type Cover, type Pose } from '../../src/scene/street';
+import { createRain, createStreet, lights, MAX_STEP, poseOval, rainParts, streetParts, SWAY, touches, type Cover, type Pose } from '../../src/scene/street';
 
 const parts = streetParts(laneBox);
 const cover = (box: Box): Cover => ({ points: corners(box), near: 0 });
@@ -147,6 +147,33 @@ describe('the clocks of the lane', () => {
   });
 });
 
+
+describe('the rain and the lamps', () => {
+  it('keeps every drop and ring inside its area, and they fall and open without end', () => {
+    for (const { id, area, poses } of rainParts()) for (let age = 0; age < 100; age++) for (const pose of poses(age)) {
+      const box = poseBox(pose);
+      if (!box) continue;
+      expect(box.left, id).toBeGreaterThanOrEqual(area.left);
+      expect(box.right, id).toBeLessThanOrEqual(area.right);
+      expect(box.top, id).toBeGreaterThanOrEqual(area.top);
+      expect(box.bottom, id).toBeLessThanOrEqual(area.bottom);
+    }
+  });
+
+  it('lets a drop under a mark fall on unseen, so that none hangs in the air', () => {
+    const rain = createRain(laneBox), drop = rain.parts.find(({ id }) => id === 'drop-1')!, age = drop.age;
+    run(rain, 0, 20, everywhere, [cover(drop.area)]);
+    expect([drop.age, drop.hidden]).toEqual([age + 20, true]);
+    run(rain, 20, 5);
+    expect([drop.age, drop.hidden]).toEqual([age + 25, false]);
+  });
+
+  it('has a pane in the sheet for every lit window and lamp, the lamps lighting the ground below', () => {
+    const lit = lights(laneBox);
+    expect(lit.map(({ frame }) => frame.replace(/-\d+$/, ''))).toEqual([...Array(6).fill('lit'), ...Array(3).fill('lamp-lit')]);
+    for (const { pool, frame } of lit) expect((pool ?? 0) > 20, frame).toBe(frame.startsWith('lamp'));
+  });
+});
 
 describe('the rare visitors', () => {
   it('shares one schedule with 20–60 second gaps and shows every kind over an hour', () => {

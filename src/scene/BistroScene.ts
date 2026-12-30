@@ -18,6 +18,7 @@ import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, 
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
 import { poseOval, touches } from './street';
+import { lightOf } from './sky';
 import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
@@ -373,6 +374,7 @@ export class BistroScene extends Phaser.Scene {
     };
     this.events.once('shutdown', cleanupLane);
     this.events.once('destroy', cleanupLane);
+    this.syncSky();
     this.roomImage = this.add.image(0, 0, BLANK);
     this.syncRoomPicture();
     const deck = terraceBox();
@@ -574,6 +576,7 @@ export class BistroScene extends Phaser.Scene {
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
       window.__bistro.rooms = () => roomsHeld(this);
       window.__bistro.lane = () => this.laneShown;
+      window.__bistro.sky = () => this.laneArt?.sky() ?? null;
       // Each part that moves outside, and which places and marks it lies under now.
       window.__bistro.street = () => {
         const over = [
@@ -581,9 +584,9 @@ export class BistroScene extends Phaser.Scene {
           ...Object.entries(window.__bistro!.roomSignals!()).flatMap(([kind, marks]) => kind === 'boxes' || kind === 'clear'
             ? Object.entries(marks as Record<string, Box>).map(([id, box]) => ({ id, points: corners(box), near: 0 })) : []),
         ];
-        return (this.laneArt?.street() ?? []).map(({ id, area, age, poses }) => ({
+        return (this.laneArt?.street() ?? []).map(({ id, area, age, poses, hidden }) => ({
           id, area: this.screenBox(area), pose: JSON.stringify(poses(age)),
-          under: poses(age).flatMap(pose => {
+          under: (hidden ? [] : poses(age)).flatMap(pose => {
             const oval = poseOval(pose, laneBox);
             if (!oval) return [];
             const at = this.screenPoint(oval.x, oval.y), scale = this.onScreen();
@@ -630,7 +633,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.sky = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -1641,7 +1644,12 @@ export class BistroScene extends Phaser.Scene {
     // Paused, nobody moves, but what hangs over them is still laid out.
     if (!this.session.paused()) this.syncRoomLife();
     this.layMarks();
+    this.syncSky();
     this.syncStreet();
+  }
+  /** The hour and the day's weather, over the lane. */
+  private syncSky() {
+    this.laneArt?.light(lightOf(this.session.sky()));
   }
   /** Moves what lives on the lane, by the game's time. Paused or with reduced motion it stands as it was. */
   private syncStreet() {

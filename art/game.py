@@ -133,7 +133,8 @@ SHEETS = {
     'lane-terrace': ('lane-terrace',),
     # What moves on the lane, each frame in its place in the lane's picture (art/lane.py `moving_parts`).
     'street': (*(f'crown-{i}' for i in range(1, 8)), 'laundry-line', *(f'laundry-{i}' for i in range(1, LAUNDRY_WAVES + 1)),
-               'smoke-1', 'smoke-2', 'smoke-3', 'glint', 'cloud', 'cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour', 'shutter-closed', 'shutter-half'),
+               'smoke-1', 'smoke-2', 'smoke-3', 'glint', 'cloud', 'cat-walk', 'cat-sit', 'sparrows', 'cyclist', 'neighbour', 'shutter-closed', 'shutter-half',
+               *(f'lit-{i}' for i in range(1, 7)), *(f'lamp-lit-{i}' for i in range(1, 4)), 'halo', 'raindrop', 'ripple'),
     'terrace': ('terrace', 'terrace-closed'),
 }
 # Extra space for the pass rail and deck rails. Keep the original anchors.

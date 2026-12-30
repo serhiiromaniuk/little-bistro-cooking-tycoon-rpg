@@ -9,7 +9,8 @@ import type { StoveSign } from '../core/heat';
 import { wholeRoom } from '../core/room';
 import type { Box } from './camera';
 import { project, view, type Point } from './iso';
-import { createStreet, type Cover } from './street';
+import { FROST_EDGES, type Light } from './sky';
+import { createRain, createStreet, lights, type Cover, type Pose } from './street';
 import { worldSize } from './profile';
 
 /** Pixels of a sheet for one unit of the world. */
@@ -70,6 +71,12 @@ export const ROOM_RETRY = 5000;
 export const GROUND = '#a0a488';
 /** Under the room and the terrace. */
 const LANE_DEPTH = -1;
+/** What the hour and the weather lay over the lane, still under the room: nothing inside changes its colours. */
+const FROST_DEPTH = -0.6, VEIL_DEPTH = -0.52, TINT_DEPTH = -0.5, GLOW_DEPTH = -0.4, LIT_DEPTH = -0.39, RAIN_DEPTH = -0.3;
+/** The rime of a frosty day and the pale wash over all of it. */
+const RIME = 0xf2f8ff, FROST_WASH = 0xd8e6f4;
+/** Past every edge a camera can show. */
+const EVERYWHERE = [-3000, -3000, 7000, 7000] as const;
 
 /** Fetches a picture past Phaser's loader, again and again until it arrives. Returns how to give up. */
 function fetchLate(name: string, arrived: (file: HTMLImageElement) => void) {
@@ -95,9 +102,22 @@ export function laneBox(id: string): Box {
 }
 
 /**
+ * Phaser's canvas renderer asks for multiply and screen with pictures that have not loaded when the question is
+ * put, and then paints plainly. Every browser the game runs in has both.
+ */
+function allowBlends(scene: Phaser.Scene) {
+  const { blendModes } = scene.sys.renderer as unknown as { blendModes: unknown[] };
+  // WebGL keeps something else under this name.
+  if (typeof blendModes[0] !== 'string') return;
+  blendModes[2] = 'multiply';
+  blendModes[3] = 'screen';
+}
+
+/**
  * The lane is only scenery. It comes by itself after the first drawn frame, past Phaser's loader, so
  * nothing waits for it: the game plays on over the plain ground until it arrives, or without it.
  * `shown` tracks whether the lane, the current room’s patches and all that moves out there are ready.
+ * The light and weather of `light` lie over the lane once it is there.
  */
 export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const { textures } = scene, { events } = scene.game;
@@ -129,24 +149,65 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const base = layer('lane', LANE_DEPTH);
   const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, LANE_DEPTH + 0.01 * (i + 1)) }));
 
-  const street = createStreet(laneBox), streetKey = sheetKey('street');
+  const street = createStreet(laneBox), rain = createRain(laneBox), streetKey = sheetKey('street');
   let moving: Phaser.GameObjects.Image[][] | undefined, stopStreet: (() => void) | undefined;
-  const placeStreet = () => street.parts.forEach(({ poses, age }, i) => poses(age).forEach(({ frame, x, y, angle, scale, alpha }, j) => {
-    const image = moving![i]![j]!;
+  let falling: Phaser.GameObjects.Image[] = [];
+  /** The lit glass of the windows and lamps, and after it the glows, each with its own share of the light. */
+  let panes: Phaser.GameObjects.Image[] = [], glows: { image: Phaser.GameObjects.Image; share: number }[] = [];
+  const set = (image: Phaser.GameObjects.Image, { frame, x, y, angle, scale, alpha }: Pose) => {
     if (image.frame.name !== frame) setLaneFrame(image, frame);
     image.setPosition(x, y).setRotation(angle).setScale(scale).setAlpha(alpha);
-  }));
+  };
+  const placeStreet = () => street.parts.forEach(({ poses, age }, i) => poses(age).forEach((pose, j) => set(moving![i]![j]!, pose)));
+  const placeRain = () => rain.parts.forEach(({ poses, age, hidden }, i) => {
+    const pose = poses(age)[0]!;
+    set(falling[i]!, hidden ? { ...pose, alpha: 0 } : pose);
+  });
+
+  let light: Light | undefined;
+  allowBlends(scene);
+  const veil = scene.add.graphics().setDepth(VEIL_DEPTH);
+  const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode('MULTIPLY');
+  const frost = scene.add.graphics().setDepth(FROST_DEPTH).setVisible(false);
+  // A soft band and a bright line in it.
+  for (const [width, alpha] of [[6, 0.25], [2, 0.7]] as const) {
+    frost.lineStyle(width, RIME, alpha);
+    for (const [x1, y1, x2, y2] of FROST_EDGES) frost.lineBetween(x1, y1, x2, y2);
+  }
+  const applyLight = () => {
+    const there = base.ready() && light;
+    frost.setVisible(!!there && there.frost);
+    veil.clear();
+    tint.clear();
+    if (there && there.veil) veil.fillStyle(FROST_WASH, there.veil).fillRect(...EVERYWHERE);
+    if (there && there.tint !== 0xffffff) tint.fillStyle(there.tint, 1).fillRect(...EVERYWHERE);
+    const glow = there ? there.glow : 0;
+    for (const image of panes) image.setVisible(glow > 0);
+    for (const { image, share } of glows) image.setVisible(glow > 0).setAlpha(glow * share);
+    for (const image of falling) image.setVisible(!!there && there.rain);
+    if (there && there.rain && falling.length) placeRain();
+  };
   /** Turned and scaled round the middle of what is drawn, not of the lane. */
   const setLaneFrame = (image: Phaser.GameObjects.Image, frame: string) => {
     const { spriteSourceSize: { x, y, w, h }, sourceSize } = artPlace(frame)!.frame;
     return image.setFrame(frame).setOrigin((x + w / 2) / sourceSize.w, (y + h / 2) / sourceSize.h);
   };
   const addStreet = () => {
-    const add = (frame: string, depth: number) => setLaneFrame(scene.add.image(0, 0, streetKey, frame), frame).setDepth(LANE_DEPTH + 0.1 + depth);
+    const place = (frame: string, depth: number) => setLaneFrame(scene.add.image(0, 0, streetKey, frame), frame).setDepth(depth);
+    const add = (frame: string, depth: number) => place(frame, LANE_DEPTH + 0.1 + depth);
+    for (const { frame, x, y, glow, pool } of lights(laneBox)) {
+      panes.push(place(frame, LIT_DEPTH).setPosition(x, y));
+      const halo = (at: number, wide: number, high: number, share: number) => glows.push({ share,
+        image: place('halo', GLOW_DEPTH).setPosition(x, at).setScale(wide, high).setBlendMode('SCREEN') });
+      halo(y, glow, glow, 0.8);
+      // A lamp lights the ground round its foot too.
+      if (pool !== null) halo(y + pool, 1.4, 0.7, 1);
+    }
+    falling = rain.parts.map(({ poses, age }) => place(poses(age)[0]!.frame, RAIN_DEPTH));
     const line = laneBox('laundry-line');
     const images = street.parts.map(({ id, poses, age }, i) => {
-      if (id === 'laundry') add('laundry-line', 0.01 * i - 0.001).setPosition((line.left + line.right) / 2, (line.top + line.bottom) / 2);
-      return poses(age).map(({ frame }) => add(frame, 0.01 * i));
+      if (id === 'laundry') add('laundry-line', 0.001 * i - 0.0001).setPosition((line.left + line.right) / 2, (line.top + line.bottom) / 2);
+      return poses(age).map(({ frame }) => add(frame, 0.001 * i));
     });
     moving = images;
     placeStreet();
@@ -159,6 +220,7 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
 
   const ready = () => {
     loadStreet();
+    applyLight();
     shown(base.ready() && !!moving && patches.every(({ wanted, layer }) => !wanted || layer.ready()));
   };
   const load = () => base.sync(true);
@@ -176,13 +238,34 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
       if (!moving) return;
       street.step(now, seen, covered);
       placeStreet();
+      if (!light?.rain) return;
+      rain.step(now, seen, covered);
+      placeRain();
     },
-    street: () => moving ? street.parts : [],
+    /** The light and weather to show. Also called while the game is paused; it moves nothing. */
+    light(next: Light) {
+      if (light && light.tint === next.tint && light.veil === next.veil && light.glow === next.glow && light.rain === next.rain && light.frost === next.frost) return;
+      light = next;
+      applyLight();
+    },
+    /** What of the light and weather is drawn now. */
+    sky: () => ({
+      tint: base.ready() && light ? light.tint : null,
+      frost: frost.visible,
+      lit: panes.filter(image => image.visible).length,
+      drops: falling.filter(image => image.visible).length,
+    }),
+    /** A hidden part of the rain shows nothing now. */
+    street: () => !moving ? [] : light?.rain ? [...street.parts, ...rain.parts] : street.parts,
     destroy() {
       events.off('postrender', load);
       stopStreet?.();
       moving?.flat().forEach(image => image.destroy());
       moving = undefined;
+      for (const object of [...falling, ...panes, ...glows.map(({ image }) => image), veil, tint, frost]) object.destroy();
+      falling = [];
+      panes = [];
+      glows = [];
       if (textures.exists(streetKey)) textures.remove(streetKey);
       for (const { clear } of [base, ...patches.map(({ layer }) => layer)]) clear();
     },

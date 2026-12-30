@@ -177,12 +177,73 @@ export const MAX_STEP = 5;
 /** Every part starts somewhere in the middle of its movement, but the first cloud is still to come. */
 const START = 40;
 
+/** What shines after 17:00: its frame of the `street` sheet, where, how wide its glow is, and how far below the ground is lit. */
+export type Lit = { frame: string; x: number; y: number; glow: number; pool: number | null };
+const LIT_WINDOWS = 6, LAMPS = 3;
+/** From the middle of a lantern's glass down to its foot (art/lane.py `lamps`). */
+const LANTERN_UP = 1.475 * UP;
+export const lights = (boxOf: FrameBox): Lit[] => [
+  ...Array.from({ length: LIT_WINDOWS }, (_, i) => ({ frame: `lit-${i + 1}`, ...middle(boxOf(`lit-${i + 1}`)), glow: 0.75, pool: null })),
+  ...Array.from({ length: LAMPS }, (_, i) => ({ frame: `lamp-lit-${i + 1}`, ...middle(boxOf(`lamp-lit-${i + 1}`)), glow: 0.8, pool: LANTERN_UP })),
+];
+
+/** Where it rains, in units of the world: all that a screen can show round the room, which hides what falls behind it. */
+const SKY = { left: -190, top: -90, width: 1330, height: 700 };
+const DROPS = 110, FALL_TICKS = 8;
+/** A drop falls this far and drifts this far to the left, leaning with its way. */
+const FALL = 80, DRIFT_LEFT = 16;
+/** Spreads any number of points evenly, without chance: every picture of the rain is the same. */
+const spread = (i: number, step: number) => (i * step) % 1;
+const drops = Array.from({ length: DROPS }, (_, i): Part => {
+  const x = SKY.left + SKY.width * spread(i + 1, 0.7548776662), y = SKY.top + SKY.height * spread(i + 1, 0.5698402909);
+  const late = spread(i + 1, 0.6180339887);
+  return {
+    id: `drop-${i + 1}`, area: { left: x - DRIFT_LEFT - 6, right: x + 6, top: y - 14, bottom: y + FALL + 14 },
+    poses: age => {
+      const share = (age / FALL_TICKS + late) % 1;
+      return [{ frame: 'raindrop', x: x - DRIFT_LEFT * share, y: y + FALL * share, angle: Math.atan2(DRIFT_LEFT, FALL), scale: 1, alpha: 0.9 * fade(share, 0.2) }];
+    },
+  };
+});
+
+/** Where rings open in the rain, in cells with the height of the ground there: on the stream, the lane and the path. */
+const PUDDLES = [
+  [15.2, 1.9, -0.38], [16.6, 1.5, -0.38], [17.3, -0.4, -0.38], [15.9, -1.3, -0.38], [15.3, -3.2, -0.38], [16.9, -3.9, -0.38], [15.8, -5.3, -0.38],
+  [12.9, -3.1, -0.05], [13.8, -1.6, -0.05], [12.7, 0.3, -0.05], [13.7, 1.6, -0.05], [15.1, 3.4, -0.05], [14.7, 5.2, -0.05], [15.5, 6.6, -0.05],
+  [13.4, 7.9, -0.05], [14.8, 8.6, -0.05], [12.8, 9.4, -0.05], [14.1, 10.8, -0.05], [12.6, 11.9, -0.05], [13.9, 13.2, -0.05],
+  [10.6, 8.7, -0.12], [10.4, 10.9, -0.12],
+] as const;
+const RIPPLE_TICKS = 16;
+const ripples = PUDDLES.map(([cx, cy, cz], i): Part => {
+  const { x, y } = spot(cx, cy, cz);
+  return {
+    id: `ripple-${i + 1}`, area: { left: x - 18, right: x + 18, top: y - 10, bottom: y + 10 },
+    poses: age => {
+      const share = (age / (RIPPLE_TICKS + i % 5) + spread(i + 1, 0.6180339887)) % 1;
+      return [{ frame: 'ripple', x, y, angle: 0, scale: 0.25 + 0.95 * share, alpha: Math.min(1, share * 6) * (1 - share) }];
+    },
+  };
+});
+
+/** What falls on a rainy day, the rings under the drops. */
+export const rainParts = (): Part[] => [...ripples, ...drops];
+
 /**
  * Each part has a clock of its own, in ticks of the game. It stands while nobody sees the part or something lies over
- * it, and goes on from there, so nothing ever jumps. A caller who does not `step` holds the whole street still.
+ * it (the rain's runs on), and goes on from there, so nothing ever jumps. A caller who does not `step` holds the whole
+ * street still.
  */
-export function createStreet(boxOf: FrameBox, random: () => number = Math.random) {
-  const parts = [...streetParts(boxOf), visitors(boxOf, random)].map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'visitors' ? 0 : START }));
+export const createStreet = (boxOf: FrameBox, random: () => number = Math.random) =>
+  clocks([...streetParts(boxOf), visitors(boxOf, random)], boxOf);
+
+/**
+ * The rain, which only a rainy day moves. A drop hung still in the air would look wrong, so one that would
+ * fall under a place or a mark falls on unseen.
+ */
+export const createRain = (boxOf: FrameBox) => clocks(rainParts(), boxOf, true);
+
+function clocks(all: Part[], boxOf: FrameBox, hides = false) {
+  const parts = all.map(part => ({ ...part, age: part.id === 'cloud' || part.id === 'visitors' ? 0 : START, hidden: false }));
   let last: number | undefined;
   return {
     parts,
@@ -194,7 +255,9 @@ export function createStreet(boxOf: FrameBox, random: () => number = Math.random
       for (const part of parts) {
         if (!overlap(part.area, seen)) continue;
         const next = part.poses(part.age + passed).flatMap(pose => poseOval(pose, boxOf) ?? []);
-        if (!next.some(oval => covered.some(cover => touches(oval, cover)))) part.age += passed;
+        const under = next.some(oval => covered.some(cover => touches(oval, cover)));
+        part.hidden = hides && under;
+        if (hides || !under) part.age += passed;
       }
     },
   };

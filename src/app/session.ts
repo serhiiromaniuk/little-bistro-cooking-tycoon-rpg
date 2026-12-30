@@ -1,6 +1,7 @@
 import { findEntry, roomOf } from '../core/room';
 import { AUTO_STOP_LIST, hasBoard, stopListOf } from '../core/board';
 import { clockMinutes } from '../core/clock';
+import { weatherOf } from '../core/district';
 import { eveningReport, loanOffered, menuPortions, spendingReport, suppliesOffered, weekReport } from '../core/day';
 import { keptDays } from '../core/history';
 import { daySums } from '../core/ledger';
@@ -1124,6 +1125,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     },
     strategy,
     clock,
+    /** The minute of the day and the id of its weather, for the light outside. */
+    sky() {
+      const { day, seed } = phasePending ? committedState : state;
+      return { minute: clockMinutes(phasePending ? committedState : state), weather: weatherOf(seed, day).id };
+    },
     subscribeClock(listener: () => void) { clockListeners.add(listener); return () => { clockListeners.delete(listener); }; },
     openBistro: () => send({ type: 'OPEN_BISTRO' }),
     /** The daytime view holds the clock without changing the saved game. */

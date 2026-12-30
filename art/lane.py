@@ -239,6 +239,29 @@ def stream():
             box((x, -2.22, -0.14), (0.045, 0.05, 0.58), LEAVES[2], bevel=0.01).rotation_euler.y = (j - 1.5) * 0.28
 
 
+# Street lamps (T61), by their cell: clear of both patches, the visitors' ways and the room.
+LAMPS = ((10.45, -0.9), (14.4, -0.9), (4.45, 11.75))
+LAMP_UP = 1.32
+# The house windows in sight that are lit after 17:00 (`roof`): those of the fronts by their place and the
+# height of their eaves, then the little attic windows of the gables. The one the shutter closes stays dark.
+LIT_FRONTS = ((6.75, -2.15, 1.65), (9.45, -2.15, 1.65), (11.725, -3.35, 1.5), (13.275, -3.35, 1.5))
+LIT_GABLES = ((-2.5, 1.6, 2.1), (-2.75, 8.5, 1.8))
+
+
+def lamps():
+    """Iron posts with a lantern of pale glass. They take nothing from `random`, so the district stays as it was."""
+    for x, y in LAMPS:
+        cylinder((x, -y, -0.15), 0.11, 0.2, '#3C4244')
+        cylinder((x, -y, (LAMP_UP - 0.2) / 2), 0.038, LAMP_UP + 0.1, '#3C4244')
+        box((x, -y, LAMP_UP + 0.15), (0.17, 0.17, 0.28), '#B9C3BC')
+        for dx in (-0.095, 0.095):
+            for dy in (-0.095, 0.095):
+                box((x + dx, -y + dy, LAMP_UP + 0.15), (0.028, 0.028, 0.3), '#3C4244', bevel=0.004)
+        box((x, -y, LAMP_UP), (0.25, 0.25, 0.05), '#3C4244')
+        box((x, -y, LAMP_UP + 0.32), (0.29, 0.29, 0.06), '#3C4244')
+        ball((x, -y, LAMP_UP + 0.39), 0.07, '#3C4244')
+
+
 def district(hall=False, terrace=False):
     global PAVERS
     random.seed(23)
@@ -281,6 +304,7 @@ def district(hall=False, terrace=False):
     for x, y, h in ((-3, 12, 2.7), (0, 14, 2.4), (4, 15, 3.4), (11, 13, 2.8), (20, 10, 3.1),
                     (5, -9, 3.2), (0, -7, 3.5), (22, 6, 3.8), (-5, -4, 3.6)):
         tree(x, y, h)
+    lamps()
 
 
 # The washing line, from the gable of the slate house to a post on the lawn.
@@ -431,6 +455,38 @@ def shutter(opening=0):
     return list(set(bpy.context.collection.objects) - before)
 
 
+def lit_window(u, front, height):
+    """A pane just before the window's glass and behind its bars; pack.py gives it its light."""
+    return [box((u, -front - 0.087, height - 0.87), (0.76, 0.004, 0.98), '#FFC86A', bevel=0)]
+
+
+def lit_attic(end, y, height):
+    """The same for the little window in the gable at `end`."""
+    return [box((end + 0.077, -y, height + 0.45), (0.004, 0.6, 0.55), '#FFC86A', bevel=0)]
+
+
+def lit_lantern(x, y):
+    """The two panes of a lantern that face the camera, between its iron corners."""
+    return [box((x + 0.087, -y, LAMP_UP + 0.155), (0.004, 0.17, 0.25), '#FFC86A', bevel=0),
+            box((x, -y - 0.087, LAMP_UP + 0.155), (0.17, 0.004, 0.25), '#FFC86A', bevel=0)]
+
+
+def halo():
+    """Only its size counts: pack.py turns it into a warm glow."""
+    return [ball((0, 0, 0), 1.0, '#FFC86A', scale=(1, 1, 0.02))]
+
+
+def raindrop():
+    """A short streak; the game leans it the way it falls."""
+    return [cylinder((0, 0, 0), 0.024, 0.5, '#DCE8EE', bevel=0)]
+
+
+def ripple():
+    """A ring flat on the water or the stones."""
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.022)
+    return [finish(bpy.context.object, '#E4EEEC', 0.6, 0, 0)]
+
+
 def moving_parts(waves):
     """
     Builds the district once with all that moves in it. Yields the name of each frame of the `street` sheet, the
@@ -454,3 +510,9 @@ def moving_parts(waves):
     yield 'neighbour', passer(), False, []
     yield 'shutter-closed', shutter(), False, []
     yield 'shutter-half', shutter(0.55), False, []
+    windows = [(lit_window, at) for at in LIT_FRONTS] + [(lit_attic, at) for at in LIT_GABLES]
+    yield from ((f'lit-{i + 1}', pane(*at), True, []) for i, (pane, at) in enumerate(windows))
+    yield from ((f'lamp-lit-{i + 1}', lit_lantern(*at), True, []) for i, at in enumerate(LAMPS))
+    yield 'halo', halo(), False, []
+    yield 'raindrop', raindrop(), False, []
+    yield 'ripple', ripple(), False, []

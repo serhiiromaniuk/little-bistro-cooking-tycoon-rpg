@@ -49,6 +49,28 @@ def scenery(render, name):
         shade = Image.new('RGBA', render.size, '#2F3C44')
         shade.putalpha(render.getchannel('A').filter(ImageFilter.GaussianBlur(9)).point(lambda a: max(0, a - 6) * 0.24))
         return shade
+    if name.startswith(('lit-', 'lamp-lit-')):
+        # Lamp light, brighter towards the middle of the pane, where its bars and whatever stands before it cut it.
+        shape = render.getchannel('A')
+        left, top, right, bottom = shape.getbbox()
+        core = Image.new('L', render.size)
+        ImageDraw.Draw(core).ellipse((left, top, right, bottom), fill=255)
+        light = Image.composite(Image.new('RGBA', render.size, '#FFE9A8'), Image.new('RGBA', render.size, '#F2A94E'),
+                                core.filter(ImageFilter.GaussianBlur((right - left) / 4)))
+        light.putalpha(shape)
+        return light
+    if name == 'halo':
+        left, top, right, bottom = render.getchannel('A').getbbox()
+        core = Image.new('L', render.size)
+        ImageDraw.Draw(core).ellipse((left + (right - left) / 4, top + (bottom - top) / 4,
+                                      right - (right - left) / 4, bottom - (bottom - top) / 4), fill=150)
+        glow = Image.new('RGBA', render.size, '#FFB957')
+        glow.putalpha(core.filter(ImageFilter.GaussianBlur((right - left) / 8)))
+        return glow
+    if name in ('raindrop', 'ripple'):
+        pale = Image.new('RGBA', render.size, '#E2EEF4')
+        pale.putalpha(render.getchannel('A').filter(ImageFilter.GaussianBlur(0.4)).point(lambda a: a * 0.85))
+        return pale
     if name.startswith('smoke'):
         render = haze(render, 2.5)
         render.putalpha(render.getchannel('A').point(lambda a: max(0, a - 6) * 0.9))
