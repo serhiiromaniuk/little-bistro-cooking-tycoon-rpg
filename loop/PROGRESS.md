@@ -102,7 +102,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another.
   - [x] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts.
 
-  - [ ] [hard] Profile WebKit Canvas drawing with the finished cast. In src/scene/ separate the cost of static scenery, moving figures and marks, then reduce the measured bottleneck. See RL «T63 smoothness» for attempts already tried. Keep the same picture, input and memory budget. Done when stress-perf.spec.ts and render-cap.spec.ts at 844×390 meet TR §6.1 for the full cast and 120 Hz walk. If the software renderer still misses, record the measured limit and the fastest correct version. Compare Chromium and WebKit at both sharpnesses.
+  - [x] [hard] Profile WebKit Canvas drawing with the finished cast.
 
 - [ ] T50 The other screens (RL (d)), 12 turns.
 
@@ -149,9 +149,12 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Flame, steam and sink water are redrawn in art/signals.py at the same frame count and sheet size; `art/budget.py` has only 0.02 MB spare at the repaint peak, so no sheet may grow.
-- `stress-perf` now runs in the larger hall with the terrace and asserts 96 MB of textures; in this run Chromium held 58.5 FPS and WebKit 46.7 at 1558×720.
+- All slices of T48 are done, so a planner can review the ticket. T50 is next.
+- WebKit Canvas now has the lane and the hour's colour in the page, under a transparent canvas (`underlay` in `art.ts`); Chromium and WebGL draw as before. Measurements and dropped attempts: RL «WebKit Canvas».
+- `getImageData` on the game canvas shows no lane in WebKit: tests use `shownRoom` of `fixtures.ts`.
+- `stress-perf` now fails when the full cast misses TR §6.1 at either sharpness. WebKit at 1948×900 passes by about 1 FPS, so run it alone on a quiet machine.
 - Timing specs alone: `--project=chromium-timing --project=webkit-timing --no-deps --workers=1`.
-- Run browser specs with `--grep`: all of first-day.spec takes 8 minutes, and a run killed by `timeout` leaves its two preview servers on 4317 and 4318.
-- `npm run test` runs two Vitest workers and takes about 7 minutes; without the cap it has produced no results.
-- WebKit Canvas and phone checks remain provisional.
+- `lane-arrivals` «with terrace with board» failed once in WebKit among four workers (no step seen on the threshold) and then passed 5 of 5.
+- `art/budget.py` has only 0.02 MB spare at the repaint peak, so no sheet may grow.
+- Vite refuses a second preview of this repo: stop your own before a browser run. A run killed by `timeout` may leave servers on 4317 and 4318.
+- `npm run test` runs two Vitest workers and takes about 7 minutes. Phone checks remain provisional.

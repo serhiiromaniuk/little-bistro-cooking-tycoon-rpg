@@ -169,9 +169,19 @@ T63 smoothness (2026-12-30, headless desktop Canvas, 844×390, 60 cap; a shared 
 | Panning | 58.2, 17/18.5 ms | 1558×720: 55.8, 17/24 ms |
 | Zooming | 58.4, 17.1/18.3 ms | 1558×720: 58.6, 17/18 ms |
 
-Walks pass at 60 and 30 caps on simulated 60 and 120 Hz screens in Chromium and on 60 Hz in WebKit. WebKit Canvas now uses a plain wash matching the hour's tint at the lane's average colour and draws the glows with ordinary alpha. This softens contrast but avoids the expensive multiply and screen passes without extra textures.
+The WebKit column is from before the change below.
 
-**WebKit misses both targets.** The full cast averaged 45.4 FPS (21/25 ms, 1.8% over 50 ms) and dropped to 1558×720. The 120 Hz walk at the 60 cap got 78 callbacks/s (needs over 108). Even omitting the tint entirely gave only 53.4 FPS at 1948×900 and 96 callbacks/s. Tinted canvases slowed the walk to 29 FPS and encoding new images paused the shift. The remaining cost is in drawing the scene itself. No phone has run this.
+**WebKit Canvas (T48, 2026-12-30).** A frame of the sharp full cast took about 22 ms there: 10 to present a canvas of that size with nothing on it, 2.5 for the game's own step, 4 for the still lane, 3 for the full-screen tint, 3 for the rest. So the lane's pictures now lie in the page under a transparent canvas (`underlay` in `art.ts`) and the hour's colour over them there; the canvas washes only the moving parts, `source-atop`. This works because WebKit's tint is a plain alpha wash, not Chromium's multiply. Paused pictures at noon, evening, frost and rain differ from the old ones by at most 6 of 255. No texture was added. In every renderer a box check comes before the outlines of what the rain passes under (1 ms less in WebKit), and drops off the screen or under the floor are not drawn.
+
+The full cast on a rainy day from the first draw, about 12 s, the walk on a simulated 120 Hz screen at the 60 cap, 844×390:
+
+| | Chromium 161 | WebKit 27.2 | WebKit before |
+|---|---|---|---|
+| 1948×900, mean, p50/p95 | 58.7, 16.7/18.7 ms | 55.4–57.1, 17/20–21 ms (5 runs) | 45.4, 21/25 ms, dropped to 1558×720 |
+| 1558×720 | 59.4, 16.7/17.6 ms | 58.6, 17/18 ms | 58 |
+| Walk, callbacks/s (over 108) | 120 | 114–116 | 78–83 |
+
+All meet TR §6.1, WebKit at 1948×900 by about 1 FPS (54.8 once before the hidden drops went), so little may be added to its canvas. Tried and dropped there: a canvas kept on the CPU (`willReadFrequently`) presents in 2 ms but draws the scene in 37; a second canvas copied 1:1 for the lane or the room gains nothing; tinted copies slowed the walk to 29 FPS. No phone has run this, and players get WebGL, whose lane is drawn as before.
 
 **The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the camera has taken what the part shows off the screen; what leaves the screen or comes onto it by itself goes on, and the visitors wait at most 10 s. What stays in place also stops before it gets within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel, and a glint under one is not drawn. A visitor goes on and thins out unseen there, or it would hang and no other would come. The HUD is opaque and stops nothing.
 

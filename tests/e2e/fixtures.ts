@@ -72,6 +72,28 @@ export async function waitForLane(page: Page, timeout?: number) {
   await expect.poll(() => page.evaluate(() => window.__bistro?.lane?.()), { timeout }).toBe(true);
 }
 
+/** The room and the lane as they are seen, in canvas pixels: WebKit's lane lies in the page under the canvas (art.ts `underlay`). */
+export function shownRoom(page: Page) {
+  return page.evaluateHandle(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.game-area canvas')!, rect = canvas.getBoundingClientRect(), scale = canvas.width / rect.width;
+    const shown = document.createElement('canvas');
+    shown.width = canvas.width;
+    shown.height = canvas.height;
+    const ctx = shown.getContext('2d')!, under = document.querySelector<HTMLElement>('.lane-under');
+    const fill = (element: HTMLElement) => { ctx.fillStyle = getComputedStyle(element).backgroundColor; ctx.fillRect(0, 0, shown.width, shown.height); };
+    if (under) {
+      fill(under);
+      for (const image of [...under.querySelectorAll('img')].sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))) {
+        const { left, top, width, height } = image.getBoundingClientRect();
+        ctx.drawImage(image, (left - rect.left) * scale, (top - rect.top) * scale, width * scale, height * scale);
+      }
+      under.querySelectorAll('div').forEach(fill);
+    }
+    ctx.drawImage(canvas, 0, 0);
+    return shown;
+  });
+}
+
 /** For fixed crowd pictures, let the sheets decode during the paused restore before the first live draw. */
 export async function resumeWithLooks(page: Page, expected: number) {
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();

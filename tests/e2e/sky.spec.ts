@@ -3,7 +3,7 @@ import { createGameState } from '../../src/core/state';
 import { weatherOf } from '../../src/core/district';
 import { roomOf } from '../../src/core/room';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, canvasHeight, expect, resumeAfterGap, resumeWithLooks, screens, seedSave, setScreen, test, waitForLane } from './fixtures';
+import { cameraSettled, canvasHeight, expect, resumeAfterGap, resumeWithLooks, screens, seedSave, setScreen, shownRoom, test, waitForLane } from './fixtures';
 import type { Page } from '@playwright/test';
 
 const sky = (page: Page) => page.evaluate(() => window.__bistro!.sky!()!);
@@ -41,9 +41,9 @@ async function at(page: Page, weather: string, hour: number, held = false) {
   await cameraSettled(page);
 }
 
-/** The mean brightness of the canvas in a box of CSS px, from a paused and so unmoving picture. */
-const brightness = (page: Page, box: { left: number; top: number; right: number; bottom: number }) => page.evaluate(box => {
-  const canvas = document.querySelector<HTMLCanvasElement>('.game-area canvas')!, rect = canvas.getBoundingClientRect(), scale = canvas.width / rect.width;
+/** The mean brightness of the picture in a box of CSS px, from a paused and so unmoving picture. */
+const brightness = async (page: Page, box: { left: number; top: number; right: number; bottom: number }) => (await shownRoom(page)).evaluate((canvas, box) => {
+  const rect = document.querySelector('.game-area canvas')!.getBoundingClientRect(), scale = canvas.width / rect.width;
   const { data } = canvas.getContext('2d')!.getImageData((box.left - rect.left) * scale, (box.top - rect.top) * scale, (box.right - box.left) * scale, (box.bottom - box.top) * scale);
   let sum = 0;
   for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;

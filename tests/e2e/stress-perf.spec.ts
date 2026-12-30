@@ -1,12 +1,10 @@
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
-import { cameraSettled, expect, leaveShift, seedSave, test, waitForLane } from './fixtures';
+import { cameraSettled, canvasHeight, expect, leaveShift, seedSave, setScreen, test, waitForLane } from './fixtures';
+import type { Page } from '@playwright/test';
 
-test('full cast frame times and 20 scene replacements stay bounded', { tag: '@timing' }, async ({ page, context, browserName }) => {
-  test.setTimeout(240_000);
-  const failures: string[] = [];
-  page.on('requestfailed', request => failures.push(`${request.url()}: ${request.failure()?.errorText}`));
-  page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
+/** Opens the full cast's shift. Returns how to enter it again from the title. */
+async function openStress(page: Page) {
   await page.goto('/?renderer=canvas&scene=stress&fps=60');
   const state = createGameState(0);
   // The fullest late-game room, the one the texture budget of RL is for.
@@ -22,13 +20,35 @@ test('full cast frame times and 20 scene replacements stay bounded', { tag: '@ti
     await waitForLane(page);
   };
   await enter();
-  await page.getByRole('button', { name: 'Огляд' }).tap();
-  await cameraSettled(page);
-  await page.waitForTimeout(10_000);
-  const timing = await page.evaluate(() => window.__bistro!.perf!());
-  expect(timing.samples).toBeGreaterThan(100);
-  expect(timing.phase).toBe('service');
-  console.log('FRAME MEASUREMENT', JSON.stringify(timing));
+  return enter;
+}
+
+for (const sharpness of ['high', 'economy'] as const) {
+  test(`the full cast keeps the frame times of TR §6.1 in ${sharpness}`, { tag: '@timing' }, async ({ page }) => {
+    await setScreen(page, { width: 844, height: 390, sharpness });
+    await openStress(page);
+    await page.getByRole('button', { name: 'Огляд' }).tap();
+    await cameraSettled(page);
+    await page.waitForTimeout(12_000);
+    const timing = await page.evaluate(() => window.__bistro!.perf!());
+    console.log('FRAME MEASUREMENT', sharpness, JSON.stringify(timing));
+    expect(timing.phase).toBe('service');
+    // A phone too slow for the sharp picture is given the other one, which is no pass.
+    expect(await canvasHeight(page)).toBe(sharpness === 'high' ? 900 : 720);
+    expect(timing.samples).toBeGreaterThan(500);
+    expect(timing.averageFps).toBeGreaterThanOrEqual(55);
+    expect(timing.frameP50Ms).toBeLessThanOrEqual(18);
+    expect(timing.frameP95Ms).toBeLessThanOrEqual(25);
+    expect(timing.slowFrameShare).toBeLessThan(0.01);
+  });
+}
+
+test('20 scene replacements of the full cast stay bounded', { tag: '@timing' }, async ({ page, context, browserName }) => {
+  test.setTimeout(240_000);
+  const failures: string[] = [];
+  page.on('requestfailed', request => failures.push(`${request.url()}: ${request.failure()?.errorText}`));
+  page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
+  const enter = await openStress(page);
   // CDP exposes actual listeners on the two global targets on Chromium. Other engines
   // still check game, canvas, display-list and texture counts.
   const cdp = browserName === 'chromium' ? await context.newCDPSession(page) : null;

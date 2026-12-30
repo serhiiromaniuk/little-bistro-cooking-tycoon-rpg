@@ -4,7 +4,7 @@ import { graphics } from '../platform/settings';
 import { createLoopHold } from '../platform/loopHold';
 import { PerfSampler } from '../platform/perf';
 import { PerfRun, runMinutes, watchVisibility, type RunReport } from '../platform/perfRun';
-import { GROUND } from './art';
+import { GROUND, laneUnder } from './art';
 import { BistroScene, SCENE_FAILED, SCENE_READY } from './BistroScene';
 import { canvasSize, slowFrames, type RenderProfile } from './profile';
 import type { Session } from '../app/session';
@@ -38,6 +38,7 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     audio: { noAudio: true },
     // Seen round the lane, and in its place until it arrives.
     backgroundColor: GROUND,
+    transparent: laneUnder(renderer === 'canvas'),
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [new BistroScene(session)],
   });

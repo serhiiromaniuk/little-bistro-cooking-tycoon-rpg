@@ -7,8 +7,8 @@ import { LOOK_LIMIT } from '../content/looks';
 import { staff } from '../content/staff';
 import type { StoveSign } from '../core/heat';
 import { wholeRoom } from '../core/room';
-import type { Box } from './camera';
-import { project, view, type Point } from './iso';
+import { overlap, type Box } from './camera';
+import { project, unproject, view, type Point } from './iso';
 import { FROST_EDGES, laneWash, type Light } from './sky';
 import { createRain, createStreet, lights, type Cover, type Pose, drawn } from './street';
 import { worldSize } from './profile';
@@ -113,6 +113,71 @@ function allowBlends(scene: Phaser.Scene) {
   blendModes[3] = 'screen';
 }
 
+/**
+ * Whether the pictures of the lane lie in the page under a transparent canvas: on WebKit, so on any iPhone. Its
+ * canvas took 4 ms of each frame to draw them, and laying a scaled picture under it takes nearly nothing. All between
+ * the lane and the room is drawn with plain alpha there, so the colours stay the same.
+ */
+export const laneUnder = (canvas: boolean) => canvas && /AppleWebKit\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent);
+
+type Wash = { color: number; alpha: number };
+const NO_WASH: Wash = { color: 0, alpha: 0 };
+
+/** All that a pose of the lane may cover, turned as it is, with a margin for its soft edge. */
+function poseBox({ frame, x, y, angle, scale }: Pose): Box {
+  const { left, right, top, bottom } = laneBox(frame), cos = Math.abs(Math.cos(angle)), sin = Math.abs(Math.sin(angle));
+  const wide = right - left, high = bottom - top;
+  const w = (wide * cos + high * sin) * scale / 2 + 2, h = (wide * sin + high * cos) * scale / 2 + 2;
+  return { left: x - w, right: x + w, top: y - h, bottom: y + h };
+}
+
+/** A box of the page as large as the canvas and behind it, whose pictures follow the camera. */
+function underlay(canvas: HTMLCanvasElement) {
+  const box = document.createElement('div'), placed = new Map<HTMLImageElement, Box>();
+  box.className = 'lane-under';
+  box.style.backgroundColor = GROUND;
+  const sheets = [0, 1].map(() => box.appendChild(document.createElement('div')));
+  canvas.before(box);
+  let view: Box | undefined, sized = '';
+  const lay = () => {
+    if (!view) return;
+    const scale = parseFloat(canvas.style.width) / (view.right - view.left);
+    for (const [image, { left, top }] of placed) image.style.transform = `translate(${(left - view.left) * scale}px, ${(top - view.top) * scale}px) scale(${scale})`;
+  };
+  return {
+    /** Pictures lie over those that came before them in `order`. */
+    add(image: HTMLImageElement, at: Box, order: number) {
+      image.alt = '';
+      image.style.zIndex = String(order);
+      placed.set(image, at);
+      lay();
+      box.append(image);
+    },
+    /** Lays these colours over all the pictures, the first one lowest. */
+    wash(colours: readonly Wash[]) {
+      sheets.forEach((sheet, i) => {
+        const { color, alpha } = colours[i]!;
+        sheet.style.backgroundColor = `rgba(${color >> 16 & 255}, ${color >> 8 & 255}, ${color & 255}, ${alpha})`;
+      });
+    },
+    remove(image: HTMLImageElement) {
+      placed.delete(image);
+      image.remove();
+    },
+    cover(next: Box) {
+      // Phaser fits the canvas into its parent with these.
+      const { width, height, marginLeft, marginTop } = canvas.style, size = [width, height, marginLeft, marginTop].join();
+      const still = view && next.left === view.left && next.top === view.top && next.right === view.right && next.bottom === view.bottom;
+      if (still && size === sized) return;
+      if (size !== sized) Object.assign(box.style, { width, height, marginLeft, marginTop });
+      sized = size;
+      view = next;
+      lay();
+    },
+    destroy: () => box.remove(),
+  };
+}
+
 /** For so many draws the camera has to rest before the lane is laid out at the size of the screen. */
 const REST = 6;
 
@@ -179,75 +244,123 @@ function restingLane(scene: Phaser.Scene, layers: () => Phaser.GameObjects.Image
  */
 export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
   const { textures } = scene, { events } = scene.game;
-  /** A picture that lies still, there while it is wanted. */
-  const layer = (name: string, depth: number) => {
+  const canvas = !('gl' in scene.sys.renderer);
+  const under = laneUnder(canvas) ? underlay(scene.game.canvas) : undefined;
+  /** A picture that lies still, there while it is wanted, over those of a lower `order`. */
+  const layer = (name: string, order: number) => {
     const key = sheetKey(name);
-    let image: Phaser.GameObjects.Image | undefined, stop: (() => void) | undefined;
+    let image: Phaser.GameObjects.Image | undefined, laid: HTMLImageElement | undefined, stop: (() => void) | undefined;
     const add = () => {
-      const { left, top } = laneBox(name);
-      image = scene.add.image(left, top, key).setOrigin(0).setDepth(depth);
+      const box = laneBox(name);
+      if (under) under.add(laid = textures.get(key).getSourceImage() as HTMLImageElement, box, order);
+      else image = scene.add.image(box.left, box.top, key).setOrigin(0).setDepth(LANE_DEPTH + 0.01 * order);
       ready();
     };
     const clear = () => {
       stop?.();
       image?.destroy();
-      stop = image = undefined;
+      if (laid) under!.remove(laid);
+      stop = image = laid = undefined;
       if (textures.exists(key)) textures.remove(key);
     };
     return {
       sync(wanted: boolean) {
-        if (!wanted) { if (stop || image) clear(); }
-        else if (textures.exists(key)) { if (!image) add(); }
+        if (!wanted) { if (stop || image || laid) clear(); }
+        else if (textures.exists(key)) { if (!image && !laid) add(); }
         else stop ??= fetchLate(name, file => { stop = undefined; textures.addImage(key, file); add(); });
       },
-      ready: () => !!image,
+      ready: () => !!(image ?? laid),
       image: () => image,
       clear,
     };
   };
-  const base = layer('lane', LANE_DEPTH);
-  const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, LANE_DEPTH + 0.01 * (i + 1)) }));
+  const base = layer('lane', 0);
+  const patches = (['lane-hall', 'lane-terrace'] as const).map((name, i) => ({ wanted: false, layer: layer(name, i + 1) }));
 
   const resting = restingLane(scene, () => [base, ...patches.map(({ layer }) => layer)].flatMap(layer => layer.image() ?? []));
-  const canvas = !('gl' in scene.sys.renderer);
-  const { safari, mobileSafari } = scene.game.device.browser;
-  const webkit = canvas && (safari || mobileSafari);
-  // Only Chromium's canvas gains by a second picture. WebKit is slower with it.
+  // Only Chromium's canvas gains by a second picture.
   const keeps = canvas && /Chrome\//.test(navigator.userAgent);
   const street = createStreet(laneBox, __HARNESS__ ? window.streetRandom : undefined), rain = createRain(laneBox), streetKey = sheetKey('street');
   let moving: Phaser.GameObjects.Image[][] | undefined, stopStreet: (() => void) | undefined;
   let falling: Phaser.GameObjects.Image[] = [];
+  const dropBoxes = new WeakMap<Phaser.GameObjects.Image, Box>();
   /** The lit glass of the windows and lamps, and after it the glows, each with its own share of the light. */
   let panes: Phaser.GameObjects.Image[] = [], glows: { image: Phaser.GameObjects.Image; share: number }[] = [];
   const set = (image: Phaser.GameObjects.Image, { frame, x, y, angle, scale, alpha }: Pose) => {
     if (image.frame.name !== frame) setLaneFrame(image, frame);
     image.setPosition(x, y).setRotation(angle).setScale(scale).setAlpha(alpha);
   };
-  const placeStreet = () => street.parts.forEach((part, i) => drawn(part).forEach((pose, j) => set(moving![i]![j]!, pose)));
-  const placeRain = () => rain.parts.forEach((part, i) => set(falling[i]!, drawn(part)[0]!));
+  const placeStreet = () => {
+    const boxes: Box[] = [];
+    street.parts.forEach((part, i) => drawn(part).forEach((pose, j) => {
+      set(moving![i]![j]!, pose);
+      if (under && pose.alpha) boxes.push(poseBox(pose));
+    }));
+    if (under) washMoving(boxes);
+  };
+  /** Whether the floor of the painted room, which nothing shows through, lies over all of this. */
+  const underFloor = ({ left, right, top, bottom }: Box) => {
+    const { kitchen, dining } = startLayout.zones, hall = patches[0]!.wanted ? wholeRoom.zones.dining.h : dining.h;
+    const cells = [{ x: left, y: top }, { x: right, y: top }, { x: right, y: bottom }, { x: left, y: bottom }].map(corner => unproject(corner, view));
+    return [kitchen, { ...dining, h: hall }].some(zone => cells.every(({ x, y }) => x >= zone.x && x <= zone.x + zone.w && y >= zone.y && y <= zone.y + zone.h));
+  };
+  /** A drop that nobody can see is not drawn: most of them are off the screen or under the room, and each costs as much as one in sight. */
+  const placeRain = () => {
+    const painted = rooms.some(room => textures.exists(paintedKey(room)));
+    rain.parts.forEach((part, i) => {
+      const pose = drawn(part)[0]!, box = poseBox(pose), image = falling[i]!;
+      set(image, painted && underFloor(box) ? { ...pose, alpha: 0 } : pose);
+      dropBoxes.set(image, box);
+    });
+  };
 
   let light: Light | undefined;
   /** What the camera showed on the last draw, in units of the world. */
   let seenLast: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   allowBlends(scene);
-  const veil = scene.add.graphics().setDepth(VEIL_DEPTH);
-  const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode(webkit ? 'NORMAL' : 'MULTIPLY');
+  const veil = scene.add.graphics().setDepth(VEIL_DEPTH).setBlendMode(under ? 'SOURCE_ATOP' : 'NORMAL');
+  const tint = scene.add.graphics().setDepth(TINT_DEPTH).setBlendMode(under ? 'SOURCE_ATOP' : 'MULTIPLY');
   const frost = scene.add.graphics().setDepth(FROST_DEPTH).setVisible(false);
   // A faint band and a softer edge keep rime behind the room's signals.
   for (const [width, alpha] of [[6, 0.15], [2, 0.3]] as const) {
     frost.lineStyle(width, RIME, alpha);
     for (const [x1, y1, x2, y2] of FROST_EDGES) frost.lineBetween(x1, y1, x2, y2);
   }
+  /** The frost and the hour over the lane, as they are now. */
+  let washes: readonly [Wash, Wash] = [NO_WASH, NO_WASH];
+  /**
+   * Over a lane in the page the canvas washes only what is drawn on it so far, which gives the same colours: the
+   * moving parts in these boxes, or on a frosty day the rime, which is all over. A whole screen of it took 3 ms.
+   */
+  function washMoving(boxes: readonly Box[]) {
+    [veil, tint].forEach((sheet, i) => {
+      const { color, alpha } = washes[i]!;
+      sheet.clear();
+      if (!alpha) return;
+      sheet.fillStyle(color, alpha);
+      if (frost.visible) { sheet.fillRect(...EVERYWHERE); return; }
+      // One path, or two boxes that overlap would be washed twice there.
+      sheet.beginPath();
+      for (const { left, top, right, bottom } of [laneBox('laundry-line'), ...boxes]) {
+        sheet.moveTo(left, top).lineTo(right, top).lineTo(right, bottom).lineTo(left, bottom).closePath();
+      }
+      sheet.fillPath();
+    });
+  }
   const applyLight = () => {
     const there = base.ready() && light;
     frost.setVisible(!!there && there.frost);
-    veil.clear();
-    tint.clear();
-    if (there && there.veil) veil.fillStyle(FROST_WASH, there.veil).fillRect(...EVERYWHERE);
-    if (there && there.tint !== 0xffffff) {
-      const { color, alpha } = webkit ? laneWash(there.tint) : { color: there.tint, alpha: 1 };
-      tint.fillStyle(color, alpha).fillRect(...EVERYWHERE);
-    }
+    const colour = !there || there.tint === 0xffffff ? NO_WASH : under ? laneWash(there.tint) : { color: there.tint, alpha: 1 };
+    washes = [there ? { color: FROST_WASH, alpha: there.veil } : NO_WASH, colour];
+    if (under) {
+      under.wash(washes);
+      if (moving) placeStreet();
+      else washMoving([]);
+    } else [veil, tint].forEach((sheet, i) => {
+      const { color, alpha } = washes[i]!;
+      sheet.clear();
+      if (alpha) sheet.fillStyle(color, alpha).fillRect(...EVERYWHERE);
+    });
     const glow = there ? there.glow : 0;
     for (const image of panes) image.setVisible(glow > 0);
     for (const { image, share } of glows) image.setVisible(glow > 0).setAlpha(glow * share);
@@ -265,12 +378,18 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
     for (const { frame, x, y, glow, pool } of lights(laneBox)) {
       panes.push(place(frame, LIT_DEPTH).setPosition(x, y));
       const halo = (at: number, wide: number, high: number, share: number) => glows.push({ share,
-        image: place('halo', GLOW_DEPTH).setPosition(x, at).setScale(wide, high).setBlendMode(webkit ? 'NORMAL' : 'SCREEN') });
+        image: place('halo', GLOW_DEPTH).setPosition(x, at).setScale(wide, high).setBlendMode(under ? 'NORMAL' : 'SCREEN') });
       halo(y, glow, glow, 0.8);
       // A lamp lights the ground round its foot too.
       if (pool !== null) halo(y + pool, 1.4, 0.7, 1);
     }
-    falling = rain.parts.map(({ poses, age }) => place(poses(age)[0]!.frame, RAIN_DEPTH));
+    falling = rain.parts.map(({ poses, age }) => {
+      const image = place(poses(age)[0]!.frame, RAIN_DEPTH);
+      // Asked for each draw, so that a camera that moves over a held picture still finds every drop in place.
+      const shows = image.willRender.bind(image);
+      image.willRender = camera => shows(camera) && (!dropBoxes.has(image) || overlap(dropBoxes.get(image)!, camera.worldView) > 0);
+      return image;
+    });
     const line = laneBox('laundry-line');
     const images = street.parts.map(({ id, poses, age }, i) => {
       if (id === 'laundry') add('laundry-line', 0.001 * i - 0.0001).setPosition((line.left + line.right) / 2, (line.top + line.bottom) / 2);
@@ -324,8 +443,9 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
       placeStreet();
       if (light?.rain) placeRain();
     },
-    /** Called on every draw with what the camera shows, to keep the lane of one that rests. */
+    /** Called on every draw with what the camera shows, to lay the lane under it or keep that of one that rests. */
     cover(next: Box) {
+      if (under) { under.cover(next); return; }
       if (next.left === seenLast.left && next.top === seenLast.top && next.right === seenLast.right && next.bottom === seenLast.bottom) {
         if (keeps) resting.rest(next);
         return;
@@ -364,6 +484,7 @@ export function addLane(scene: Phaser.Scene, shown: (ready: boolean) => void) {
       resting.drop();
       if (textures.exists(streetKey)) textures.remove(streetKey);
       for (const { clear } of [base, ...patches.map(({ layer }) => layer)]) clear();
+      under?.destroy();
     },
   };
 }

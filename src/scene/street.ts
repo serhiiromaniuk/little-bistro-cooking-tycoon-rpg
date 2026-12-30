@@ -3,7 +3,7 @@ import { startLayout, type Cell } from '../content/layout';
 import type { Box } from './camera';
 import { overlap } from './camera';
 import { project, view, type Point } from './iso';
-import { distanceSquared } from './touch';
+import { bounds, distanceSquared } from './touch';
 
 /** Of a frame of the `street` sheet: its middle in the world, turn in radians, size and strength. */
 export type Pose = { frame: string; x: number; y: number; angle: number; scale: number; alpha: number };
@@ -302,16 +302,23 @@ function clocks(all: Part[], boxOf: FrameBox) {
   let last: number | undefined, looked: Box | undefined;
   const ovals = ({ poses }: Part, age: number) => poses(age).flatMap(pose => poseOval(pose, boxOf) ?? []);
   const inBox = (shown: Oval[], box: Box) => shown.some(({ x, y, rx, ry }) => overlap({ left: x - rx, right: x + rx, top: y - ry, bottom: y + ry }, box) > 0);
-  const under = (shown: Oval[], covered: readonly Cover[]) => shown.some(oval => covered.some(cover => touches(oval, cover)));
+  type Reach = Cover & { box: Box };
+  const boxed = (covered: readonly Cover[]) => covered.map((cover): Reach => ({ ...cover, box: bounds(cover.points) }));
+  // Nearly every cover is far from nearly every drop, and only an oval whose box meets a cover's can touch it.
+  const under = (shown: Oval[], covered: readonly Reach[]) => shown.some(oval => covered.some(cover => {
+    const { box, near } = cover, rx = oval.rx + near, ry = oval.ry + near;
+    return oval.x + rx >= box.left && oval.x - rx <= box.right && oval.y + ry >= box.top && oval.y - ry <= box.bottom && touches(oval, cover);
+  }));
   return {
     parts,
     /** `now` is the game's time in ticks, `seen` the part of the world on the screen and `covered` what nothing may move under. */
-    step(now: number, seen: Box, covered: readonly Cover[]) {
+    step(now: number, seen: Box, covers: readonly Cover[]) {
       const passed = Math.min(MAX_STEP, Math.max(0, now - (last ?? now)));
       last = now;
       if (!passed) return;
       const before = looked;
       looked = { ...seen };
+      const covered = boxed(covers);
       for (const part of parts) {
         if (!overlap(part.area, seen)) continue;
         const manner = mannerOf(part.id);
@@ -346,7 +353,8 @@ function clocks(all: Part[], boxOf: FrameBox) {
      * The still picture of a pause or of reduced motion: no clock moves, and what lies under something is not drawn.
      * With reduced motion no drop hangs in the air either.
      */
-    still(covered: readonly Cover[], calm: boolean) {
+    still(covers: readonly Cover[], calm: boolean) {
+      const covered = boxed(covers);
       for (const part of parts) {
         const manner = mannerOf(part.id);
         if (manner !== 'stays') part.dim = manner === 'drop' && calm || under(ovals(part, part.age), covered) ? 0 : 1;
