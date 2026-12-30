@@ -353,3 +353,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 
 - T50 menu and stock cards: check expanded details, long names and basket controls at both text sizes on phones; desktop browsers only.
 - T50 shop, decor and building cards: real-phone check pending; automated small-screen checks only.
+
+- Staff and shift cards: check touch, readability and focus on a real phone (pending).

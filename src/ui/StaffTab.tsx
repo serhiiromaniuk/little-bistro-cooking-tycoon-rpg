@@ -29,7 +29,7 @@ function Lessons({ data, cash, session }: { data: NightData; cash: number; sessi
         : <>
           <p>Урок коштує {money(LESSON_MINOR)}; по одній страві за раз.{cash < LESSON_MINOR && ' Зараз каси не вистачає.'}</p>
           <div className="staff-actions">{ready.map(({ id, name }) => <button key={id} type="button" disabled={data.pending || cash < LESSON_MINOR}
-            onClick={event => { if (event.detail <= 1) session.teachDish(id); }}>Навчити: {name}</button>)}</div>
+            onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.teachDish(id); } }}>Навчити: {name}</button>)}</div>
         </>}
   </div>;
 }
@@ -68,12 +68,12 @@ export function StaffTab({ data, cash, session, showSkill, showShift }: { data: 
       for (let before; (before = next.prerequisites.find(id => !data.skills.includes(id)));) next = findSkill(before)!;
       // Upkeep and every wage that would be due with this one.
       const due = upkeepOf(data) + data.staff.reduce((sum, { id, works }) => sum + (works && id !== worker.id ? findWorker(id)!.wageMinor : 0), worker.wageMinor);
-      const button = (label: string, act: () => void) => <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) act(); }}>{label}</button>;
+      const button = (label: string, act: () => void) => <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); act(); } }}>{label}</button>;
       return <section className="staff-card" key={worker.id} aria-label={worker.name}>
-        <div className="portrait-head"><Portrait who={worker.frame} /><div>
-          <p><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну</p>
-          <p>{worker.about}</p>
-        </div></div>
+        <details className="item-card night-item-card">
+        <summary><Portrait who={worker.frame} /><span><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну<br />{hired ? (hired.works ? 'На зміні' : 'Не на зміні') : worker.about}</span></summary>
+        <div className="item-details">
+        <p>{worker.about}</p>
         {worker.demandPercent && <p>Поки {worker.name} на зміні, за доброго рейтингу гостей приходить до <strong>{worker.demandPercent - 100}% більше</strong>. Платня окупається, коли є «{findProject('larger-hall')!.name}» й довгі дні; у маленькому бістро вона з’їдає касу.</p>}
         <p>Найм безкоштовний, плата — увечері, після утримання.</p>
         {hired && <p>Рівень {hired.level} · досвід {hired.xp} · швидкість {Math.round(workerSpeed(hired.xp) * 100)}%</p>}
@@ -100,6 +100,7 @@ export function StaffTab({ data, cash, session, showSkill, showShift }: { data: 
           </> : <p>Заготовки: {data.assistantPrep ? `${dishOf(data.assistantPrep.dishId)!.name}, порцій: ${data.assistantPrep.count}` : 'не обрано'}</p>}
         </div>}
         {hired && worker.dishes && <Lessons data={data} cash={cash} session={session} />}
+        </div></details>
       </section>;
     })}
   </div>;

@@ -35,9 +35,13 @@ test('an eight-hour shift is chosen at night, spends Lev’s budget and ends at 
   await page.screenshot({ path: test.info().outputPath('skill-map.png') });
 
   await button(page, 'Зміна').tap();
+  await page.getByRole('region', { name: 'Зміна 10 год' }).locator('summary').tap();
   await expect(page.getByRole('region', { name: 'Зміна 10 год' }).getByRole('button')).toBeDisabled();
+  await page.getByRole('region', { name: 'Зміна 8 год' }).locator('summary').tap();
   await page.screenshot({ path: test.info().outputPath('shift-night.png') });
-  await button(page, 'Працювати 8 год').tap();
+  await button(page, 'Працювати 8 год').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Зміна 8 год' }).locator('summary')).toBeFocused();
   await expect(button(page, 'Обрано: 8 год')).toBeVisible();
   await expect.poll(async () => (await saved(page))?.shiftHours).toBe(8);
 
@@ -77,6 +81,7 @@ test('a trained cook covers midnight through reload, wages and report, then clos
   await button(page, 'Зміна').tap();
   const card = page.getByRole('region', { name: 'Підказка' });
   await expect(card).toHaveCount(0);
+  await page.getByRole('region', { name: 'Зміна 15 год' }).locator('summary').tap();
   await button(page, 'Працювати 15 год').tap();
   await expect(card).toContainText('Коли Лев відпрацює, готуватиме Остап');
   await expect(card).toContainText('день скоротиться');

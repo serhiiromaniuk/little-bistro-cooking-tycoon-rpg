@@ -91,12 +91,14 @@ export function ShiftTab({ data, session }: { data: NightData; session?: Session
       const allowed = shiftAllowed(data, hours);
       const ticks = cutByWorks(data.works, hours * TICKS_PER_GAME_HOUR);
       return <section className="shift-option" key={hours} aria-label={`Зміна ${hours} год`}>
-        <p><strong>{hours} год</strong> · до {clockAt(ticks)}</p>
-        <p>≈{demandPlan({ ...data, day }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</p>
+        <details className="item-card night-item-card">
+        <summary><span><strong>{hours} год</strong> · до {clockAt(ticks)}{runs === hours && ' · ✓ Обрано'}<br />≈{demandPlan({ ...data, day }, ticks).length} гостей · {(ticks / TICKS_PER_GAME_HOUR * 2).toLocaleString('uk-UA')} хв гри</span></summary>
+        <div className="item-details">
         <p>{allowed ? cookText(data.skills, ticks, cook, washer, porter) : hours > 10 ? lateReason : `Надто довго для Лева. Потрібна навичка «${opener(data.skills, hours)}». Або кухар на зміні.`}</p>
         {session ? <button type="button" aria-pressed={runs === hours} disabled={data.pending || !allowed}
-          onClick={event => { if (event.detail <= 1) session.setShiftHours(hours); }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
+          onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.setShiftHours(hours); } }}>{runs === hours ? `Обрано: ${hours} год` : `Працювати ${hours} год`}</button>
           : runs === hours && <p><strong>✓ Обрано: {hours} год</strong></p>}
+        </div></details>
       </section>;
     })}</div>}
     {data.skills.includes('D08') && <Radar data={data} day={day} when={session ? 'Завтра' : 'Сьогодні'} />}

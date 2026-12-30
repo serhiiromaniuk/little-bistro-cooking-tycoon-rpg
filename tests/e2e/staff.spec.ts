@@ -46,6 +46,7 @@ test('the helper is hired at night, carries what the assistant washes, and both 
   await button(page, 'Так, вивчити').tap();
   await expect.poll(async () => (await saved(page))?.skills).toContain('D11');
   await button(page, 'Персонал').tap();
+  await card.locator('summary').tap();
   await button(page, 'Найняти: Тарас').tap();
   await expect.poll(async () => (await saved(page))?.staff.map(({ id }) => id)).toEqual(['assistant-1', 'helper-1']);
   await expect(page.getByRole('dialog', { name: 'Перший помічник' })).toBeVisible();
