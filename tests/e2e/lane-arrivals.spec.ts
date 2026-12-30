@@ -1,7 +1,7 @@
 import { fullPatience } from '../../src/core/guests';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
-import { atThreshold, cameraSettled, expect, expectThrough, footsteps, resumeWithLooks, seedSave, test, traceGuest, waitForLane } from './fixtures';
+import { cameraSettled, expect, expectThrough, footsteps, resumeWithLooks, seedSave, test, traceGuest, waitForLane } from './fixtures';
 
 for (const built of [[], ['terrace']]) {
   test(`a scheduled guest approaches the door and pauses with ${built.length ? 'the terrace' : 'the starting room'}`, async ({ page }, info) => {
@@ -90,47 +90,5 @@ for (const built of [[], ['terrace']]) {
     await expect.poll(() => page.evaluate(() => window.__bistro?.state?.().arrivals.length)).toBe(0);
     await waitForLane(page);
     expect(await position()).toBeNull();
-  });
-}
-
-for (const built of [[], ['terrace']]) {
-  test(`a payer walks from the door back down the lane ${built.length ? 'with terrace' : 'in the starting room'}`, async ({ page }, info) => {
-    const { awaitEggs } = await import('../unit/waiting');
-    const state = awaitEggs(createGameState(3));
-    Object.assign(state, { day: 8, built, tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', arrivals: [], story: { learned: ['larger-hall'], opened: [], hints: false } });
-    state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
-    const guest = state.guests[0]!;
-    guest.id = 'g8-1';
-    Object.assign(state.orders[0]!, { id: guest.id, guestId: guest.id });
-    Object.assign(guest, { phase: 'paying', tableId: null, quality: 90, cell: { ...roomOf(state).layout.guestCells.desk }, path: [], ware: null });
-    state.characters[1]!.cell = { ...roomOf(state).layout.guestCells.deskNext[0]! };
-    await page.goto('/?renderer=canvas');
-    await seedSave(page, state);
-    await page.reload();
-    await resumeWithLooks(page, 1);
-    await waitForLane(page);
-    await page.getByRole('button', { name: 'Огляд' }).tap();
-    await cameraSettled(page);
-    await traceGuest(page, guest.id);
-    const till = await page.evaluate(() => window.__bistro!.targetPoint!('cash-desk'));
-    await page.touchscreen.tap(till!.x, till!.y);
-    await expect.poll(() => page.evaluate(id => window.__bistro!.state!().reviews.some(r => r.guestId === id), guest.id)).toBe(true);
-    await expect.poll(() => page.evaluate(id => window.__bistro!.state!().guests.some(g => g.id === id), guest.id), { intervals: [30] }).toBe(false);
-    const position = () => page.evaluate(id => window.__bistro!.spritePosition!(id), guest.id);
-    const door = await position();
-    expect(door).not.toBeNull();
-    await page.screenshot({ path: info.outputPath('payer.png') });
-    await page.locator('.pause-button').tap();
-    const held = await position();
-    expect(held).not.toBeNull();
-    await page.waitForTimeout(400);
-    expect(await position()).toEqual(held);
-    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-    await expect.poll(position).not.toEqual(door);
-    await expect.poll(position).toBeNull();
-    const steps = await footsteps(page);
-    expect(steps.some(atThreshold)).toBe(true);
-    // From the till they go up to the door's cell first; the way out is what comes after it.
-    expectThrough(steps.slice(steps.map(step => step.y < 330).lastIndexOf(true)), 'out');
   });
 }

@@ -168,7 +168,7 @@ Logical world coordinates are an orthogonal grid or simple points; the isometric
 - **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor. What stands on the floor in the room picture is listed in `src/content/props.json`: paths and the content check treat those cells as taken, and `art/rooms.py` keeps each prop inside its own.
 - **Sorting.** Do not sort everything every frame, only moving objects and changes.
 - **Paths.** Fixed slots, an adjacency graph, BFS for equal costs or Dijkstra if distances differ; paths are cached after a layout change, not rebuilt every tick.
-- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47, T49 and T54 to T59 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
+- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47, T49 and T54 to T62 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Camera.** Camera zoom/tween is 180–250 ms, with no tween under reduced motion; hit testing uses the current transform, not the old one.
 - **Resize.** A resize does not recreate the game instance.
@@ -583,7 +583,7 @@ Design, limits and numbered acceptance: [Release_Look_UI_Sound.md](Release_Look_
 | T45 P0 | T28 | Framing, canvas, 3× sheets, art scripts, larger figures, richer room, budget trial (RL (a)) | RL 1 without orders; only the new sheets are loaded; one changed sheet is rebuilt alone with `art/out/` empty and with stale files; hall repaint and both renderers work; projected budgets hold |
 | T46 P0 | T45 | Everything else drawn: food, ware, signals, decor and bought things, icons, portraits, title, comics (RL (a) «Coverage») | RL 2; dishes and clean, dirty and ready told apart in grayscale at 667×320 |
 | T47 P1 | T45 | Four looks for each ordinary guest type (RL (b)) | RL 3; the type is still recognised in the smallest view |
-| T48 P1 | T46,T47; the rest after T62 | Poses, clips, chairs, moving objects, loading by need (RL (c)) | RL 4; stress scene and 20 scene changes within the memory limit |
+| T48 P1 | T46,T47; the rest after T63 | Poses, clips, chairs, moving objects, loading by need (RL (c)) | RL 4; stress scene and 20 scene changes within the memory limit |
 | T49 P0 | merged into T59 | Shared interface parts, the shift screen, station names on demand (RL (d)) | RL 1, RL 5, RL 6 for the shift; a new player gets from the first guest to payment with hints on |
 | T50 P1 | T48,T59 | Night, «Бістро», report, title, pause, settings, comics (RL (d)) | RL 6 for every screen; each section reachable in one tap; no lost information, only moved |
 | T51 P1 | T50 | Sound discussion until both agree, then the player, controls and scripts (RL (e)) | RL (e) rewritten and agreed; Q21 except on phones; pause and mute parts of RL 7 |

@@ -88,6 +88,11 @@ for (const built of [[], ['terrace']]) {
     await page.clock.runFor(500);
     expect(await position()).toEqual(held);
     await expect.poll(async () => (await savedSlots(page)).primary?.state.reviews.some(r => r.guestId === 'g8-1')).toBe(true);
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    await page.clock.runFor(300);
+    expect(await position()).not.toEqual(held);
+    await page.clock.runFor(3100);
+    expect(await position()).toBeNull();
     await page.reload();
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();

@@ -1,4 +1,4 @@
-import { leaveShift, alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame } from './fixtures';
+import { leaveShift, alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame, waitForLane } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import type { Guest } from '../../src/core/guests';
@@ -210,6 +210,8 @@ test('guests are drawn from the state, and the sprites of one who left are destr
   // The restored game waits paused and already shows everyone.
   await expect.poll(() => sprite('g1-4')).not.toBeNull();
   expect(await page.evaluate(() => [1, 2, 3, 4, 5].map(n => window.__bistro!.spriteFrame!(`g1-${n}`)))).toEqual(['student', 'grandma', 'office', 'couple', 'gourmet']);
+  // The paused room can draw before the lane adds its street sprites.
+  await waitForLane(page);
   const before = await objects();
   await page.getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('button', { name: 'Огляд' }).tap();

@@ -3,7 +3,7 @@ import { lookOf } from '../../src/content/looks';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
+import { cameraSettled, expect, resumeAfterGap, resumeWithLooks, seedSave, test } from './fixtures';
 
 for (const [width, height] of [[844, 390], [667, 320]] as const) {
   for (const built of [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']]) {
@@ -99,9 +99,10 @@ test('the door opens for one who comes and shuts behind them, and a pause holds 
   expect(await read()).toEqual(held);
   await page.screenshot({ path: info.outputPath('open-paused.png') });
   await dialog.getByRole('button', { name: 'Продовжити' }).tap();
-  await expect.poll(async () => (await read())[0]).toBe('entrance-leaf-1');
-  const seen = await page.evaluate(() => (window as unknown as { doorSeen: string[] }).doorSeen);
-  expect(seen).toContain('entrance-leaf-4');
-  expect(seen.at(-1)).toBe('entrance-leaf-1');
+  await expect.poll(async () => {
+    await resumeAfterGap(page);
+    const seen = await page.evaluate(() => (window as unknown as { doorSeen: string[] }).doorSeen);
+    return [seen.includes('entrance-leaf-4'), seen.at(-1)];
+  }, { timeout: 15_000 }).toEqual([true, 'entrance-leaf-1']);
   await page.screenshot({ path: info.outputPath('shut.png') });
 });

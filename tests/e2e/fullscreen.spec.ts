@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { startLayout } from '../../src/content/layout';
-import { cameraSettled, expect, test, playMorning } from './fixtures';
+import { cameraSettled, expect, resumeAfterGap, test, playMorning } from './fixtures';
 
 type Behaviour = 'real' | 'ok' | 'missing' | 'throws' | 'rejects' | 'pending';
 
@@ -163,8 +163,10 @@ test('only the first fullscreen entry is startup; every later change pauses', as
     document.dispatchEvent(new Event('fullscreenchange'));
     return window.__bistro!.session!().reasons;
   }, full);
+  await resumeAfterGap(page);
   expect(await change(true)).toEqual([]);
   for (const full of [false, true]) {
+    await resumeAfterGap(page);
     expect(await change(full)).toEqual(['display-change']);
     await page.getByRole('button', { name: 'Продовжити' }).tap();
     await expect(page.getByRole('dialog')).toHaveCount(0);

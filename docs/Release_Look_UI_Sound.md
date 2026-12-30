@@ -12,7 +12,7 @@ Tickets T45–T53 in TR §9 point here. The style itself is in [Style_Guide.md](
 
 No game rule, balance number or saved field changes. `SCHEMA_VERSION` stays. This does not hold for T54–T62 ([Playtest2.md](Playtest2.md)).
 
-**Order:** T54–T62 ([Playtest2.md](Playtest2.md)), the rest of T48, then T50, T51, T52, T53. One ticket after the other. T49 is merged into T59. Where Playtest2 differs from this document, Playtest2 wins.
+**Order:** T54–T62 ([Playtest2.md](Playtest2.md)), T63, the rest of T48, then T50. T51–T53 wait for the owner. One ticket after the other. T49 is merged into T59. Where Playtest2 differs from this document, Playtest2 wins.
 
 ## Where we start
 

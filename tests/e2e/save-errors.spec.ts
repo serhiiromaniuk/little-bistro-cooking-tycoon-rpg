@@ -1,10 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/platform/snapshot';
-import { leaveShift, expect, savedSlots, test, playMorning } from './fixtures';
+import { leaveShift, expect, savedSlots, test, playMorning, resumeAfterGap } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+
+async function waitForAutosave(page: Page) {
+  await expect.poll(async () => {
+    await resumeAfterGap(page);
+    return (await savedSlots(page)).primary?.state.tick;
+  }, { timeout: 15_000 }).toBeGreaterThanOrEqual(20);
+}
 
 /**
  * While `sessionStorage['quota']` is set, writing the primary slot fails as a full disk does.
@@ -34,7 +41,7 @@ test('a quota fault freezes the game without touching the save, and retry writes
   await injectQuotaFault(page);
   await page.goto('/?renderer=canvas');
   await playMorning(page);
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
+  await waitForAutosave(page);
   const before = await savedSlots(page);
 
   await setQuotaFault(page, true);
@@ -72,7 +79,7 @@ test('a failed final write offers no new game, and retry from the title keeps th
   await injectQuotaFault(page);
   await page.goto('/?renderer=canvas');
   await playMorning(page);
-  await expect.poll(async () => (await savedSlots(page)).primary?.state.tick).toBeGreaterThanOrEqual(20);
+  await waitForAutosave(page);
   await expect.poll(() => tick(page)).toBeGreaterThan(22);
 
   await page.getByRole('button', { name: 'Пауза', exact: true }).tap();

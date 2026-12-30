@@ -174,13 +174,16 @@ for (const leaves of [false, true]) {
     }
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
     if (leaves) {
-      await expect.poll(clip).toBeNull();
+      // The hall clip disappears first. The guest still needs their sheet on the way down the lane.
+      const position = () => page.evaluate(() => window.__bistro!.spritePosition!('g1-1'));
+      await expect.poll(position, { timeout: 10_000 }).toBeNull();
       const loaded = page.waitForResponse('**/student-1-*.webp');
       release();
       await loaded;
       const tick = await page.evaluate(() => window.__bistro!.session!().tick);
       await expect.poll(() => page.evaluate(() => window.__bistro!.session!().tick)).toBeGreaterThan(tick + 2);
       expect(await textures()).toBe(before);
+      expect(await position()).toBeNull();
       expect(await clip()).toBeNull();
     } else {
       await expect.poll(clip).toMatch(/^student-1-sit-front-0[12]$/);

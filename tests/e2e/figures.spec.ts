@@ -1,7 +1,7 @@
 import { createGameState } from '../../src/core/state';
 import { roomOf, wholeRoom } from '../../src/core/room';
 import { awaitEggs } from '../unit/waiting';
-import { cameraSettled, expect, resumeWithLooks, seedSave, test } from './fixtures';
+import { cameraSettled, expect, resumeAfterGap, resumeWithLooks, seedSave, test } from './fixtures';
 
 for (const [width, height, hero, head, largeHero, largeHead] of [
   [844, 390, 56, 18, 48, 16],
@@ -40,6 +40,8 @@ for (const [width, height, hero, head, largeHero, largeHead] of [
       };
       await measure('morning');
       // The hero in front has no tap area (TR §3.3): a finger on them reaches what is behind, if anything.
+      await resumeAfterGap(page);
+      await cameraSettled(page);
       const point = (await page.evaluate(id => window.__bistro!.picturePoint!(id), state.activeCharacterId))!;
       await page.touchscreen.tap(point.x, point.y);
       await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();

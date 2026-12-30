@@ -714,6 +714,7 @@ for (const [guests, staffed] of [[12, false], [20, true]] as const) test(`844×3
       commands.push(tick); counts.room++;
       if (!got || placeOf(got) !== move) {
         console.log('miss', tick, move, point, got);
+        await page.screenshot({ path: test.info().outputPath(`miss-${guests}-${tick}-${move}.png`) });
         missed.add(move);
         if (got === undefined) unanswered.push(move); else wrong.push(`${move} → ${got}`);
       }

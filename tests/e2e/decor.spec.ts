@@ -64,7 +64,7 @@ test('the hall keeps its name, colours and purchases and the next guest judges i
   await button(page, 'Магазин').tap();
   const knife = row('Професійний ніж');
   await expect(knife).toContainText('потрібна навичка «Точна рука»');
-  await expect(knife).toContainText('саме 5 с → 4 с, руками 2,5 с → 2 с');
+  await expect(knife).toContainText('саме 4,5 с → 3,6 с, руками 2,3 с → 1,8 с');
   await button(page, 'Купити: Професійний ніж').tap();
   await expect(knife.getByRole('button', { name: 'Куплено' })).toBeDisabled();
   await expect.poll(async () => (await saved(page)).items).toContain('pro-knife');

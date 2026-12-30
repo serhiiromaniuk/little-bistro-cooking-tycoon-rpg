@@ -202,7 +202,7 @@ Applied on 27.12.2026, except Built_Contracts: each slice rewrites the contracts
 | TR §5.2 Touch | "zoom the camera or open the area" | numbers of section 5 and the list |
 | TR §8 Q06, Q07, Q10 | — | add: full chain, one person per cell, 8 pieces at every tick, last cup |
 | RL line 13 | "No game rule, balance number or saved field changes. `SCHEMA_VERSION` stays." | does not hold for T54–T62 |
-| RL Order | art … final pass, "no later stage while an earlier stage is open" | T54–T62, rest of T48, T50, T51, T52, T53; still one ticket after the other |
+| RL Order | art … final pass, "no later stage while an earlier stage is open" | T54–T62, T63, rest of T48, T50. T51–T53 wait for the owner. |
 | RL (a) Sprites | "Tap areas use 96×76 … plus 6 units" | silhouettes, 8 CSS px margin |
 | RL (d) names | names "in the overview", «Назви станцій завжди» | arrival names only |
 | RL (c) Playing | "on the side of the core cell, which stays" | the core seat is the cell with the drawn chair; the chair's side is stored, the 0.78-cell offset stays |
@@ -238,6 +238,8 @@ Order: play first, then the room's art, then the street, then what was already p
 | Planners and corrections | 13 | about one planner in 9 turns |
 | **Together** | **100** | to N+100 |
 | T48 rest 3, T50 12, T51 5, T52 9, T53 6, planners 5 | 40 | to N+140 |
+
+The owner added T63 (six turns, GDD §4) after T62 and extended the loop to main turn 462 on 29.12. Stop after T50. The original counts above predate these decisions.
 
 T48's three turns: guest sheets not finished tonight, then the whole cast looked at again in the final room with the art review beside it, then its fixes. What is not needed goes to corrections.
 
@@ -350,6 +352,9 @@ They slice 4–8 at a time from this list, in this order.
   - [ ] [worker] The same for a 12-guest day alone and a 20-guest day with staff.
   - [ ] [worker] Tune take, hand work, patience and arrival times from these notes; run the long bots.
   - [ ] [hard] Three questions answered with pictures: where does the tea come from; is the board hit at the first try beside the pan; is everybody and every plate somewhere believable after a minute away.
+
+- [ ] T63 Free camera, 6 turns (GDD §4, TR §3.3)
+  - Keep the room in view while panning. Zoom around the fingers or mouse, preserve the tap rules and return to the zone on a portrait or reset. Test real touch sequences on both engines.
 
 ## 8. Risks
 

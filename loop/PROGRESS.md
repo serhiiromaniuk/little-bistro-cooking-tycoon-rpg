@@ -88,32 +88,23 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
 - [x] T60 Kitchen art, food stages, hands, moving objects, 12 turns
 
-- [ ] T61 The lane outside, 10 turns
+- [x] T61 The lane outside, 10 turns
+- [x] T62 Whole shifts and tuning, 4 turns
 
-  Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. For art changes render only changed sheets and compare at 844×390 with `docs/art/style-target.jpg`. For framing or station changes run camera, touch, figures and first-day specs.
+- [ ] T63 Free camera (owner, 28.12), 6 turns. GDD §4, TR §3.3, Playtest2 §5, Built_Contracts «T10 focus» and «T59 touch».
 
-  - [x] [worker] Make arriving and leaving guests visibly cross the threshold.
-  - [x] [worker] Check what moves in economy mode and when the camera moves.
-  - [x] [worker] Verify that a real style change releases the old painting and replacement sources in both starting and largest rooms.
-  - [x] [worker] Measure live texture bytes in the largest room at a real style change and offline reload.
-  - [x] [worker] Measure start transfer and frame times against RL and TR §6.1 using tests/e2e/offline.spec.ts and stress-perf.spec.ts.
-  - [x] [worker] Soften the frost outlines seen in the 844×390 noon overview.
-  - [x] [worker] Inspect the four layouts in clear morning stills at 844×390 beside the style target.
-  - [x] [worker] Inspect starting-room weather and light stills at 844×390 beside the target.
-  - [x] [worker] Inspect sunny morning and heat evening stills at 844×390 beside the target.
-  - [x] [worker] Inspect clear morning stills of all four layouts at the four release sizes.
-  - [x] [worker] Check the existing sky and street browser fixtures and inspect the frost still beside the style target.
-  - [x] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7).
-- [ ] T62 Whole shifts and tuning, 4 turns
+  - [ ] [worker] Pan the room by a finger or mouse drag. Files: src/scene/BistroScene.ts, camera.ts, new scene gesture module. Replace pointerdown actions with a single tap on release. Keep the original hit on the drawn frame for a short tap, even mid-switch. Use CSS pixels, capture and a small slop. Once a drag starts, returning to the start still cannot tap. Clamp against the actual built floor, including either expansion. Done when: gesture and camera unit tests cover jitter, a drag from a station, a return, and all four edges at both canvas scales.
+  - [ ] [worker] Pinch to zoom and pan together, and zoom under the mouse wheel. Files: src/scene/camera.ts, gesture module, BistroScene.ts. Keep the world point under the moving midpoint or cursor unless clamped. Fit the whole room at the low end and allow a close view at the high end. Rebase when fingers change, including one left after a pinch. Done when: unit tests prove the anchor, both limits, no jump with coincident fingers or a third finger, and no command from any lift order.
+  - [ ] [worker] Return to the active zone with a Ukrainian button or either portrait. Files: src/ui/Hud.tsx, shift CSS, src/app/session.ts, src/scene/BistroScene.ts. Keep free framing local to the scene. A hero switch, overview or reset wins over a drag or tween. Keep the 180–250 ms transition and reduced-motion snap. Cancel captures on pause, modal, blur, pointer loss, resize and teardown. Done when: session and gesture tests cover a same-hero reset, rapid switches, interrupted taps and a fresh tap after each interruption.
+  - [ ] [worker] Keep free views playable as the HUD changes. Files: src/scene/BistroScene.ts, camera.ts, src/ui/notices.ts, Hud.tsx. Preserve the chosen view across ticket and panel changes, re-clamp on resize and use what is actually visible for offscreen heat and guest notices. Keep the 8 CSS px margin, guest-to-table tap and small-place fallback. Done when: camera and touch tests prove the same point picks the same visible model at each scale, and notices follow a stove or guest out of view and back.
+  - [ ] [worker] Keep signals by their places when the camera moves. Files: src/scene/BistroScene.ts, tests/e2e/first-day.spec.ts and lane-arrivals.spec.ts. Compare the tea corner, hot board, till and refused guest at 844×390 with the target. Keep the tea tag by the kettle, clear of the bin. With no board, anchor «Повна посадка» at the entrance instead of the roof. Reproduce missed counter, stove and pass taps before changing their aim. Done when: the picture play records first taps and the two signals stay by their models, clear of the HUD.
+  - [ ] [worker] Keep the full pass legible while Lev works. Files: src/scene/BistroScene.ts, tests/e2e/room-signals.spec.ts. In chopping.png at 844×390 the task panel hides the right half of «→ стіл 2, 3, 4». The current check measures the screen edge before work starts. Keep the tag next to the pass and clear of the work panel, also when the camera moves. Done when: the full-pass test checks the tag against the actual panel during chopping at both sizes and after a pan, with the dishes and names still clear.
+  - [ ] [worker] Prove T63 by real browser input. Files: tests/e2e/camera.spec.ts, touch.spec.ts, fixtures.ts, docs/Phone_Checks.md. Exercise touch on Chromium and WebKit and mouse drag and wheel. Start over a station, guest and other hero. Check no walk, switch, task or prompt on drag, pinch or cancellation, then tap the visible target at min, middle and max zoom. Include both sizes, economy, both expansions, HUD interception, reset, manual strokes and the existing mid-switch case. Done when: the browser checks, first-day, figures and shift HUD pass and phone checks are listed.
+  - [ ] [worker] Keep panning and zooming smooth with the lane and a full room. Files: src/scene/BistroScene.ts, art.ts, street.ts, tests/e2e/render-cap.spec.ts and stress-perf.spec.ts. Profile the steady room and a moving camera, then remove repeated work on unchanged geometry or offscreen parts where measured. Keep hit tests current and street motion intact. Done when: the 60/120 Hz walks pass at both caps and the full cast meets TR §6.1 on desktop Canvas. Record both engines' frame intervals, FPS and any remaining misses in RL. Keep the phone checks provisional.
 
-  - [x] [hard] Play days 1–3 at 844×390 from a new game.
-  - [x] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts.
-  - [x] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8).
-  - [x] [hard] Answer Playtest2 §7's three questions in pictures at 844×390.
-- [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
-- [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
+- [ ] T48 People and objects that move (RL (c)), 3 turns after T63; all 28 guest looks have clips
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
-  - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T62.
+  - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T63. In the 844×390 dining and overview pictures the guest at table 7 blends into the doorpost and the order tag sits across the bracket. Check the doorway with a guest crossing too. The menu board floats over the neighbouring roof in sky.spec.ts. Give it a visible support.
 - [ ] T50 The other screens (RL (d)), 12 turns. Check the scrolled menu at 844×390 with pancakes and a named recipe. The top line peeks through below the tabs. «Великий текст» must reach these screens too; so far it scales the shift screen and the pause menu.
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
 
@@ -153,5 +144,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T62 pictures in first-day.spec.ts «minute away». The tea and fridge tags now sit clear of the models. The exposed board took the first tap. After 600 ticks the room and save agreed on five people, burnt toast and all eight pieces of ware.
-- T62 tuning left one lost guest on Day 2 and one lost tea on the solo late shift. The long simulations take 25+ minutes one file at a time.
+- T61 and T62 reviewed. GDD §15 has the shift results. The lane uses 95.98/96 MB at projected repaint peak. Phone checks stay open.
+- Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit. The 120 Hz walk failed twice on both engines, below 108 callbacks/s. Keep the thresholds in render-cap.spec.ts.
+- T63 starts with the room pointer handler. Preserve the hit from the drawn frame and defer the command until release. The work pad has its own gesture.
+- Check the tea tag by the bin and missed taps before changing the picker. In first-day.spec.ts the solo shift missed the stove at tick 2002 and the staffed shift at 5675. The staffed retry served all 20 without a miss.
+- Check chopping.png for the covered pass tag. The table 7 doorway and menu board belong to T48.
