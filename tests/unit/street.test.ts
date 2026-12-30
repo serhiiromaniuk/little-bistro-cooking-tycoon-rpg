@@ -3,8 +3,9 @@ import { overlap, type Box } from '../../src/scene/camera';
 import { laneBox } from '../../src/scene/art';
 import { corners } from '../../src/scene/touch';
 import { project, view } from '../../src/scene/iso';
+import { startLayout } from '../../src/content/layout';
 import { wholeRoom } from '../../src/core/room';
-import { createRain, createStreet, lights, MAX_STEP, poseOval, rainParts, streetParts, SWAY, touches, type Cover, type Pose } from '../../src/scene/street';
+import { createRain, createStreet, DOOR, guestApproach, guestRoute, lights, MAX_STEP, poseOval, rainParts, streetParts, SWAY, touches, type Cover, type Pose } from '../../src/scene/street';
 
 const parts = streetParts(laneBox);
 const cover = (box: Box): Cover => ({ points: corners(box), near: 0 });
@@ -230,5 +231,51 @@ describe('the rare visitors', () => {
     expect(visitor.age).toBe(age);
     run(street, 230, 10);
     expect(visitor.age).toBe(age + 10);
+  });
+});
+
+describe('the way of a guest to the door', () => {
+  const apart = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  const shares = Array.from({ length: 1001 }, (_, i) => i / 1000);
+
+  it.each([false, true])('goes through the door to the core\'s cell, with the terrace %s', terrace => {
+    const route = guestRoute(terrace);
+    expect(route.slice(-2)).toEqual([DOOR, startLayout.guestCells.door]);
+    // It crosses the wall's line only on the threshold.
+    const feet = shares.map(share => guestApproach(share, terrace).foot);
+    feet.forEach((foot, i) => {
+      const before = feet[i - 1];
+      if (before && before.x > DOOR.x && foot.x <= DOOR.x) expect(Math.abs(foot.y - DOOR.y)).toBeLessThan(0.1);
+    });
+    const last = guestApproach(1, terrace).foot;
+    expect(last.x).toBeCloseTo(startLayout.guestCells.door.x);
+    expect(last.y).toBeCloseTo(startLayout.guestCells.door.y);
+  });
+
+  it('keeps outside the deck except through the gap in its rail, and clear of the table and the open leaf', () => {
+    const { x, y, w, h } = wholeRoom.terrace!;
+    for (const share of shares) {
+      const { foot } = guestApproach(share, true);
+      if (foot.x <= x || foot.x >= x + w || foot.y <= y || foot.y >= y + h) continue;
+      // Over the outer rail, art/rooms.py `gate`.
+      if (foot.x > x + w - 0.2) expect(foot.y > 3.4 && foot.y < 4.25).toBe(true);
+      expect(foot.y).toBeLessThanOrEqual(DOOR.y);
+      // The leaf stands out from the far jamb, at 4.52 and 0.95 long.
+      if (foot.x < DOOR.x + 0.95) expect(foot.y).toBeGreaterThan(4.52);
+    }
+  });
+
+  it('walks by the cells covered and stops whoever is overdue one behind another', () => {
+    const half = guestApproach(0.5, false);
+    expect(half.halted).toBe(false);
+    expect(half.step.distance).toBeGreaterThanOrEqual(0);
+    expect(half.step.distance).toBeLessThan(1);
+    for (const terrace of [false, true]) {
+      const waiting = [0, 1, 2, 3].map(ahead => guestApproach(1, terrace, ahead));
+      expect(waiting.every(({ halted }) => halted)).toBe(true);
+      waiting.forEach((a, i) => waiting.slice(i + 1).forEach(b => expect(apart(a.foot, b.foot)).toBeGreaterThan(1)));
+    }
+    // Far more than the way has room for wait at its far end.
+    expect(guestApproach(1, false, 99).foot).toEqual(guestRoute(false)[0]);
   });
 });

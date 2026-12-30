@@ -165,14 +165,14 @@ Decision: buttons, portraits and every row of the list «Місця й дії» 
 
 An old-town lane, our own picture in the game's materials, a little softer and quieter than the room:
 
-- right of the building a cobbled lane; guests come up it and go away down it; it goes round the terrace (12–14, 3–7);
+- right of the building a cobbled lane; guests come up it and go away down it, crossing the hall's edge only through the door; it goes round the terrace (12–14, 3–7);
 - below the kitchen a small herb garden; below the hall a lawn with a pear tree, which the larger hall later takes;
 - behind the walls roofs of neighbours, a bakery chimney, trees; at the far edge a low stone wall, a stream and a footbridge;
 - the building gets outer walls and ground under it, the name sign hangs on the door, from an arm off its far jamb. The door stands on the hall's open edge at y 4.5–5.5, below the entrance's own cell: higher up that edge, a door as tall as a guest crosses the line on screen.
 
 **Always moving, barely noticed:** tree tops sway, smoke rises, water glints, laundry moves, a cloud shadow drifts over the street (never over the room), windows and lamps light up at 17:00. **Rare, one at a time, every 20–60 s at random:** a cat walks the wall and sits down, sparrows land and fly away, a cyclist or a neighbour with a basket passes, a shutter opens. Rain gives ripples, frost pale edges. Nothing moves under a tap area or a signal; pause stops everything, reduced motion holds a still picture. No seasons.
 
-The scene shows a guest in the lane for the last 2–3 s before their arrival tick; the core does not change. A guest who is refused at the door turns and walks away.
+The scene shows a guest in the lane for the last 2–3 s before their arrival tick; the core does not change. A guest who is refused at the door turns and walks away; whoever is overdue waits behind the one before, not on top of them. With the terrace built the way comes in through a gate in its outer rail, and table 7, its chair and its guest, which stand in front of the door on screen, thin out only while somebody passes behind them.
 
 **Memory.** `budget.py` reports 93.72 of 96 MB, but 7.55 MB of that is the unpainted room picture that stays loaded beside the repainted one. Free it after painting: 9.8 MB for this release. Reserve 4 MB for the new kitchen art. The outside is one picture of 1400×800 world units at 1–1.25 px per unit (4.5–7 MB, about 150–250 KB to download) and one 512×512 sheet of moving parts (1 MB). Start at 1 px per unit; sharpen it only if the final budget allows. When a style is changed, drop the old surface before the source is loaded again. If it is still too much: guest looks in memory from 8 to 7, then 6.
 

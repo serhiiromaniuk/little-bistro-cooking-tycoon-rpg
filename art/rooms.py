@@ -472,7 +472,13 @@ def terrace(closed):
         for a, b in ((12.0, joint), (joint, 15.0)):
             slab(((a + b) / 2, -3 - (i + 0.5) / 3, -0.04), (b - a - 0.012, 1 / 3 - 0.015, 0.08), random.choice(woods), 0.008)
     corners = [(12.08, -3.08), (14.92, -3.08), (14.92, -7.92), (12.08, -7.92)]
-    for (x0, y0), (x1, y1) in zip(corners, corners[1:]):
+    # The way in from the lane: a gap in the outer rail between two low posts (`WAY` in src/scene/street.ts).
+    gate = (-3.35, -4.3)
+    for y in gate:
+        stones((14.85, y - 0.07, -0.05), (14.99, y + 0.07, 0.38), 0.14)
+        slab((14.92, y, 0.4), (0.18, 0.18, 0.045), BEAM(), 0.012)
+    rails = [(corners[0], corners[1]), (corners[1], (14.92, gate[0])), ((14.92, gate[1]), corners[2]), (corners[2], corners[3])]
+    for (x0, y0), (x1, y1) in rails:
         count = round(max(abs(x1 - x0), abs(y1 - y0))) * 3
         for i in range(1, count):
             slab((x0 + (x1 - x0) * i / count, y0 + (y1 - y0) * i / count, 0.17), (0.04, 0.04, 0.32), GREEN(), 0.008)
@@ -484,18 +490,20 @@ def terrace(closed):
         slab((x, y, 0.42), (0.26, 0.26, 0.05), BEAM(), 0.012)
         lantern(x, y, 0.445, not closed)
     flowers(13.5, -3.08, 0.36, 1.5, True)
-    flowers(14.92, -4.5, 0.36, 1.1, False)
+    flowers(14.92, -5.0, 0.36, 1.1, False)
     flowers(14.92, -6.5, 0.36, 1.1, False)
     if closed:
         for x, y, r in ((12.7, -3.9, 0.3), (13.8, -5.0, 0.34), (12.9, -6.4, 0.26), (14.0, -7.2, 0.3)):
             for dx, dy, k in ((0, 0, 1), (0.22, 0.1, 0.6)):
                 ball((x + dx, y + dy, 0.0), r * k, '#7F9DB4', scale=(1, 0.8, 0.012))
-        # A striped barrier along the hall's edge.
-        for y in (-3.6, -5.5, -7.4):
+        # A striped barrier along the hall's edge, clear of the door.
+        for y in (-3.6, -4.3, -5.7, -7.4):
             for dy in (-0.09, 0.09):
-                box((12.08, y + dy, 0.16), (0.04, 0.04, 0.34), '#6B4A2F', bevel=0.008)
+                box((12.08, y + dy * 0.5, 0.16), (0.04, 0.04, 0.34), '#6B4A2F', bevel=0.008)
         for i in range(20):
-            box((12.08, -3.4 - (i + 0.5) * 0.21, 0.33), (0.05, 0.208, 0.11), '#B0392F' if i % 2 else '#F2E8D5', bevel=0.004)
+            y = -3.4 - (i + 0.5) * 0.21
+            if not -5.65 < y < -4.35:
+                box((12.08, y, 0.33), (0.05, 0.208, 0.11), '#B0392F' if i % 2 else '#F2E8D5', bevel=0.004)
 
 
 # name: builder, frame size, pixel of the grid's origin in the frame (1x)

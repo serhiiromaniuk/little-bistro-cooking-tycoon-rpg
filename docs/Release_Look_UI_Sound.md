@@ -154,7 +154,7 @@ This is the starting position. The first two slices of T51 are the Opus and Sol 
 
 **T45 trial.** After `npm run build`, `python3 art/budget.py` projects 3.09 MB to start, 5.49 MB of art, 11.41 MB offline including 3 MB reserved for sound (another 11.41 MB for the previous version), and 93.47 MB of textures. The original 115.27 MB fell to 105.83 with eight looks, 98.37 with 2.5× rooms and 93.47 with 36 staff frames.
 
-T61 counts the packed kitchen sheets and 4.48 MB for the lane plus 1.05 MB reserved for motion. With six looks, repaint peaks at 95.98/96 MB.
+T61 counts the packed kitchen sheets and 4.80 MB for the lane with both patches plus 1.05 MB reserved for motion. With six looks, repaint peaks at 95.98/96 MB.
 
 **The moving sheet (T61).** `street` holds every moving part and is counted as a full 512×512, so it may grow to that and no farther. Each part has its own clock in game ticks (`src/scene/street.ts`). The clock stands while the part is off the screen, within 8 CSS px of a place that can be tapped, or under a mark, a face or an open panel. The HUD is opaque and stops nothing.
 

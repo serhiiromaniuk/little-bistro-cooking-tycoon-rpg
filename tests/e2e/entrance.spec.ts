@@ -65,8 +65,7 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
 
 test('the door opens for one who comes and shuts behind them, and a pause holds it', async ({ page }, info) => {
   const state = awaitEggs(createGameState(3), 1);
-  const { door } = roomOf(state).layout.guestCells;
-  state.guests.push({ ...state.guests[0]!, id: 'g1-2', tick: 1000, phase: 'queue', tableId: null, patience: 2000, cell: { ...door } });
+  state.arrivals = [{ id: 'g1-2', tick: 1030, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: 2000 }];
   state.activeCharacterId = 'hero-2';
   Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000 });
   await page.goto('/?renderer=canvas');
@@ -89,7 +88,8 @@ test('the door opens for one who comes and shuts behind them, and a pause holds 
     };
     watch();
   });
-  await resumeWithLooks(page, new Set(state.guests.map(({ type, id }) => lookOf(type, id))).size);
+  // The one on the way has a look too.
+  await resumeWithLooks(page, new Set([...state.guests, ...state.arrivals].map(({ type, id }) => lookOf(type, id))).size);
   const dialog = page.getByRole('dialog', { name: 'Пауза' });
   await expect(dialog).toBeVisible();
   const read = () => page.evaluate(() => [window.__bistro!.door!(), window.__bistro!.session!().tick] as const);

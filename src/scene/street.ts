@@ -1,4 +1,5 @@
 // What moves on the lane behind the room (T61): when and how far. Pure numbers; art.ts draws them. No Phaser import.
+import { startLayout, type Cell } from '../content/layout';
 import type { Box } from './camera';
 import { overlap } from './camera';
 import { project, view, type Point } from './iso';
@@ -13,20 +14,39 @@ type FrameBox = (frame: string) => Box;
 /** Units of the world for one cell of height (art/lane.py `UP`). */
 const UP = 32 * Math.SQRT2 * Math.cos(Math.PI / 6);
 const spot = (x: number, y: number, z: number) => { const at = project({ x, y }, view); return { x: at.x, y: at.y - z * UP }; };
-/** The route stays outside the terrace, then reaches the core's door cell. */
-export function guestApproach(share: number) {
-  const path = [{ x: 14.7, y: 10 }, { x: 14.7, y: 7.2 }, { x: 14.7, y: 3 }, { x: 10, y: 3 }];
+/**
+ * The middle of the threshold of the door to the lane, on the hall's open side. It is straight down the screen
+ * from the guests' door cell and below the line, so that a door high enough for them covers nobody who waits.
+ * art/rooms.py `doorway` lays the step and the low walls here.
+ */
+export const DOOR: Cell = { x: startLayout.size.w, y: 5 };
+/**
+ * From the far end of the lane up to the door. With the terrace built the way keeps outside the deck, comes in at
+ * the gap in its rail, passes before the far rail and turns to the door beyond the reach of its open leaf
+ * (art/rooms.py `terrace`).
+ */
+const WAY = {
+  lane: [{ x: 14, y: 10 }, { x: 14, y: 6 }, { x: 12.9, y: 5 }],
+  terrace: [{ x: 15.7, y: 10 }, { x: 15.7, y: 3.8 }, { x: 13.2, y: 3.8 }, { x: 13.1, y: 4.85 }],
+};
+/** Through the door to the cell the core lets guests in and out by. */
+export const guestRoute = (terrace: boolean): readonly Cell[] => [...WAY[terrace ? 'terrace' : 'lane'], DOOR, startLayout.guestCells.door];
+/** Who is overdue keeps this many cells of the way behind the one before, or they would stand as one. */
+export const QUEUE_GAP = 1.4;
+/**
+ * A guest this `share` of the way in from the far end, with so many others ahead of them who are still outside.
+ * `step.distance` is the part of the cell under way, as a walk has it, and `halted` says they have got as far as they can.
+ */
+export function guestApproach(share: number, terrace: boolean, ahead = 0) {
+  const path = guestRoute(terrace);
   const lengths = path.slice(1).map((p, i) => Math.hypot(p.x - path[i]!.x, p.y - path[i]!.y));
-  let distance = Math.max(0, Math.min(1, share)) * lengths.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < lengths.length; i++) {
-    const length = lengths[i]!, from = path[i]!, to = path[i + 1]!;
-    if (distance <= length || i === lengths.length - 1) {
-      const dx = to.x - from.x, dy = to.y - from.y, part = distance / length;
-      return { foot: { x: from.x + dx * part, y: from.y + dy * part }, step: { dx, dy, distance: part } };
-    }
-    distance -= length;
-  }
-  throw new Error('Empty guest route');
+  const whole = lengths.reduce((a, b) => a + b, 0), end = Math.max(0, whole - ahead * QUEUE_GAP);
+  const walked = Math.max(0, Math.min(end, share * whole));
+  let distance = walked, i = 0;
+  while (i < lengths.length - 1 && distance > lengths[i]!) distance -= lengths[i++]!;
+  const from = path[i]!, to = path[i + 1]!, part = distance / lengths[i]!;
+  const dx = to.x - from.x, dy = to.y - from.y;
+  return { foot: { x: from.x + dx * part, y: from.y + dy * part }, step: { dx, dy, distance: walked % 1 }, halted: walked >= end };
 }
 const wave = (turns: number) => Math.sin(turns * 2 * Math.PI);
 const middle = ({ left, right, top, bottom }: Box) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });

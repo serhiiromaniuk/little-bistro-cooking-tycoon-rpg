@@ -90,28 +90,18 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
 - [ ] T61 The lane outside, 10 turns
 
-  Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. Render only changed sheets, compare at 844×390 with `docs/art/style-target.jpg`, run `art/budget.py` after the build: the repaint peak is 95.77 of 96 MB, with 1.05 MB of that kept for the moving sheet. A change of framing or of a station runs `camera.spec.ts`, `touch.spec.ts`, `figures.spec.ts` and `first-day.spec.ts`. After these slices a last one looks at every room, weather and size for ten minutes and measures peak memory, offline reload and start (Playtest2 §7).
+  Playtest2 §5 «Outside», §7 «T61», RL (a) and `docs/art/Style_Guide.md`. For art changes render only changed sheets and compare at 844×390 with `docs/art/style-target.jpg`. For framing or station changes run camera, touch, figures and first-day specs.
 
-  - [x] [worker] Draw the lane behind the room.
-  - [x] [worker] Seat every guest.
-  - [x] [worker] Give both existing floor bases a stone finish.
-  - [x] [worker] Add a thin ground layer beneath both room foundations.
-  - [x] [worker] Give the exposed building foundation stone facing.
-  - [x] [worker] Give the building visible ground, outer walls and guests a real door (review A6, A12).
-  - [x] [worker] Trim the terrace sheet to make room for lane patches.
-  - [x] [worker] Picture all four room combinations at the four RL sizes.
-  - [x] [worker] Remove the pear tree for the larger hall with a lane patch.
-  - [x] [worker] Add the terrace lane patch, routing the lane around the deck and removing every tree, bed and bush that would show through either floor.
-  - [x] [hard] Quiet movement, the first of its kind: tree tops, bakery smoke, water glints, laundry and a cloud shadow that never crosses the room, from one 512×512 sheet, slow and small enough to notice only when looked for.
-  - [x] [worker] A cat visits the wall, walks and sits at random intervals.
-  - [x] [worker] Add sparrows to the cat's rare visitor schedule, one at a time every 20–60 s using scene random numbers.
-  - [x] [worker] Add a cyclist and a neighbour with a basket to the shared rare visitor schedule, using the same sheet and rules for pause, reduced motion and taps; test an hour for gaps, exclusivity and every visitor, and look at each picture.
-  - [x] [worker] Add a shutter to the shared rare visitor schedule.
-  - [x] [worker] Light and weather outside: morning, noon and evening tint, windows and lamps lit from 17:00, rain with ripples, frost with pale edges, following the day's weather of `src/core/district.ts`.
-  - [x] [worker] Guests approach the door along the lane for the last 2–3 s before their arrival tick.
-  - [x] [worker] Paying guests walk down the lane after leaving, and those refused at the door turn and walk away.
-  - [x] [worker] Follow one paying guest continuously from the lane through service and back in a browser test, including a reload during the departure; cover the terrace too.
+  - [x] [worker] Make arriving and leaving guests visibly cross the threshold.
+  - [ ] [worker] Check what moves in economy mode and when the camera moves. In src/scene/street.ts and BistroScene.ts use the actual visible pose, including the shared visitor, to stop offscreen motion. Keep ripples off roofs and check glints against terrace patches and marks, including a paused or reduced-motion restore. Done when street and sky specs prove the clocks hold and resume correctly in economy and high at both phone sizes. Inspect the four layouts for blocked visitors and frozen drops.
+  - [ ] [worker] Measure the largest room through a real style change and offline reload. Use tests/e2e/stress-perf.spec.ts, wet-run.spec.ts and offline.spec.ts, src/scene/art.ts and art/budget.py. Count live texture bytes including text, both patches, source, mask and new canvas at repaint, then verify release of the old surfaces. Check start transfer and frame times against RL and TR §6.1, trim as prescribed if needed. Done when the targeted tests prove the limits and the measured peak, projection and start figures are recorded in RL.
+  - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, bright frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
+
+  - [ ] [hard] Play days 1–3 at 844×390 from a new game. Extend tests/e2e/first-day.spec.ts or use its tap helpers for a local playthrough. Choose from the visible orders and pictures, allow human reaction time and use ordinary taps and strokes. Done when the evenings and saves agree, and the handoff gives each day's taps, wrong hits, waits, losses and longest delays by cause.
+  - [ ] [worker] Play a 12-guest shift alone and a 20-guest shift with staff at 844×390, using the same methods and counts. Use tests/e2e/late-game-fixture.ts and the T62 playthrough. Include the busy minute, ware, hand work and staff waits. Done when the two shifts reach their reports by player input and the handoff compares both with days 1–3 and GDD §15 «human pace».
+  - [ ] [worker] Tune take, hand work, patience and arrival times from the play notes (Playtest2 §3, §8). Use src/content, src/core and tests/unit/simulation*. Keep both heroes needed. Run the affected shift playthroughs and npm run test:sim. Done when the before and after figures and the long runs support the changes, with the reasons in GDD §15.
+  - [ ] [hard] Answer Playtest2 §7's three questions in pictures at 844×390. From a fresh shift find the tea, tap the board beside the pan at first try, then leave a busy room alone for a minute of play. Check all people, dishes and ware against the saved shift and visible signals. Fix misleading pictures or taps in src/scene, src/ui or art and repeat the affected first-day, touch and ware checks. Name the pictures and answers in the commit.
 - [ ] T63 Free camera (owner, 28.12), 6 turns. A swipe pans the room, a pinch zooms, as in ordinary mobile games; limits keep the room on screen. A drag or pinch never runs a tap command; taps, silhouettes and the HUD stay right at every zoom; the hero switch still moves the camera to the zone. Mouse drag and wheel on a computer; a button returns to the zone view.
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T62; all 28 guest looks have clips
   - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
@@ -155,6 +145,9 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Lane departures are transient; a reload drops an in-progress outgoing figure.
-- The guest journey browser spec covers payment and reload in both room layouts.
-- `npm run check` was stopped after five minutes in Vitest without a summary; typecheck and the journey browser spec passed.
+- Guests now cross only through the door (`guestRoute` in `src/scene/street.ts`). The terrace rail has a gate, and table 7 thins out while somebody passes behind it.
+- A door off the screen keeps its frame, so a browser test that watches it stays on «Огляд».
+- `npm run check` needs about 8 minutes, nearly all in Vitest: run it in the background.
+- To rerun browser specs faster, build the harness once, serve it on 4318 and run with a config that sets `webServer: undefined`.
+- T61 remains open. The lane and both patches use 4.80 MB, and the 95.98 MB repaint peak is a projection: check the actual peak before ticking.
+- Day 1 at 844×390 took 129 taps for 8 orders, zero wrong taps, 339 s idle, 58.5/69.6 s median/worst order to table. T51–T53 wait for the owner.

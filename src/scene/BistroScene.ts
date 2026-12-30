@@ -17,7 +17,7 @@ import { compareDepth, depthKey, project, view } from './iso';
 import { cast, facesLeft, fallbackPose, playClip, seatClip, taskWork, workClip, type SeatPose } from './motion';
 import { atTable, guestFoot, seats, type Seat } from './seats';
 import { Passing } from './passing';
-import { guestApproach, poseOval, touches } from './street';
+import { DOOR, guestApproach, poseOval, touches } from './street';
 import { lightOf } from './sky';
 import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
@@ -108,7 +108,7 @@ const KETTLES = [{ x: 8, y: -24.5 }, { x: -9, y: -17.5 }];
 const DECOR_ROW = 0.35;
 
 /** Where on the deck, in cells from its far left corner, the sign of a closed terrace stands. */
-const CLOSED_SIGN = project({ x: wholeRoom.terrace!.x + 2.2, y: wholeRoom.terrace!.y + 0.5 }, view);
+const CLOSED_SIGN = project({ x: wholeRoom.terrace!.x + 2.2, y: wholeRoom.terrace!.y + 3.5 }, view);
 
 /** Where the terrace's picture lies in the world, with room for its plants above and its edge below. */
 function terraceBox() {
@@ -186,12 +186,12 @@ const TABLE_NUMBER = { x: 17, y: -33 };
  * The top left corner of the menu board: past the right end of the hall's back wall, where neither hall has floor.
  */
 const BOARD = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x + 12, y: y - 120 }; })();
-/**
- * The middle of the threshold of the door to the lane, on the hall's open side. It is straight down the screen
- * from the guests' door cell and below the line, so that a door high enough for them covers nobody who waits.
- * art/rooms.py `doorway` lays the step and the low walls here.
- */
-const DOOR: Cell = { x: startLayout.size.w, y: 5 };
+/** A guest on the lane and the same guest inside have their feet apart. */
+const laneKey = (id: string) => `lane-${id}`;
+/** The leaf starts to swing this many cells before its full width is wanted. */
+const DOOR_AHEAD = 0.6;
+/** The table whose chair stands in the doorway as the screen sees it, and how much of it stays while a guest passes behind. */
+const DOOR_TABLE = 'table-7', SEEN_THROUGH = 0.35;
 /** Where the door sorts: over the floor behind it, under whoever sits before it on the terrace. */
 const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
 /**
@@ -257,7 +257,8 @@ export class BistroScene extends Phaser.Scene {
   private containerRows: { panel: ReturnType<typeof addPanel>; box: Phaser.GameObjects.Image; image: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; cell: Box }[] = [];
   private people!: PeopleArt;
   private guests = new Map<string, GuestSprite>();
-  private approaching = new Map<string, Phaser.GameObjects.Image>();
+  /** Who is on the lane, on the way to the door or from it. */
+  private onLane = new Map<string, Phaser.GameObjects.Image>();
   /** One at every seat, empty ones too, sorted by depth with the rest of the room. */
   private chairs = new Map<string, { id: string; image: Phaser.GameObjects.Image }>();
   /** The table each seated guest is drawn over. */
@@ -332,7 +333,7 @@ export class BistroScene extends Phaser.Scene {
     this.cameraMotion = cameraTransition({ x: 0, y: 0, zoom: 1 });
     // A scene object is reused when it restarts; the old sprites are gone with the old display list.
     this.guests.clear();
-    this.approaching.clear();
+    this.onLane.clear();
     this.chairs.clear();
     this.seated.clear();
     this.staff.clear();
@@ -382,7 +383,7 @@ export class BistroScene extends Phaser.Scene {
     const deck = terraceBox();
     // Above the room's picture and under everything that stands on a floor.
     this.terraceImage = this.add.image(deck.left, deck.top, BLANK).setDepth(0.1);
-    // In the free far corner of the deck, clear of its tables and their names.
+    // Between the two tables, off the way in from the lane.
     this.terraceSign = this.add.text(CLOSED_SIGN.x, CLOSED_SIGN.y, 'Тераса\nзачинена', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', align: 'center', color: '#fff9df', backgroundColor: '#33546b', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0.5).setDepth(99996);
     this.worksSign = this.add.text(500, 310, 'Будівельні роботи', { fontSize: '16px', color: '#fff', backgroundColor: '#85481f', padding: { x: 6, y: 4 } }).setDepth(99999);
@@ -499,7 +500,7 @@ export class BistroScene extends Phaser.Scene {
       };
       window.__bistro.heroes = () => this.session.heroes();
       window.__bistro.spritePosition = (id) => {
-        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id) ?? (this.approaching.has(id) ? { image: this.approaching.get(id)! } : undefined);
+        const actor = this.actors.find(item => item.id === id) ?? this.guests.get(id) ?? this.staff.get(id) ?? (this.onLane.has(id) ? { image: this.onLane.get(id)! } : undefined);
         return actor ? { x: actor.image.x, y: actor.image.y } : null;
       };
       // What is opaque of a dish lying in this place of the pass, in world units.
@@ -576,6 +577,7 @@ export class BistroScene extends Phaser.Scene {
         return dish && mira && this.pick.visible ? { dish: dish.depth, pick: this.pick.depth, mira: mira.image.depth } : null;
       };
       window.__bistro.doorSign = () => this.fullSign.visible ? this.fullSign.text : null;
+      window.__bistro.doorSignRect = () => this.fullSign.visible ? this.screenBox(this.fullSign.getBounds()) : null;
       window.__bistro.rooms = () => roomsHeld(this);
       window.__bistro.lane = () => this.laneShown;
       window.__bistro.sky = () => this.laneArt?.sky() ?? null;
@@ -635,7 +637,7 @@ export class BistroScene extends Phaser.Scene {
       const cleanupHarness = () => {
         this.events.off('shutdown', cleanupHarness);
         this.events.off('destroy', cleanupHarness);
-        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.sky = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
+        if (window.__bistro) { window.__bistro.touch = undefined; window.__bistro.placeName = undefined; window.__bistro.words = undefined; window.__bistro.targetPoint = undefined; window.__bistro.picturePoint = undefined; window.__bistro.targetRect = undefined; window.__bistro.setCamera = undefined; window.__bistro.camera = undefined; window.__bistro.spritePosition = undefined; window.__bistro.spriteFrame = undefined; window.__bistro.spriteClip = undefined; window.__bistro.spriteFlip = undefined; window.__bistro.stress = undefined; window.__bistro.bodyWidth = undefined; window.__bistro.passOutline = undefined; window.__bistro.figureSize = undefined; window.__bistro.staff = undefined; window.__bistro.containers = undefined; window.__bistro.signs = undefined; window.__bistro.ware = undefined; window.__bistro.passLayers = undefined; window.__bistro.food = undefined; window.__bistro.doorSign = undefined; window.__bistro.doorSignRect = undefined; window.__bistro.marks = undefined; window.__bistro.roomSignals = undefined; window.__bistro.rooms = undefined; window.__bistro.lane = undefined; window.__bistro.sky = undefined; window.__bistro.street = undefined; window.__bistro.terrace = undefined; window.__bistro.terraceSign = undefined; window.__bistro.nameSign = undefined; window.__bistro.door = undefined; window.__bistro.hallDecor = undefined; window.__bistro.decorProp = undefined; window.__bistro.brokenSign = undefined; window.__bistro.heroes = undefined; window.__bistro.selected = null; window.__bistro.actorCount = 0; }
       };
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
@@ -891,10 +893,16 @@ export class BistroScene extends Phaser.Scene {
       this.pick.setPosition(x, y).setDepth(this.passPickDepth(marks.pass.place) + 0.01);
       this.placed.push(['pick', bounds(silhouette(this.pick))]);
     }
-    const signs = [...this.tableNumbers.values(), this.nameSign, this.fullSign, this.worksSign]
+    const signs = [...this.tableNumbers.values(), this.nameSign, this.worksSign]
       .filter(text => text.visible).map(text => text.getBounds() as Box);
     this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs, ...this.panels.map(box => this.worldBox(box)),
       ...[this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
+    if (this.fullSign.visible) {
+      // From its place over the board on every draw, off the edge of the screen and the heroes' talk.
+      const sign = this.fullSign.setPosition(BOARD.x, BOARD.y - 4), { width, height } = this.canvasBox();
+      if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, this.taken);
+      this.taken.push(sign.getBounds());
+    }
     if (this.terraceSign.visible) {
       // Start at the rail on every draw. A camera move can put the sign under a control or over a table.
       const sign = this.terraceSign.setPosition(CLOSED_SIGN.x, CLOSED_SIGN.y).setScale(Math.max(1, 12 / (13 * onScreen)));
@@ -1051,21 +1059,12 @@ export class BistroScene extends Phaser.Scene {
     const guests = this.session.guests(), workers = this.session.workers();
     const approaching = this.session.approaching();
     const outgoing = this.session.outgoing();
-    const lanePeople = [...approaching.map(person => ({ ...person, away: false })), ...outgoing.map(person => ({ ...person, away: true }))];
+    const lanePeople = [...approaching.map((person, ahead) => ({ ...person, ahead, away: false })), ...outgoing.map(person => ({ ...person, ahead: 0, away: true }))];
     const look = ({ id, type }: Pick<typeof guests[number], 'id' | 'type'>) => lookOf(type, id);
     const heroes = this.session.heroes();
     const feet = this.passing.feet([...heroes, ...workers, ...guests], this.session.walkTime());
     const moved = this.syncGuests(guests, feet);
-    for (const [id, image] of this.approaching) if (!lanePeople.some(person => person.id === id)) { image.destroy(); this.approaching.delete(id); }
-    for (const person of lanePeople) {
-      const still = graphics.reducedMotion();
-      const picture = this.people.picture(look(person)), { foot, step } = guestApproach(still ? 1 : person.share), p = project(foot, view);
-      if (person.away) { step.dx *= -1; step.dy *= -1; }
-      let image = this.approaching.get(person.id);
-      if (!image) { image = addArt(this, p.x, p.y, picture).setDepth(0.5); this.approaching.set(person.id, image); }
-      image.setPosition(p.x, p.y);
-      this.pose(image, picture, { step: !still && (person.away || person.share < 1) ? step : null });
-    }
+    const laneMoved = this.syncLane(lanePeople.map(person => ({ ...person, picture: this.people.picture(look(person)) })));
     const staffMoved = this.syncStaff(workers, feet);
     // Posed before the sheets are asked for, so that nobody holds one that is dropped.
     const stageMoved = this.stressed && this.syncStress();
@@ -1074,7 +1073,33 @@ export class BistroScene extends Phaser.Scene {
       [...workers.map(({ id }) => findWorker(id)!.frame), ...staged.filter(figure => figure.staff).map(({ person }) => person)],
       [...guests.map(look), ...lanePeople.map(look), ...staged.filter(figure => !figure.staff).map(({ person }) => person)],
       this.session.arrivals().map(look));
-    return { moved: moved || staffMoved || stageMoved, feet };
+    return { moved: moved || laneMoved || staffMoved || stageMoved, feet };
+  }
+  /** Walks the figures of the lane, who sort with the room by their feet. Returns whether depths may have changed. */
+  private syncLane(people: { id: string; picture: string; share: number; ahead: number; away: boolean }[]) {
+    let moved = false;
+    for (const [id, image] of this.onLane) {
+      if (people.some(person => person.id === id)) continue;
+      image.destroy();
+      this.onLane.delete(id);
+      this.feet.delete(laneKey(id));
+      moved = true;
+    }
+    const terrace = !!this.session.room().terrace, still = graphics.reducedMotion();
+    for (const { id, picture, share, ahead, away } of people) {
+      const { foot, step, halted } = guestApproach(still ? 1 : share, terrace, ahead), p = project(foot, view);
+      if (away) { step.dx *= -1; step.dy *= -1; }
+      let image = this.onLane.get(id);
+      if (!image) this.onLane.set(id, image = addArt(this, p.x, p.y, picture));
+      const previous = this.feet.get(laneKey(id));
+      if (previous?.x !== foot.x || previous.y !== foot.y) {
+        this.feet.set(laneKey(id), foot);
+        image.setPosition(p.x, p.y);
+        moved = true;
+      }
+      this.pose(image, picture, { step: !still && (away || !halted) ? step : null });
+    }
+    return moved;
   }
   /** Plays the stress scene's cast through the same poses as the game's people. Returns whether depths may have changed. */
   private syncStress() {
@@ -1528,7 +1553,6 @@ export class BistroScene extends Phaser.Scene {
     const step = project(DOOR, view), left = step.x + NAME_AT.x, top = step.y + NAME_AT.y;
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
-    this.fullSign.setY(BOARD.y - 4);
     const height = 18 + BOARD_LINE * board.menu.length;
     this.boardPanel(board.owned ? { left: BOARD.x, top: BOARD.y, width, height } : null);
     this.boardInk.clear().lineStyle(2, 0xff7768);
@@ -1553,7 +1577,8 @@ export class BistroScene extends Phaser.Scene {
     return mark.above;
   }
   private sortDepth() {
-    const objects = [...new Set([...this.targets, ...this.actors]), ...this.chairs.values(), ...this.guests.values(), ...this.staff.values()];
+    const lane = Array.from(this.onLane, ([id, image]) => ({ id: laneKey(id), image }));
+    const objects = [...new Set([...this.targets, ...this.actors]), ...this.chairs.values(), ...this.guests.values(), ...this.staff.values(), ...lane];
     // The foot of a table or station is its near corner. A figure standing there is in front of it.
     const furniture = new Set(wholeRoom.entries.map(entry => entry.id));
     const key = (id: string) => depthKey(this.feet.get(id)!, furniture.has(id) ? `0-${id}` : id);
@@ -1705,17 +1730,31 @@ export class BistroScene extends Phaser.Scene {
     if (moved) this.sortDepth();
     this.syncKitchen();
     this.syncDoor();
+    this.syncDoorway();
   }
   /** The door opens for whoever comes or goes, not for who walks past on the way to a table. Off screen it stays as it was, and paused nothing calls this. */
   private syncDoor() {
-    const { door } = this.session.room().guestCells;
-    const away = this.session.guests().filter(({ comesIn, phase }) => comesIn || phase === 'leaving').map(({ id }) => {
-      const foot = this.feet.get(id)!;
-      return Math.hypot(foot.x - door.x, foot.y - door.y);
-    });
     const moving = !graphics.reducedMotion(), leaf = this.doorLeaf;
+    const away = [
+      ...this.session.guests().filter(({ comesIn, phase }) => comesIn || phase === 'leaving').map(({ id }) => this.feet.get(id)!),
+      ...Array.from(this.onLane.keys(), id => this.feet.get(laneKey(id))!),
+    ].map(foot => Math.hypot(foot.x - DOOR.x, foot.y - DOOR.y));
     if (moving && !this.cameras.main.worldView.contains(leaf.x, leaf.y - DOOR_UP)) return;
-    const frame = doorFrame(Math.min(...away), moving);
+    // With reduced motion nobody walks up to it: it stands open while anybody is on the lane.
+    const frame = doorFrame(!moving && this.onLane.size ? 0 : Math.min(...away) - DOOR_AHEAD, moving);
     if (leaf.frame.name !== frame) setArt(leaf, frame);
+  }
+  /**
+   * The table by the door and whoever sits there are in front of the way in. While somebody on the lane is
+   * behind them they thin out, so that the guest is seen to go through.
+   */
+  private syncDoorway() {
+    const table = this.targets.find(({ id }) => id === DOOR_TABLE);
+    if (!table) return;
+    const inFront = [table.image, this.chairs.get(DOOR_TABLE)!.image,
+      ...Array.from(this.seated, ([guest, at]) => at === DOOR_TABLE ? this.guests.get(guest)?.image : undefined).flatMap(image => image ?? [])];
+    const walkers = Array.from(this.onLane.values(), image => ({ depth: image.depth, box: bounds(silhouette(image)) }));
+    const hides = walkers.some(({ depth, box }) => inFront.some(image => image.visible && image.depth > depth && overlap(box, bounds(silhouette(image))) > 0));
+    for (const image of inFront) image.setAlpha(hides ? SEEN_THROUGH : 1);
   }
 }

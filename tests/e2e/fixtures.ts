@@ -1,3 +1,5 @@
+import { project, view } from '../../src/scene/iso';
+import { DOOR } from '../../src/scene/street';
 import { expect, test as base, type Locator, type Page } from '@playwright/test';
 import type { CharacterState, GameState } from '../../src/core/state';
 import { createGameState } from '../../src/core/state';
@@ -359,4 +361,36 @@ export async function touchSquares(page: Page, ids: string[], stands: { name: st
     }
     return results;
   }, { ids, stands, raw });
+}
+
+/** The middle of the door's threshold in the world. */
+export const threshold = project(DOOR, view);
+export type Footstep = { x: number; y: number; door: string };
+/** Records, frame by frame from now on, where this guest's feet are and how the door's leaf stands. */
+export function traceGuest(page: Page, id: string) {
+  return page.evaluate(id => {
+    const steps: Footstep[] = [];
+    const tracing = window as unknown as { footsteps?: Footstep[] };
+    tracing.footsteps = steps;
+    const watch = () => {
+      // A later trace takes over.
+      if (tracing.footsteps !== steps) return;
+      const at = window.__bistro?.spritePosition?.(id);
+      if (at) steps.push({ ...at, door: window.__bistro!.door!() });
+      requestAnimationFrame(watch);
+    };
+    watch();
+  }, id);
+}
+export const footsteps = (page: Page) => page.evaluate(() => (window as unknown as { footsteps: Footstep[] }).footsteps);
+export const atThreshold = ({ x, y }: { x: number; y: number }) => Math.hypot(x - threshold.x, y - threshold.y) < 8;
+/** Below the step is the lane, and well above it the hall. */
+const outside = ({ y }: Footstep) => y > threshold.y + 8, inside = ({ y }: Footstep) => y < threshold.y - 40;
+/** The feet went over the threshold this way, and the door stood wide open while they were on it. */
+export function expectThrough(steps: readonly Footstep[], way: 'in' | 'out') {
+  const on = steps.findIndex(atThreshold);
+  expect(on, `feet on the threshold going ${way}`).toBeGreaterThan(-1);
+  expect(steps.slice(0, on).some(way === 'in' ? outside : inside), `before the threshold going ${way}`).toBe(true);
+  expect(steps.slice(on).some(way === 'in' ? inside : outside), `after the threshold going ${way}`).toBe(true);
+  for (const step of steps.filter(atThreshold)) expect(step.door).toBe('entrance-leaf-4');
 }

@@ -2,10 +2,10 @@ import { fullPatience } from '../../src/core/guests';
 import { roomOf } from '../../src/core/room';
 import { createGameState } from '../../src/core/state';
 import { hintOf } from '../../src/core/story';
-import { cameraSettled, expect, resumeWithLooks, savedSlots, seedSave, targetPoint, test, waitForLane } from './fixtures';
+import { atThreshold, cameraSettled, expect, expectThrough, footsteps, resumeWithLooks, savedSlots, seedSave, targetPoint, test, threshold, traceGuest, waitForLane } from './fixtures';
 
 for (const built of [[], ['terrace']]) {
-  test(`one guest goes from the lane through payment and away ${built.length ? 'with the terrace' : 'in the starting room'}`, async ({ page }) => {
+  test(`one guest goes from the lane through payment and away ${built.length ? 'with the terrace' : 'in the starting room'}`, async ({ page }, info) => {
     test.setTimeout(120_000);
     const state = createGameState(3);
     Object.assign(state, { day: 8, built, skills: ['D03', 'D04', 'D05'], tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', story: { learned: ['intro', 'larger-hall'], opened: [], hints: false } });
@@ -26,6 +26,24 @@ for (const built of [[], ['terrace']]) {
     await page.clock.runFor(100);
     await expect.poll(async () => { await page.clock.runFor(100); return position(); }).not.toBeNull();
     expect((await page.evaluate(() => window.__bistro!.state!())).guests).toHaveLength(0);
+    /** Lets the game run until `done`, and pictures the first moment the guest is in the doorway. */
+    const walk = async (way: 'in' | 'out', done: () => Promise<boolean>) => {
+      let pictured = false;
+      for (let i = 0; i < 100 && !await done(); i++) {
+        await page.clock.runFor(50);
+        const at = await position();
+        if (!pictured && at && atThreshold(at)) {
+          await page.screenshot({ path: info.outputPath(`doorway-${way}.png`) });
+          pictured = true;
+        }
+      }
+      expect(pictured, way).toBe(true);
+      // Going out, they first come up to the door's cell; the way out is what comes after it.
+      const steps = await footsteps(page);
+      expectThrough(way === 'in' ? steps : steps.slice(steps.map(step => step.y < 330).lastIndexOf(true)), way);
+    };
+    await traceGuest(page, 'g8-1');
+    await walk('in', () => page.evaluate(() => window.__bistro!.state!().guests.length > 0));
     const phases = new Set<string>();
     let paid = false;
     for (let turn = 0; turn < 1000; turn++) {
@@ -37,10 +55,15 @@ for (const built of [[], ['terrace']]) {
       }
       if (game.reviews.some(r => r.guestId === 'g8-1')) {
         expect(game.tally.paid).toBe(1);
+        if (!paid) {
+          // Back to the whole room for the way out: a door off the screen keeps still.
+          await page.getByRole('button', { name: 'Огляд' }).tap();
+          await traceGuest(page, 'g8-1');
+        }
         paid = true;
       }
       if (paid && !guest) break;
-      const move = hintOf({ ...game, story: { learned: [], opened: [], hints: true } });
+      const move = paid ? null : hintOf({ ...game, story: { learned: [], opened: [], hints: true } });
       if (move?.characterId && move.characterId !== game.activeCharacterId) {
         await page.getByRole('button', { name: move.characterId === 'hero-1' ? /^Лев,/ : /^Міра,/ }).tap();
         await page.clock.runFor(500);
@@ -57,11 +80,13 @@ for (const built of [[], ['terrace']]) {
     expect([...phases]).toEqual(expect.arrayContaining(['ordering', 'waiting-food', 'eating', 'paying']));
     const door = await position();
     expect(door).not.toBeNull();
-    await page.evaluate(() => window.__bistro!.advanceFrames!(5));
-    await page.clock.runFor(100);
-    expect(await position()).not.toEqual(door);
+    // Out of the door, and then the pause and the reload catch them on the lane.
+    await walk('out', async () => (await position())?.y! > threshold.y + 25);
     expect(await position()).not.toBeNull();
     await page.locator('.pause-button').tap();
+    const held = await position();
+    await page.clock.runFor(500);
+    expect(await position()).toEqual(held);
     await expect.poll(async () => (await savedSlots(page)).primary?.state.reviews.some(r => r.guestId === 'g8-1')).toBe(true);
     await page.reload();
     await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();

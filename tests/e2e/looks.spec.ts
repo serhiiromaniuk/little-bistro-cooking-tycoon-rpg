@@ -95,9 +95,9 @@ test('a first visit asks only for the starting room, heroes, objects and standin
   await cameraSettled(page);
   await waitForLane(page);
   const sceneSheets = sheets.filter(name => !['title', 'hud', 'portraits', 'icons', 'intro-1'].includes(name));
-  // The lane comes last, once the room is drawn.
-  expect(sceneSheets.at(-1)).toBe('lane');
-  expect(sceneSheets.sort()).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask', 'lane'].sort());
+  // The first draw starts the lane, which then asks for its moving parts.
+  expect(sceneSheets.slice(-2)).toEqual(['lane', 'street']);
+  expect(sceneSheets.sort()).toEqual(['lev', 'mira', 'stations', 'food', 'ware', 'decor', 'signals', 'standing', 'room', 'room-mask', 'lane', 'street'].sort());
 });
 
 async function restoreGuest(page: Page, patience = 2700) {

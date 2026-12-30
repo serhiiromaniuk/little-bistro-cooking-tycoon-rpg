@@ -19,40 +19,45 @@ const cutPlaces = (page: Page) => page.evaluate(() => {
 
 // Keep all four construction states visible for the lane-patch review, including the
 // two independent expansions. Wait for the asynchronously loaded lane before capture.
-for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
-  for (const [name, built] of [
-    ['starting', []], ['large', ['larger-hall']],
-    ['terrace-only', ['terrace']], ['large-terrace', ['larger-hall', 'terrace']],
-  ] as const) {
-    test(`lane ${name} at ${width}×${height}`, async ({ page }, info) => {
-      const flags: readonly string[] = built;
-      const requests: string[] = [];
-      page.on('request', request => requests.push(new URL(request.url()).pathname));
+for (const [name, built] of [
+  ['starting', []], ['large', ['larger-hall']],
+  ['terrace-only', ['terrace']], ['large-terrace', ['larger-hall', 'terrace']],
+] as const) {
+  test(`lane ${name} at the four release sizes`, async ({ page }, info) => {
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    const flags: readonly string[] = built;
+    const requests: string[] = [];
+    page.on('request', request => requests.push(new URL(request.url()).pathname));
+    let seed = 1;
+    while (weatherOf(seed, 8).id !== 'clear') seed++;
+    const fresh = createGameState(seed);
+    fresh.day = 8;
+    const state = awaitEggs(fresh, 2);
+    state.built = [...built];
+    state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+    state.activeCharacterId = 'hero-2';
+    Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await resumeWithLooks(page, state.guests.length);
+    const note = page.getByRole('note').getByRole('button');
+    if (await note.isVisible()) await note.tap();
+    await waitForLane(page);
+    expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(flags.includes('larger-hall'));
+    expect(requests.some(path => /\/lane-terrace-[\w-]+\.webp$/.test(path))).toBe(flags.includes('terrace'));
+    for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] as const) {
       await page.setViewportSize({ width, height });
-      let seed = 1;
-      while (weatherOf(seed, 8).id !== 'clear') seed++;
-      const fresh = createGameState(seed);
-      fresh.day = 8;
-      const state = awaitEggs(fresh, 2);
-      state.built = [...built];
-      state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
-      state.activeCharacterId = 'hero-2';
-      Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
-      await page.goto('/?renderer=canvas');
-      await seedSave(page, state);
-      await page.reload();
-      await resumeWithLooks(page, state.guests.length);
-      const note = page.getByRole('note').getByRole('button');
-      if (await note.isVisible()) await note.tap();
-      await waitForLane(page);
-      expect(requests.some(path => /\/lane-hall-[\w-]+\.webp$/.test(path))).toBe(flags.includes('larger-hall'));
-      expect(requests.some(path => /\/lane-terrace-[\w-]+\.webp$/.test(path))).toBe(flags.includes('terrace'));
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas')!;
+        return Math.abs(canvas.width / canvas.height - innerWidth / innerHeight) < 0.01;
+      });
       await cameraSettled(page);
       await expect.poll(() => page.evaluate(() => window.__bistro!.rooms!())).toContain(flags.includes('larger-hall') ? 'room-large' : 'room');
       await expect.poll(() => page.evaluate(() => window.__bistro!.terrace!())).toBe(flags.includes('terrace') ? 'terrace' : null);
-      await page.screenshot({ path: info.outputPath(`lane-${name}.png`) });
-    });
-  }
+      await page.screenshot({ path: info.outputPath(`lane-${name}-${width}.png`) });
+    }
+  });
 }
 
 test('the hall patch loads when works open in the morning', async ({ page }) => {
