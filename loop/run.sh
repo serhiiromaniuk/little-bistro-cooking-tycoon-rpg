@@ -17,7 +17,7 @@
 #   loop/run.sh --usage         show the limits and who would get extra turns now
 #   loop/run.sh --stop          finish and merge the running turns, then stop (Ctrl-C drops them)
 #
-# Env: TURN_TIMEOUT (90m), LIMIT_WAIT (1800 seconds), EXTRA=0 (no extra turns), LANES (their clones)
+# Env: ONLY=codex|claude, TURN_TIMEOUT (90m), LIMIT_WAIT (1800 seconds), EXTRA=0 (no extra turns), LANES (their clones)
 # Exit: 0 done or turns used up, 1 needs the controller, 2 usage, 3 blocked on the owner
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
@@ -237,6 +237,7 @@ for ((i = 1; i <= turns && !stop; i++)); do
   fi
   agent="$(next_agent)"
   ((limited[$agent] > EPOCHSECONDS)) && agent="$(other "$agent")"
+  agent="${ONLY:-$agent}" # ONLY=codex or claude: no other agent, also at a limit
 
   base="loop/logs/$(date +%Y%m%d-%H%M%S)-$tier-$agent"
   before="$(git rev-parse HEAD)"
