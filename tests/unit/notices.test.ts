@@ -23,6 +23,15 @@ const fixtures: Notice[] = [
 ];
 
 describe('offscreen notices', () => {
+  it('puts each notice on the portrait of the hero whose work it is, also the one in front', () => {
+    const signals = (activeHero: string, hero: 'hero-1' | 'hero-2') => renderToStaticMarkup(createElement(Hud, { minute: 0, clock: { day: 1, phase: 'service', minute: 540 }, openBistro: () => {}, viewBistro: () => {}, pause: () => {}, selectHero: () => {}, activeHero, toggleOverview: () => {}, overview: true, switchPrompt: null, walking: '', notices: [{ id: 'n', urgency: 'warning', reason: 'Причина', hero }] }))
+      .split('class="hero"').slice(1).map(part => part.includes('hero-signal-warning'));
+    for (const activeHero of ['hero-1', 'hero-2']) {
+      expect(signals(activeHero, 'hero-1')).toEqual([true, false]);
+      expect(signals(activeHero, 'hero-2')).toEqual([false, true]);
+    }
+  });
+
   it('orders by urgency and stable ID regardless of input order', () => {
     expect(aggregateNotices([])).toBeNull();
     for (const input of [fixtures, [...fixtures].reverse()]) {
@@ -39,25 +48,27 @@ describe('offscreen notices', () => {
   });
 });
 
+const away = new Set(['stove', 'stove2']), seen = new Set<string>();
+
 describe('stove notices', () => {
-  it('raises the urgency of each stage while the dining room is framed', () => {
-    expect(heatNotices(null, 'fried-eggs', 'dining')).toEqual([]);
-    expect(heatNotices('heating', 'fried-eggs', 'dining')).toEqual([]);
+  it('raises the urgency of each stage while the stove is out of sight', () => {
+    expect(heatNotices(null, 'fried-eggs', away)).toEqual([]);
+    expect(heatNotices('heating', 'fried-eggs', away)).toEqual([]);
     for (const [stage, urgency] of [['soon', 'info'], ['ready', 'warning'], ['overcooking', 'critical'], ['burnt', 'info']] as const) {
-      expect(heatNotices(stage, 'fried-eggs', 'dining')).toMatchObject([{ id: 'stove', urgency }]);
+      expect(heatNotices(stage, 'fried-eggs', away)).toMatchObject([{ id: 'stove', urgency }]);
     }
   });
 
-  it('says nothing while the kitchen or the overview shows the stove', () => {
+  it('says nothing while the player sees the stove', () => {
     for (const stage of [null, 'heating', 'soon', 'ready', 'overcooking', 'burnt'] as const) {
-      expect(heatNotices(stage, 'fried-eggs', 'kitchen')).toEqual([]);
-      expect(heatNotices(stage, 'fried-eggs', 'overview')).toEqual([]);
+      expect(heatNotices(stage, 'fried-eggs', seen)).toEqual([]);
+      expect(heatNotices(stage, 'fried-eggs', new Set(['stove2']))).toEqual([]);
     }
   });
 
-  it('reports both pans separately in the hall', () => {
-    const first = heatNotices('ready', 'fried-eggs', 'dining', 'stove');
-    const second = heatNotices('burnt', 'fried-eggs', 'dining', 'stove2');
+  it('reports both pans separately', () => {
+    const first = heatNotices('ready', 'fried-eggs', away, 'stove');
+    const second = heatNotices('burnt', 'fried-eggs', away, 'stove2');
     expect(first[0]!.id).toBe('stove');
     expect(second[0]!.id).toBe('stove2');
     expect(second[0]!.reason).toContain('Плита 2');
@@ -65,8 +76,8 @@ describe('stove notices', () => {
   });
 
   it('words the F04 warning by the gender of the dish', () => {
-    expect(heatNotices('soon', 'fried-eggs', 'dining')[0]!.reason).toBe('Яєчня ось-ось буде готова');
-    expect(heatNotices('soon', 'toast', 'dining')[0]!.reason).toBe('Тост із сиром ось-ось буде готовий');
+    expect(heatNotices('soon', 'fried-eggs', away)[0]!.reason).toBe('Яєчня ось-ось буде готова');
+    expect(heatNotices('soon', 'toast', away)[0]!.reason).toBe('Тост із сиром ось-ось буде готовий');
   });
 
   it('the session tells the HUD about every later stage, after the ready message is gone', () => {
@@ -77,9 +88,10 @@ describe('stove notices', () => {
     const session = createSession(() => {}, { state });
     const seen: string[] = [];
     session.subscribe(() => {
-      const urgency = heatNotices(session.stoveStage(), session.stoveDish(), session.framing())[0]?.urgency ?? 'none';
+      const urgency = (JSON.parse(session.noticeSnapshot()) as Notice[])[0]?.urgency ?? 'none';
       if (seen.at(-1) !== urgency) seen.push(urgency);
     });
+    session.sight(['stove']);
     for (let now = 0; now <= 17_000; now += 100) session.frame(now);
     expect(seen).toEqual(['warning', 'critical', 'info']);
   });
@@ -97,14 +109,15 @@ describe('guest notices', () => {
       { id: 'e', phase: 'eating', patience: 0.1 },
       { id: 'f', phase: 'leaving', patience: 0 },
     ];
-    expect(guestNotices(guests, 'kitchen')).toEqual([
-      { id: 'a-order', urgency: 'warning', short: 'Прийми замовлення', reason: 'Гість хоче замовити' },
-      { id: 'b-pay', urgency: 'warning', short: 'Прийми оплату', reason: 'Гість хоче заплатити' },
-      { id: 'b-patience', urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
-      { id: 'c-patience', urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
-      { id: 'd-patience', urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
+    const hero = 'hero-2';
+    expect(guestNotices(guests, new Set(guests.map(guest => guest.id)))).toEqual([
+      { id: 'a-order', hero, urgency: 'warning', short: 'Прийми замовлення', reason: 'Гість хоче замовити' },
+      { id: 'b-pay', hero, urgency: 'warning', short: 'Прийми оплату', reason: 'Гість хоче заплатити' },
+      { id: 'b-patience', hero, urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
+      { id: 'c-patience', hero, urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
+      { id: 'd-patience', hero, urgency: 'critical', short: 'Мало терпіння', reason: 'У гостя закінчується терпіння' },
     ]);
-    expect(guestNotices(guests, 'dining')).toEqual([]);
-    expect(guestNotices(guests, 'overview')).toEqual([]);
+    expect(guestNotices(guests, new Set(['a'])).map(({ id }) => id)).toEqual(['a-order']);
+    expect(guestNotices(guests, seen)).toEqual([]);
   });
 });

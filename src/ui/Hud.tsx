@@ -179,7 +179,7 @@ export function Hud({ served = 0, lost = 0, paused = false, clock: gameClock, op
       const cue = step && ((id === 'hero-1' && kitchen.stepCue) || callCue(step));
       const description = step ?? (waits ? 'чекає місця' : moving ? 'у дорозі' : verb?.toLowerCase() ?? (ware ? 'з посудом' : ready));
       const strength = id === 'hero-1' && cook ? strengthText(cook) : null;
-      const signal = id !== activeHero && !overview ? alert?.reasons[0] : undefined;
+      const signal = alert?.reasons.find(reason => reason.hero ? reason.hero === id : id !== activeHero);
       const shortSignal = signal?.short ?? signal?.reason;
       // The picture on the face is what the hero is doing, also while the words warn of something elsewhere.
       const needed = id !== activeHero && (called === id || !!signal);

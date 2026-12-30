@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
 import { startLayout } from '../../src/content/layout';
-import { cameraTransition, clampRoom, roomZoomLimits, resizeFreeView, zoomRoom, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
+import { cameraTransition, clampRoom, roomZoomLimits, resizeFreeView, zoomRoom, clearShift, inSight, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
 import { project, view as iso } from '../../src/scene/iso';
+import { guestNotices, heatNotices } from '../../src/ui/notices';
 
 /** Boxes about as large as the models, in place of the outlines of the pictures. */
 const outlines = (layout = startLayout) => new Map(layout.entries.map(({ id, position, footprint }) => {
@@ -193,5 +194,36 @@ describe('free zoom', () => {
       expect(zoomRoom(min, point, point, 1e6, width, height, layout, limits).zoom).toBe(limits.max);
       expect(limits.max).toBeGreaterThan(limits.min);
     }
+  });
+});
+
+describe('what the player sees', () => {
+  const stove = outlines().get('stove')!;
+  const middle = { x: (stove.left + stove.right) / 2, y: (stove.top + stove.bottom) / 2 };
+
+  it('counts a model that is whole on the screen with its middle clear of the HUD', () => {
+    // 128 CSS px square at this zoom.
+    const view = { ...middle, zoom: 2 };
+    expect(inSight(stove, view, 844, 390, [])).toBe(true);
+    // Just inside the right edge and just past it, then cut by the head of the screen.
+    expect(inSight(stove, { ...view, x: middle.x - 178 }, 844, 390, [])).toBe(true);
+    expect(inSight(stove, { ...view, x: middle.x - 180 }, 844, 390, [])).toBe(false);
+    expect(inSight(stove, { ...view, y: middle.y + 66 }, 844, 390, [])).toBe(false);
+    expect(inSight(stove, view, 844, 390, [{ left: 400, top: 170, right: 440, bottom: 210 }])).toBe(false);
+    expect(inSight(stove, view, 844, 390, [{ left: 0, top: 0, right: 370, bottom: 140 }])).toBe(true);
+  });
+
+  it('lets a notice follow a stove or a guest out of view and back', () => {
+    const start = { ...middle, zoom: 2.5 };
+    const limits = roomZoomLimits(844, 390, startLayout, outlines());
+    const drag = (from: CameraTransform, dx: number, dy: number) => zoomRoom(from, { x: 422, y: 195 }, { x: 422 + dx, y: 195 + dy }, 1, 844, 390, startLayout, limits);
+    const notices = (view: CameraTransform) => {
+      const unseen = new Set(inSight(stove, view, 844, 390, []) ? [] : ['stove', 'guest']);
+      return [...heatNotices('ready', 'fried-eggs', unseen), ...guestNotices([{ id: 'guest', phase: 'ordering', patience: 1 }], unseen)].map(({ id }) => id);
+    };
+    expect(notices(start)).toEqual([]);
+    const away = drag(start, -2000, -2000);
+    expect(notices(away)).toEqual(['stove', 'guest-order']);
+    expect(notices(drag(away, (away.x - start.x) * start.zoom, (away.y - start.y) * start.zoom))).toEqual([]);
   });
 });

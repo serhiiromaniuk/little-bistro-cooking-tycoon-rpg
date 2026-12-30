@@ -24,7 +24,7 @@ import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, zoomRoom, roomZoomLimits, resizeFreeView, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, zoomRoom, roomZoomLimits, resizeFreeView, clearShift, inSight, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
 import { bounds, corners, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
@@ -360,7 +360,7 @@ export class BistroScene extends Phaser.Scene {
     this.tableNumbers.clear();
     this.fitted = undefined;
     this.freeCamera = false;
-    const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
+    const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); this.lookAround(); };
     this.scale.on('resize', resize);
     const cleanupResize = () => {
       this.events.off('shutdown', cleanupResize);
@@ -729,6 +729,7 @@ export class BistroScene extends Phaser.Scene {
       this.events.once('shutdown', cleanupHarness);
       this.events.once('destroy', cleanupHarness);
     }
+    this.lookAround();
     this.game.events.emit(SCENE_READY);
   }
 
@@ -1728,9 +1729,10 @@ export class BistroScene extends Phaser.Scene {
     };
     if (cell) stand(cell);
     const shapes = this.tapShapes();
-    const pick = picker(shapes.map(shape => ({ ...shape, id: placeOf(shape.id) })));
+    const screen = this.game.canvas.getBoundingClientRect();
+    const pick = picker(shapes.map(shape => ({ ...shape, id: placeOf(shape.id) })), screen);
     if (cell) stand(foot);
-    return { pick, rawPick: picker(shapes), hud: this.coveredBoxes(), places: shapes.map(({ id, points }) => ({ id, box: bounds(points) })) };
+    return { pick, rawPick: picker(shapes, screen), hud: this.coveredBoxes(), places: shapes.map(({ id, points }) => ({ id, box: bounds(points) })) };
   }
   /** All that lies over the room now, without a margin. */
   private coveredBoxes() {
@@ -1739,7 +1741,7 @@ export class BistroScene extends Phaser.Scene {
   }
   /** Which place a tap at a point of the screen means, with the shared ones as one. */
   private placePicker() {
-    return picker(this.tapShapes().map(shape => ({ ...shape, id: placeOf(shape.id) })));
+    return picker(this.tapShapes().map(shape => ({ ...shape, id: placeOf(shape.id) })), this.game.canvas.getBoundingClientRect());
   }
   /** The side of the largest square on the screen where a tap means this place, up to `OVERVIEW_TAP`. */
   private ownedSquare(id: string) {
@@ -1751,7 +1753,7 @@ export class BistroScene extends Phaser.Scene {
   /** The frontmost silhouette under the finger, else the nearest within 8 CSS px (TR §3.3). */
   private hit(x: number, y: number) {
     const point = this.screenPoint(x, y);
-    const id = picker(this.tapShapes())(point.x, point.y);
+    const id = picker(this.tapShapes(), this.game.canvas.getBoundingClientRect())(point.x, point.y);
     return this.targets.find(t => t.id === id);
   }
   private screenPoint(x: number, y: number) {
@@ -1784,6 +1786,26 @@ export class BistroScene extends Phaser.Scene {
     this.layMarks();
     this.syncSky();
     this.syncStreet();
+    this.lookAround();
+  }
+  /** Tells the session which stoves and guests the player does not see now, for the notices about them. */
+  private lookAround() {
+    const { width, height } = this.canvasBox();
+    const { x, y, zoom } = this.cameraMotion.current();
+    const camera = { x, y, zoom: zoom * this.cameraCssRatio };
+    const models = [
+      ...STOVE_SLOTS.map(slot => [slot as string, this.station(slot), [this.heat.get(slot)!]] as const),
+      ...[...this.guests].map(([id, { image, bubble, patience }]) => [id, image, [bubble, patience.track]] as const),
+    ];
+    this.session.sight(models.filter(([, image, signs]) => {
+      // With what tells its state: the stage of a pan, a guest's bubble and patience.
+      const boxes: Box[] = [bounds(silhouette(image)), ...signs.filter(sign => sign.visible).map(sign => sign.getBounds())];
+      const whole = {
+        left: Math.min(...boxes.map(box => box.left)), right: Math.max(...boxes.map(box => box.right)),
+        top: Math.min(...boxes.map(box => box.top)), bottom: Math.max(...boxes.map(box => box.bottom)),
+      };
+      return !inSight(whole, camera, width, height, this.hud);
+    }).map(([id]) => id));
   }
   /** The hour and the day's weather, over the lane. */
   private syncSky() {

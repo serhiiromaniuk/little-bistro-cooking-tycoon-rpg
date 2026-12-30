@@ -93,6 +93,19 @@ export function clampRoom(viewport: CameraTransform, width: number, height: numb
   return { ...viewport, x: axis(viewport.x, floor.left, floor.right, width / (2 * viewport.zoom)), y: axis(viewport.y, floor.top, floor.bottom, height / (2 * viewport.zoom)) };
 }
 
+/**
+ * Whether the player sees a model, with the signs over it: the whole of it is on the screen and its middle is under
+ * none of the HUD. The model is in units of the world, the screen and the HUD in CSS px from the
+ * canvas corner, and the view's zoom in CSS px for one unit.
+ */
+export function inSight(model: Box, { x, y, zoom }: CameraTransform, width: number, height: number, hud: readonly Box[]) {
+  const left = width / 2 + (model.left - x) * zoom, right = width / 2 + (model.right - x) * zoom;
+  const top = height / 2 + (model.top - y) * zoom, bottom = height / 2 + (model.bottom - y) * zoom;
+  const middle = { x: (left + right) / 2, y: (top + bottom) / 2 };
+  return left >= 0 && right <= width && top >= 0 && bottom <= height
+    && !hud.some(box => middle.x > box.left && middle.x < box.right && middle.y > box.top && middle.y < box.bottom);
+}
+
 /** Preserve a free view when the canvas or built floor changes, within the new limits. */
 export function resizeFreeView(viewport: CameraTransform, width: number, height: number, layout: Layout, silhouettes: ReadonlyMap<string, Box>) {
   const { min, max } = roomZoomLimits(width, height, layout, silhouettes);

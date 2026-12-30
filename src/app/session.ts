@@ -51,7 +51,7 @@ import { createCheckpoints } from './checkpoints';
 import { createArrivals } from './arrivals';
 import { createCues } from './cues';
 import { shownWares } from './shownWares';
-import { guestNotices } from '../ui/notices';
+import { guestNotices, heatNotices } from '../ui/notices';
 import type { BistroData, NightData } from '../ui/NightScreen';
 
 export type LifecycleReason = 'hidden' | 'blur' | 'portrait' | 'display-change';
@@ -76,9 +76,6 @@ const lossSigns: Record<Exclude<LeaveReason, 'paid'>, string> = {
 export interface DepartureSign { paid: boolean; text: string }
 /** Who is going over their own head, and at the entrance those with no figure to hang it on. */
 export interface Departures { over: (DepartureSign & { guestId: string })[]; door: (DepartureSign & { count: number })[] }
-
-/** A pan on a stove, as the player is shown it. */
-export interface Stove { slot: StoveSlot; stage: StoveSign; dishId: string }
 
 export interface Queue { queued: QueuedTask | null; options: QueuedTask[] }
 /** The board's chooser while it is open (TR §3.3 «T25 prep»): what is picked and what it takes. */
@@ -291,12 +288,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const stoveStages = () => STOVE_SLOTS.map(slot => stoveStage(slot));
   let previousStages = stoveStages();
   const stoveDish = (slot: StoveSlot = 'stove') => state.stations[slot]?.food.dishId ?? null;
-  /** The pans that are on and that Lev has to see to, as one string that changes with them. */
-  const stoveSnapshot = () => JSON.stringify(STOVE_SLOTS.flatMap(slot => {
-    // A cook watches his own.
-    const stage = state.stations[slot]?.food.byStaff ? null : stoveStage(slot);
-    return stage ? [{ slot, stage, dishId: stoveDish(slot)! } satisfies Stove] : [];
-  }));
   const dishNamed = (dishId: string) => dishOf(state.lab.book, dishId)!;
   const nameOf = (dishId: string) => dishNamed(dishId).name;
   /** The chooser on screen: what is picked in it, never saved. */
@@ -325,7 +316,6 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const soonText = (dishId: string) => `${dishPhrase(dishNamed(dishId))} ось-ось буде ${agree(dishNamed(dishId), 'готова', 'готовий')}`;
   let announcedMessage: string | null = null;
   let announcedRejection: string | null = null;
-  let announcedStoves = stoveSnapshot();
   let announcedCash = savedMoney.cashMinor;
   /** The screen that stands in for the room once the day is over. */
   const strategy = () => screenOf(committedState);
@@ -343,8 +333,14 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   const framing = () => state.view === 'overview' ? 'overview' as const : focusedZone(state);
   let announcedFraming = framing();
-  const guestNoticeSnapshot = () => JSON.stringify(guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), framing()));
-  let announcedGuestNotices = guestNoticeSnapshot();
+  /** The stoves and guests the room on screen does not show, by id, as the scene last saw them. */
+  let unseen: ReadonlySet<string> = new Set();
+  const noticeSnapshot = () => JSON.stringify([
+    // A cook watches his own.
+    ...STOVE_SLOTS.flatMap(slot => state.stations[slot]?.food.byStaff ? [] : heatNotices(stoveStage(slot), stoveDish(slot), unseen, slot, state.lab.book)),
+    ...guestNotices(state.guests.map(g => ({ id: g.id, phase: g.phase, patience: g.patience / fullPatience(g.type, state.day) })), unseen),
+  ]);
+  let announcedNotices = noticeSnapshot();
   /** A dish as the object of a sentence, starting in lower case. */
   const thing = (dishId: string) => {
     const phrase = dishPhrase(dishNamed(dishId), true);
@@ -762,9 +758,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const walking = () => state.characters.filter(({ walk }) => walk && !isAwaiting(walk)).map(({ id }) => id).join(',');
   /** Whether the portraits, the task panel, the message or the stove alert have something new to show. */
   const takeChanges = () => {
-    const nextDayTally = dayTally(), nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextStoves = stoveSnapshot(), nextWork = manualWork(), nextFraming = framing(), nextGuestNotices = guestNoticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
+    const nextDayTally = dayTally(), nextPrep = prepSnapshot(), nextStatus = status(), nextManual = manualProgress(), nextWork = manualWork(), nextFraming = framing(), nextNotices = noticeSnapshot(), nextKitchen = kitchenSnapshot(), nextStrategy = strategy(), nextHint = hint(), nextHintsOn = hintsOn(), nextScene = scene(), nextQueue = queueSnapshot(), nextShift = shiftSnapshot(), nextCook = cookSnapshot(), nextRepair = repairSnapshot();
     if (nextDayTally === announcedDayTally && nextRepair === announcedRepair && nextCook === announcedCook && nextShift === announcedShift && nextPrep === announcedPrep && nextQueue === announcedQueue && nextStatus === announcedStatus && nextManual === announcedManual && shownMessage() === announcedMessage && rejection === announcedRejection
-      && nextStoves === announcedStoves && nextWork === announcedWork && nextFraming === announcedFraming && savedMoney.cashMinor === announcedCash && nextGuestNotices === announcedGuestNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
+      && nextWork === announcedWork && nextFraming === announcedFraming && savedMoney.cashMinor === announcedCash && nextNotices === announcedNotices && nextKitchen === announcedKitchen && nextStrategy === announcedStrategy && nextHint === announcedHint && nextHintsOn === announcedHintsOn && nextScene === announcedScene) return false;
     announcedDayTally = nextDayTally;
     announcedShift = nextShift;
     announcedCook = nextCook;
@@ -776,9 +772,8 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     announcedHintsOn = nextHintsOn;
     announcedStrategy = nextStrategy;
     announcedKitchen = nextKitchen;
-    announcedGuestNotices = nextGuestNotices;
+    announcedNotices = nextNotices;
     announcedCash = savedMoney.cashMinor;
-    announcedStoves = nextStoves;
     announcedWork = nextWork;
     announcedFraming = nextFraming;
     announcedMessage = shownMessage();
@@ -883,9 +878,9 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     publishClock();
     announce();
   };
-  /** Tells subscribers about the chooser, which no tick has to move. */
-  const publishPrep = () => { if (takeChanges()) for (const listener of listeners) listener(); };
-  const closePrep = () => { prep = null; publishPrep(); };
+  /** Tells subscribers about what no tick has to move: the chooser, and what has left the screen. */
+  const publishChanges = () => { if (takeChanges()) for (const listener of listeners) listener(); };
+  const closePrep = () => { prep = null; publishChanges(); };
   /** What the sections of the night, and of the day view, show of a state. */
   const sectionData = (source: GameState) => ({
     bistro: source.bistro, shiftHours: source.shiftHours, devShift: source.phase === 'night' ? devShift : source.devShift, breaks: source.breaks, reputation: source.reputation, built: source.built, works: source.works,
@@ -917,11 +912,16 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     message: shownMessage,
     stoveStage,
     stoveDish,
-    stoveSnapshot,
     manualWork,
     /** The swipe that counts as a stroke of this operation, in CSS px. */
     swipePx: (operationId: string) => swipePx(operationId, state.skills),
-    guestNoticeSnapshot,
+    noticeSnapshot,
+    /** The scene's word on which stoves and guests are out of sight now. */
+    sight(ids: readonly string[]) {
+      if (ids.length === unseen.size && ids.every(id => unseen.has(id))) return;
+      unseen = new Set(ids);
+      publishChanges();
+    },
     kitchenSnapshot,
     /** The order of work as the room shows it, to draw. */
     roomMarks: () => marks ??= marksNow(),
@@ -992,7 +992,7 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
       const tap = tapOf(targetId);
       if (tap.type !== 'PREP_CHOOSER') { send(tap); return; }
       prep = { dishId: tap.dishId, portions: 1 };
-      publishPrep();
+      publishChanges();
     },
     subscribePlaces(listener: () => void) {
       placeListeners.add(listener);
@@ -1016,12 +1016,12 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     choosePrep(dishId: string) {
       if (!prep || !prepDishes(state).includes(dishId)) return;
       prep = { dishId, portions: 1 };
-      publishPrep();
+      publishChanges();
     },
     changePrep(delta: number) {
       if (!prep) return;
       prep = { ...prep, portions: Math.max(1, Math.min(PREP_PLACES, prep.portions + delta)) };
-      publishPrep();
+      publishChanges();
     },
     closePrep,
     confirmPrep() {

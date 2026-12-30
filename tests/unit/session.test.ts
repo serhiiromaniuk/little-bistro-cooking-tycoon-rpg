@@ -384,7 +384,8 @@ test('F04 warns 20 ticks before the eggs are ready, and a reload keeps the warni
   expect([session.stoveStage(), session.message()]).toEqual(['heating', null]);
   session.frame(now += 100);
   expect([session.stoveStage(), session.message()]).toEqual(['soon', 'Яєчня ось-ось буде готова']);
-  expect(heatNotices(session.stoveStage(), session.stoveDish(), session.framing())).toMatchObject([{ urgency: 'info' }]);
+  session.sight(['stove']);
+  expect(JSON.parse(session.noticeSnapshot())).toMatchObject([{ urgency: 'info' }]);
   const restored = createSession(() => {}, { state: { ...state, tick: 110 }, restored: true });
   expect([restored.stoveStage(), restored.message()]).toEqual(['soon', null]);
   while (session.snapshot().tick < 120) session.frame(now += 100);
@@ -594,21 +595,29 @@ test('hands and pass actions say what happened, and refusals say why', () => {
 });
 
 
-test('guest notice snapshot publishes at the patience threshold and when the dining room comes into view', () => {
+test('notices publish at the patience threshold and follow a guest or a stove out of view and back', () => {
   const state = awaitEggs(createGameState(0));
   state.phase = 'service';
   const guest = state.guests[0]!;
   guest.phase = 'ordering';
   state.orders = [];
   guest.patience = Math.ceil(fullPatience(guest.type, state.day) / 4); // One quarter of a student’s Day 1 patience.
+  state.stations.stove = pan(-1000);
   const session = createSession(() => {}, { state });
   const seen: string[] = [];
-  session.subscribe(() => seen.push(session.guestNoticeSnapshot()));
-  expect(JSON.parse(session.guestNoticeSnapshot())).toMatchObject([{ urgency: 'warning' }]);
+  session.subscribe(() => seen.push(session.noticeSnapshot()));
+  expect(JSON.parse(session.noticeSnapshot())).toEqual([]);
+  session.sight([guest.id]);
+  expect(JSON.parse(seen.at(-1)!)).toMatchObject([{ hero: 'hero-2', urgency: 'warning' }]);
   session.frame(0);
   session.frame(100);
   expect(JSON.parse(seen.at(-1)!)).toMatchObject([{ urgency: 'warning' }, { urgency: 'critical' }]);
-  session.selectHero('hero-2');
+  session.sight(['stove']);
+  expect(JSON.parse(seen.at(-1)!)).toMatchObject([{ id: 'stove', hero: 'hero-1' }]);
+  const published = seen.length;
+  session.sight(['stove']);
+  expect(seen).toHaveLength(published);
+  session.sight([]);
   expect(JSON.parse(seen.at(-1)!)).toEqual([]);
 });
 
@@ -751,7 +760,7 @@ test('the counter opens its own panel, and messages and the portrait use the nam
   expect([session.message(), session.stoveDish()]).toEqual(['Тост із сиром на плиті', 'toast']);
   run(() => session.stoveStage() === 'ready');
   expect(session.message()).toBe('Тост із сиром готовий до зняття');
-  expect(heatNotices(session.stoveStage(), session.stoveDish(), 'dining')[0]!.reason).toBe('Тост із сиром готовий: зніми з плити');
+  expect(heatNotices(session.stoveStage(), session.stoveDish(), new Set(['stove']))[0]!.reason).toBe('Тост із сиром готовий: зніми з плити');
   run(() => session.stoveStage() === 'burnt');
   session.walkTo('stove');
   run(() => session.walking() === '');

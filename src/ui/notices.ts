@@ -1,9 +1,14 @@
 import { agree, dishPhrase, type Dish } from '../content/dishes';
 import { startLayout, type StoveSlot } from '../content/layout';
+import type { HeroId } from '../core/state';
 import type { StoveSign } from '../core/heat';
 import { dishOf, type LabBookEntry } from '../core/lab';
 
-export type Notice = { id: string; urgency: 'critical' | 'warning' | 'info'; reason: string; short?: string };
+export type Notice = {
+  id: string; urgency: 'critical' | 'warning' | 'info'; reason: string; short?: string;
+  /** Whose work it is: their portrait says it. Without one, the portrait of the hero behind does. */
+  hero?: HeroId;
+};
 
 const rank: Record<Notice['urgency'], number> = { critical: 0, warning: 1, info: 2 };
 
@@ -24,23 +29,23 @@ const stove: Partial<Record<StoveSign, { urgency: Notice['urgency']; short: stri
   burnt: { short: NOTICE_CUES.burnt, urgency: 'info', reason: (dish) => `${dishPhrase(dish)} ${agree(dish, 'згоріла: викинь її', 'згорів: викинь його')}` },
 };
 
-/** The stove is offscreen only while the dining room is framed: the kitchen and the overview show it. */
-export function heatNotices(stage: StoveSign | null, dishId: string | null, framing: 'kitchen' | 'dining' | 'overview', slot: StoveSlot = 'stove', book: readonly LabBookEntry[] = []): Notice[] {
-  const notice = framing === 'dining' && stage ? stove[stage] : undefined;
+/** A pan needs a notice only while the player does not see its stove. */
+export function heatNotices(stage: StoveSign | null, dishId: string | null, unseen: ReadonlySet<string>, slot: StoveSlot = 'stove', book: readonly LabBookEntry[] = []): Notice[] {
+  const notice = unseen.has(slot) && stage ? stove[stage] : undefined;
   // The second pan is named, or two of the same dish would read alike.
   const where = slot === 'stove' ? '' : ` (${startLayout.entries.find(({ id }) => id === slot)!.name})`;
-  return notice && dishId ? [{ id: slot, urgency: notice.urgency, short: notice.short, reason: notice.reason(dishOf(book, dishId)!) + where }] : [];
+  return notice && dishId ? [{ id: slot, hero: 'hero-1', urgency: notice.urgency, short: notice.short, reason: notice.reason(dishOf(book, dishId)!) + where }] : [];
 }
 
-/** Guests need attention only when the dining room is outside the current frame. */
-export function guestNotices(guests: readonly { id: string; phase: string; patience: number }[], framing: 'kitchen' | 'dining' | 'overview'): Notice[] {
-  if (framing !== 'kitchen') return [];
-  return guests.flatMap(({ id, phase, patience }) => {
+/** A guest needs a notice only while the player does not see them. */
+export function guestNotices(guests: readonly { id: string; phase: string; patience: number }[], unseen: ReadonlySet<string>): Notice[] {
+  return guests.filter(({ id }) => unseen.has(id)).flatMap(({ id, phase, patience }) => {
     const notices: Notice[] = [];
-    if (phase === 'ordering') notices.push({ id: `${id}-order`, urgency: 'warning', short: NOTICE_CUES.order, reason: 'Гість хоче замовити' });
-    if (phase === 'paying') notices.push({ id: `${id}-pay`, urgency: 'warning', short: NOTICE_CUES.pay, reason: 'Гість хоче заплатити' });
+    const hero = 'hero-2';
+    if (phase === 'ordering') notices.push({ id: `${id}-order`, hero, urgency: 'warning', short: NOTICE_CUES.order, reason: 'Гість хоче замовити' });
+    if (phase === 'paying') notices.push({ id: `${id}-pay`, hero, urgency: 'warning', short: NOTICE_CUES.pay, reason: 'Гість хоче заплатити' });
     if (['queue', 'ordering', 'waiting-food', 'paying'].includes(phase) && patience < 0.25) {
-      notices.push({ id: `${id}-patience`, urgency: 'critical', short: NOTICE_CUES.patience, reason: 'У гостя закінчується терпіння' });
+      notices.push({ id: `${id}-patience`, hero, urgency: 'critical', short: NOTICE_CUES.patience, reason: 'У гостя закінчується терпіння' });
     }
     return notices;
   });

@@ -83,8 +83,13 @@ export function distanceSquared(points: Point[], x: number, y: number) {
   return inside ? 0 : nearest;
 }
 
-export function picker(shapes: { id: string; depth: number; points: Point[] }[]) {
-  const frontFirst = shapes.sort((a, b) => b.depth - a.depth).map(shape => ({ ...shape, box: bounds(shape.points) }));
+/**
+ * Which shape a tap means, all in CSS px. With a `screen`, a model that has left it is no target, or the margin
+ * would reach for it from the edge.
+ */
+export function picker(shapes: { id: string; depth: number; points: Point[] }[], screen?: Box) {
+  const frontFirst = shapes.sort((a, b) => b.depth - a.depth).map(shape => ({ ...shape, box: bounds(shape.points) }))
+    .filter(({ box }) => !screen || (box.right > screen.left && box.left < screen.right && box.bottom > screen.top && box.top < screen.bottom));
   return (x: number, y: number) => {
     let winner: string | undefined, nearest = 8 ** 2;
     for (const { id, points, box } of frontFirst) {
