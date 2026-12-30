@@ -108,7 +108,8 @@ for (const screen of screens) {
     await page.getByRole('button', { name: /^Міра,/ }).tap();
     await cameraSettled(page);
     await moves(await rain(page));
-    expect((await rain(page)).filter(({ inView }) => inView).length).toBeGreaterThan(10);
+    // The number in view changes as drops cross the edge and pass behind the room.
+    await expect.poll(async () => (await rain(page)).filter(({ inView }) => inView).length).toBeGreaterThan(10);
     expect(await under(page)).toEqual([]);
   });
 }

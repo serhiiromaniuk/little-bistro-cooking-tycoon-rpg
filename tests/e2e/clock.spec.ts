@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { leaveShift, expect, startNewGame, test, playMorning } from './fixtures';
+import { cameraSettled, leaveShift, expect, startNewGame, test, playMorning, waitForLane } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -47,6 +47,8 @@ test('opening early starts the service clock at nine', async ({ page }) => {
   await page.goto('/?renderer=canvas');
   await playMorning(page);
   await expect(page.getByText(/День 1 · 08:30/)).toBeVisible();
+  await waitForLane(page);
+  await cameraSettled(page);
   await page.screenshot({ path: test.info().outputPath('morning-hud.png') });
   await button(page, 'Відкрити').tap();
   await expect(page.getByText(/День 1 · 09:00/)).toBeVisible();

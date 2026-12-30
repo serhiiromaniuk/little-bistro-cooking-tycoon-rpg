@@ -1,9 +1,11 @@
-import { expect, test, playMorning } from './fixtures';
+import { cameraSettled, expect, test, playMorning, resumeAfterGap } from './fixtures';
 
 for (const scene of ['base', 'stress']) {
   test(`exports measured ${scene} profile`, async ({ page }) => {
     await page.goto(`/?scene=${scene}&renderer=canvas&fps=30&size=1280x720`);
     await playMorning(page);
+    await cameraSettled(page);
+    await resumeAfterGap(page);
     await page.getByRole('button', { name: 'Діагностика' }).tap();
     await expect(page.getByText(/Performance ·/)).toContainText(`${scene} · canvas · 1280x720 · 30 FPS`);
     await expect(page.getByText(/Tick: \d+ · phase: morning/)).toBeVisible();

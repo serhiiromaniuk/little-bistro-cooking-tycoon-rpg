@@ -168,7 +168,7 @@ Logical world coordinates are an orthogonal grid or simple points; the isometric
 - **Static art.** Floor and walls are precomposed; a character sprite has a foot anchor. What stands on the floor in the room picture is listed in `src/content/props.json`: paths and the content check treat those cells as taken, and `art/rooms.py` keeps each prop inside its own.
 - **Sorting.** Do not sort everything every frame, only moving objects and changes.
 - **Paths.** Fixed slots, an adjacency graph, BFS for equal costs or Dijkstra if distances differ; paths are cached after a layout change, not rebuilt every tick.
-- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47, T49 and T54 to T62 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
+- **Finished tickets.** The contracts of T07, T10 to T23, T25 to T27, T29, T34 to T37 and T39 to T47, T49 and T54 to T63 are in [Built_Contracts.md](Built_Contracts.md) under the same names; search there for the one you need.
 - **Phase changes.** The core changes a timed phase at the end of the tick that reaches its boundary, so what happened on that tick still counts. A save standing on a boundary (from before closing existed) moves on at its next step.
 - **Camera.** Camera zoom/tween is 180–250 ms, with no tween under reduced motion; hit testing uses the current transform, not the old one.
 - **Resize.** A resize does not recreate the game instance.

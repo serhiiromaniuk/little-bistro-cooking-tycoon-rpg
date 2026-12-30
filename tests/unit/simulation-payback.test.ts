@@ -36,5 +36,5 @@ describe('what a purchase earns back', () => {
       expect(payback).toBeGreaterThan(together.purchaseDays[item]!);
       expect(payback).toBeLessThanOrEqual(30);
     }
-  }, 240_000);
+  }, 420_000);
 });

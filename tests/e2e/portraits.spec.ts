@@ -6,7 +6,7 @@ import { findSkill } from '../../src/content/skills';
 import { staff } from '../../src/content/staff';
 import { createGameState, type GameState } from '../../src/core/state';
 import { awaitEggs, cooked, pan, takeWares } from '../unit/waiting';
-import { expect, seedSave, targetPoint, test } from './fixtures';
+import { expect, resumeAfterGap, seedSave, targetPoint, test } from './fixtures';
 import { fullNight } from './late-game-fixture';
 
 const sheet = JSON.parse(readFileSync(new URL('../../src/ui/art/portraits.json', import.meta.url), 'utf8')) as {
@@ -110,6 +110,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
       }
     };
     for (const [hero, shot] of [[lev, 'lev'], [mira, 'mira']] as const) {
+      await resumeAfterGap(page);
       await hero.tap();
       await expect(hero).toHaveAttribute('aria-pressed', 'true');
       await intact(shot);

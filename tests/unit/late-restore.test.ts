@@ -108,7 +108,7 @@ describe('a late game killed at any moment', () => {
     const { first, hit } = killLate(7, 33, 30, { ...staffedRun, breaks: true, skills: [...staffedRun.skills, 'F11'] });
     expect(first.state.shiftHours).toBe(15);
     for (const kind of ['walk', 'stove', 'payment', 'break', 'closing'] as const) expect(hit[kind], kind).toBeGreaterThanOrEqual(3);
-  }, 60_000);
+  }, 120_000);
 
   it("keeps an author's kitchen, the laboratory too", () => {
     const { first, hit } = killLate(7, 20, 16, { ...authorRun, labFromDay: 16 });

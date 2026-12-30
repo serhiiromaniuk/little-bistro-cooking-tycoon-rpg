@@ -269,10 +269,10 @@ for (const side of ['left', 'right'] as const) {
     await expect(tickets).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Викинути з рук Міри' }).tap();
+    await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
     await expect(page.getByRole('button', { name: /Викинути/ })).toHaveCount(1);
     expect((await heroes(page))[1]!.carrying).toBeNull();
     await cameraSettled(page);
-    await expect(page.locator('.order-message')).toHaveText(/^Яєчню викинуто · −\d+ ₴$/);
     await expectHudClear(page, side, 12);
     // With the dish plated a lesson is due beside the remaining order and the story.
     await advanceUntil(page, async () => (await heroes(page))[0]!.carrying?.stepsDone).toBe(3);

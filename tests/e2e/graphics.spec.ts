@@ -6,6 +6,23 @@ async function settings(page: Page) {
   await page.getByRole('button', { name: 'Графіка' }).tap();
 }
 async function resume(page: Page) { await page.getByRole('dialog').getByRole('button', { name: 'Продовжити' }).tap(); }
+/** A portrait changes the framing immediately. Check the first drawn frame, even at the 30 FPS cap. */
+async function expectSnap(page: Page) {
+  const mira = page.getByRole('button', { name: 'Міра, готова' });
+  await mira.evaluate(button => {
+    const game = window.__bistro!;
+    button.addEventListener('click', () => {
+      const before = game.loopCounts!().draws;
+      const read = () => {
+        if (game.loopCounts!().draws === before) requestAnimationFrame(read);
+        else button.dataset.firstFrame = JSON.stringify(game.camera!());
+      };
+      requestAnimationFrame(read);
+    }, { once: true });
+  });
+  await mira.tap();
+  await expect(mira).toHaveAttribute('data-first-frame', /"framing":"dining","settled":true/);
+}
 async function draws(page: Page) {
   return page.evaluate(() => new Promise<number>(resolve => {
     const first = window.__bistro!.loopCounts!().draws;
@@ -28,9 +45,7 @@ test('graphics modes change draws and motion, survive reload and preserve the sa
   expect(await page.locator('.hud-info').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgb(41, 52, 58)');
   await expect.poll(() => page.evaluate(() => window.__bistro?.perf?.().cap)).toBe(30);
   const slow = await draws(page);
-  await page.getByRole('button', { name: 'Міра, готова' }).tap();
-  await expect.poll(() => page.evaluate(() => window.__bistro!.camera!().framing)).toBe('dining');
-  expect((await page.evaluate(() => window.__bistro!.camera!())).settled).toBe(true);
+  await expectSnap(page);
   await settings(page);
   await page.getByLabel('Частота кадрів').selectOption('60');
   await page.getByLabel('Рух камери').selectOption('full');
@@ -69,7 +84,5 @@ test('denied preference storage leaves the game playable and harness cap wins', 
   const count = await draws(page);
   expect(count).toBeGreaterThan(20);
   expect(count).toBeLessThan(50);
-  await page.getByRole('button', { name: 'Міра, готова' }).tap();
-  await expect.poll(() => page.evaluate(() => window.__bistro?.camera?.().framing)).toBe('dining');
-  expect((await page.evaluate(() => window.__bistro!.camera!())).settled).toBe(true);
+  await expectSnap(page);
 });

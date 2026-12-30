@@ -91,23 +91,23 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 - [x] T61 The lane outside, 10 turns
 - [x] T62 Whole shifts and tuning, 4 turns
 
-- [ ] T63 Free camera (owner, 28.12), 6 turns. GDD §4, TR §3.3, Playtest2 §5, Built_Contracts «T10 focus» and «T59 touch».
+- [x] T63 Free camera (owner, 28.12), 6 turns. GDD §4, Built_Contracts «T63 camera».
 
-  - [x] [worker] Pan the room by a finger or mouse drag.
-  - [x] [worker] Pinch to zoom and pan together, and zoom under the mouse wheel.
-  - [x] [worker] Return to the active zone with a Ukrainian button or either portrait.
-  - [x] [worker] Preserve free views across HUD changes and re-clamp them on resize.
-  - [x] [worker] Use actual visibility for offscreen heat and guest notices.
-  - [x] [worker] Keep signals by their places when the camera moves.
-  - [x] [worker] Keep the full pass legible while Lev works.
-  - [x] [worker] Prove T63 by real browser input.
-  - [x] [worker] Keep panning, zooming and the full room smooth in Chromium on desktop Canvas.
-  - [x] [hard] Bring WebKit's desktop Canvas to TR §6.1: the full cast at 1948×900 and the 120 Hz walk of render-cap.spec.ts.
+- [ ] T48 People and objects that move (RL (c)), 3 turns after T63 plus one for WebKit. All 28 guest looks have clips.
 
-- [ ] T48 People and objects that move (RL (c)), 3 turns after T63; all 28 guest looks have clips
-  - Later (playtest 2: T60, T61): A6, A7, A10, A12 and A15 of `docs/Review_2026-12-27.md`. C4 was fixed in T56.
-  - Later (playtest 2: T60): moving objects, 30 days of clips and RL 4. Review the full cast in the final room after T63. In the 844×390 dining and overview pictures the guest at table 7 blends into the doorpost and the order tag sits across the bracket. Check the doorway with a guest crossing too. The menu board floats over the neighbouring roof in sky.spec.ts. Give it a visible support.
-- [ ] T50 The other screens (RL (d)), 12 turns. Check the scrolled menu at 844×390 with pancakes and a named recipe. The top line peeks through below the tabs. «Великий текст» must reach these screens too; so far it scales the shift screen and the pause menu.
+  - [ ] [worker] Give the doorway, sign and guest at table 7 room to read separately. Adjust the doorpost and bracket in art/rooms.py and the sign and tag positions in src/scene/BistroScene.ts. Anchor the menu board to the building. Check A6 and A12 in Review_2026-12-27.md. Done when entrance, guest-journey and lane-arrivals show crossings both ways, and the 844×390 expanded dining and overview keep the guest, patience and order clear of the frame. Check stress.png for the bracket through a face. Keep the turning guest off the lettering and show «Повна посадка» once at the door. Check the board against the roof in sky.spec.ts.
+  - [ ] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another. Use art/people.py, src/scene/{seats,motion,BistroScene}.ts and the T48 review in Playtest2 §7. Check the table 6 tag beside guest 3, the eggs tag on the floor and the order over the till in tables.png. Keep the order readable when the terrace conversation covers it at maximum zoom (touch.spec.ts, WebKit). Bring the tea tag back from the sink to the kettle in first-day.spec.ts. Done when the dense hall, queue, couples, kitchen and full pass at 844×390 read against the target, with motion.test.ts and room-signals.spec.ts covering the affected poses and marks.
+  - [ ] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts. Check A7, A10 and A15 against the new models, especially the sink rim, dishwasher and plates. Fix any remaining gaps in RL (c) and acceptance 4. Done when motion.test.ts covers 30 days, the room and entrance specs show the doors, water and heat moving and holding, and stress-cast and stress-perf prove clips, failures and 20 replacements within the 96 MB texture budget. Verify the packed sheets with art/budget.py and compare both sizes.
+
+  - [ ] [hard] Profile WebKit Canvas drawing with the finished cast. In src/scene/ separate the cost of static scenery, moving figures and marks, then reduce the measured bottleneck. See RL «T63 smoothness» for attempts already tried. Keep the same picture, input and memory budget. Done when stress-perf.spec.ts and render-cap.spec.ts at 844×390 meet TR §6.1 for the full cast and 120 Hz walk. If the software renderer still misses, record the measured limit and the fastest correct version. Compare Chromium and WebKit at both sharpnesses.
+
+- [ ] T50 The other screens (RL (d)), 12 turns.
+
+  - [ ] [hard] Set the design for the other screens in src/ui/{parts.tsx,parts.css,NightScreen.tsx} and their styles. Give night and «Бістро» the same paper panel, left rail and single column. Keep every available section one tap away and the main action in reach. Carry «Великий текст» through the shell, preserve safe edges, focus return and scroll the body alone. Done when bistro-view.spec.ts and late-game.spec.ts show all sections at both sizes and text settings, including a scrolled menu with pancakes and a named recipe, with no line showing through the rail.
+  - [ ] [worker] Make the menu and stock cards in src/ui/{MenuTab,StockTab}.tsx work by day and night. Put the picture, cost and one useful line on each, opening details and choices on tap. Preserve lab names, substitutes, the stop list, shortages, the basket and read-only day views. Done when recipe-basket, new-recipe and bistro-view exercise the same dishes and quantities at both text sizes, including a long name and a scrolled list.
+  - [ ] [worker] Apply the cards to the shop, decor and building in src/ui/{ShopTab,DecorTab,BuildTab}.tsx. Put effects and costs first, move previews, requirements, resale and purchase choices into details. Keep the day's spending reachable. Done when shop.spec.ts, decor.spec.ts and the renovation journey show every price, reason and confirmation at 667×320 with large text, and «Бістро» shows the same items without buying.
+  - [ ] [worker] Give the staff and shift tabs the same cards and detail actions in src/ui/{StaffTab,ShiftTab}.tsx. Keep pay, skill links, training, work order, time off and shift choices within reach. Done when the staff and worker-priorities journeys hire, assign, change and dismiss staff and shiftLength.spec.ts reaches the next morning, with keyboard focus returning to the right card after a choice.
+
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
 
 - [ ] T51 Sound: discussion, player, controls (RL (e)), 5 turns
@@ -146,5 +146,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- WebKit Canvas uses a plain wash and alpha glows. The 120 Hz walk and full cast still miss TR §6.1 even without the tint. See RL «T63 smoothness» for measurements and discarded approaches.
-- The WebKit stress spec passed all 20 scene replacements. Phone checks stay pending.
+- T48 starts with the doorway, bracket and menu board. Use guest-journey, entrance and sky at 844×390. Keep the terrace route and chair cells.
+- The 28 looks, 30-day clip check and moving kitchen objects already exist. Use the three turns for corrections and RL 4.
+- WebKit Canvas averaged 44.2 FPS with the full cast and 79.5 callbacks/s on the 120 Hz walk retry. See RL «T63 smoothness». Keep the renderer provisional and phone checks pending.
+- T50 follows T48. Stop before sound.

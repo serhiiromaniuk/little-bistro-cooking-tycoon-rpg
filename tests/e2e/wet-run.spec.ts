@@ -33,7 +33,7 @@ test('the door shows the batch in grey, including the clean wait before stacking
   const shot = async (name: string) => {
     // Resizing clears the backing canvas until the next draw.
     const before = await page.evaluate(() => window.__bistro!.loopCounts!().draws);
-    await page.waitForFunction(before => window.__bistro!.loopCounts!().draws >= before + 2, before);
+    await advanceUntil(page, () => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThanOrEqual(before + 2);
     await cameraSettled(page);
     await page.screenshot({ path: info.outputPath(name + '.png') });
   };

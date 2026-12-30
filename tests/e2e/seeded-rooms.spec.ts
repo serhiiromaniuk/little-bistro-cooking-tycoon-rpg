@@ -94,36 +94,43 @@ test('the terrace patch loads when works open in the morning', async ({ page }) 
   expect(requests.some(path => /\/lane-terrace-[\w-]+\.webp$/.test(path))).toBe(true);
 });
 
-for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
-  for (const room of ['hall', 'terrace'] as const) {
-    test(`${room} seeded at ${width}×${height}`, async ({ page }, info) => {
+for (const room of ['hall', 'terrace'] as const) {
+  test(`${room} seeded at the four release sizes`, async ({ page }, info) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    const fresh = createGameState(1);
+    fresh.day = 8;
+    const state = awaitEggs(fresh, 2);
+    if (room === 'terrace') {
+      state.built = ['larger-hall', 'terrace'];
+      for (const id of Object.keys(wholeRoom.guestCells.seats)) state.tableWares[id] = null;
+      const guest = { ...state.guests[1]!, id: 'g8-3', tableId: 'table-3', cell: { ...wholeRoom.guestCells.seats['table-3']! } };
+      state.guests.push(guest);
+      state.orders.push({ ...state.orders[1]!, id: guest.id, guestId: guest.id });
+    }
+    state.activeCharacterId = 'hero-2';
+    state.items.push('second-burner');
+    state.stations.stove = pan(875);
+    state.stations.stove2 = pan(1000);
+    state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
+    state.wares.plate.dirty = 2;
+    state.wares.plate.clean -= 2;
+    takeWares(state);
+    Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await resumeWithLooks(page, state.guests.length);
+    const note = page.getByRole('note').getByRole('button');
+    if (await note.isVisible()) await note.tap();
+    await waitForLane(page);
+    for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] as const) {
       await page.setViewportSize({ width, height });
-      await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-      const fresh = createGameState(1);
-      fresh.day = 8;
-      const state = awaitEggs(fresh, 2);
-      if (room === 'terrace') {
-        state.built = ['larger-hall', 'terrace'];
-        for (const id of Object.keys(wholeRoom.guestCells.seats)) state.tableWares[id] = null;
-        const guest = { ...state.guests[1]!, id: 'g8-3', tableId: 'table-3', cell: { ...wholeRoom.guestCells.seats['table-3']! } };
-        state.guests.push(guest);
-        state.orders.push({ ...state.orders[1]!, id: guest.id, guestId: guest.id });
-      }
-      state.activeCharacterId = 'hero-2';
-      state.items.push('second-burner');
-      state.stations.stove = pan(875);
-      state.stations.stove2 = pan(1000);
-      state.pass = [plated(100, 'fried-eggs'), plated(100, 'tea'), plated(100, 'toast')];
-      state.wares.plate.dirty = 2;
-      state.wares.plate.clean -= 2;
-      takeWares(state);
-      Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, story: { learned: ['larger-hall'], opened: [], hints: false } });
-      await page.goto('/?renderer=canvas');
-      await seedSave(page, state);
-      await page.reload();
-      await resumeWithLooks(page, state.guests.length);
-      const note = page.getByRole('note').getByRole('button');
-      if (await note.isVisible()) await note.tap();
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas')!;
+        return Math.abs(canvas.width / canvas.height - innerWidth / innerHeight) < 0.01;
+      });
       await cameraSettled(page);
       await expect(page.locator('.ticket')).toHaveCount(room === 'terrace' ? 3 : 2);
       expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe('dining');
@@ -163,7 +170,7 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
         await page.getByRole('button', { name: 'Закрити', exact: true }).tap();
       }
       const capture = async (name: string) => {
-        await page.screenshot({ path: info.outputPath(`${name}.png`) });
+        await page.screenshot({ path: info.outputPath(`${name}-${width}.png`) });
         if (width === 667) {
           const grey = await page.addStyleTag({ content: 'canvas { filter: grayscale(1) }' });
           await page.screenshot({ path: info.outputPath(`${name}-grey.png`) });
@@ -178,9 +185,11 @@ for (const [width, height] of [[667, 320], [844, 390], [926, 428], [915, 412]] a
         expect(await page.evaluate(() => window.__bistro!.camera!().framing)).toBe('kitchen');
         await capture('kitchen');
         expect(await cutPlaces(page)).toEqual([]);
+        await page.getByRole('button', { name: /^Міра,/ }).tap();
+        await cameraSettled(page);
       }
-    });
-  }
+    }
+  });
 }
 
 test('any three dishes on the pass lie apart', async ({ page }) => {

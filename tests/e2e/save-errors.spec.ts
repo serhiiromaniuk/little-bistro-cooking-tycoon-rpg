@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { SCHEMA_VERSION } from '../../src/platform/snapshot';
-import { leaveShift, expect, savedSlots, test, playMorning, resumeAfterGap } from './fixtures';
+import { advanceUntil, leaveShift, expect, savedSlots, test, playMorning, resumeAfterGap } from './fixtures';
 
 const tick = (page: Page) => page.evaluate(() => window.__bistro?.session?.().tick);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -220,7 +220,7 @@ for (const source of ['primary', 'backup'] as const) {
   test(`mixed slots with readable ${source} require a choice and recover`, async ({ page }) => {
     await page.goto('/?renderer=canvas');
     await playMorning(page);
-    await expect.poll(() => tick(page)).toBeGreaterThan(5);
+    await advanceUntil(page, () => tick(page)).toBeGreaterThan(5);
     await leaveShift(page);
     await expect(button(page, 'Продовжити')).toBeVisible();
     const readable = (await savedSlots(page)).primary!;
@@ -267,7 +267,7 @@ for (const source of ['primary', 'backup'] as const) {
     await button(page, 'Продовжити').tap();
     await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
     await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
-    await expect.poll(() => tick(page)).toBeGreaterThan(readable.state.tick);
+    await advanceUntil(page, () => tick(page)).toBeGreaterThan(readable.state.tick);
     await expect.poll(async () => (await savedSlots(page)).primary?.saveRevision).toBeGreaterThan(readable.saveRevision);
   });
 }

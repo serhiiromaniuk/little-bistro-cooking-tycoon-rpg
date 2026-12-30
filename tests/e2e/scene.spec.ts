@@ -1,4 +1,4 @@
-import { leaveShift, alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame, waitForLane } from './fixtures';
+import { advanceUntil, leaveShift, alone, cameraSettled, expect, heroes, seedSave, targetPoint, test, playMorning, startNewGame, waitForLane } from './fixtures';
 import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import type { Guest } from '../../src/core/guests';
@@ -11,7 +11,7 @@ async function zoomAfterDraw(page: Page) {
     return game.loopCounts!().draws;
   });
   // Phaser updates its camera matrix on render. A capped frame may skip a browser callback.
-  await expect.poll(() => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before);
+  await advanceUntil(page, () => page.evaluate(() => window.__bistro!.loopCounts!().draws)).toBeGreaterThan(before);
 }
 
 for (const renderer of ['webgl', 'canvas'] as const) {
@@ -26,13 +26,13 @@ for (const renderer of ['webgl', 'canvas'] as const) {
       await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(await page.evaluate(() => window.__bistro?.selected)).toBeNull();
       const tapActive = async () => {
-        await cameraSettled(page);
+        await advanceUntil(page, () => page.evaluate(() => window.__bistro!.camera!().settled)).toBe(true);
         const lev = (await page.evaluate(() => window.__bistro!.picturePoint!('hero-1')))!;
         await page.evaluate(() => { window.__bistro!.tapped = undefined; });
         await page.touchscreen.tap(lev.x, lev.y);
         await expect.poll(() => page.evaluate(() => window.__bistro!.tapped)).not.toBeUndefined();
         expect(await page.evaluate(() => window.__bistro!.tapped)).not.toBe('hero-1');
-        await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
+        await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.walk)).toBeNull();
       };
       await tapActive();
       await page.getByRole('button', { name: 'Огляд' }).tap();
@@ -41,7 +41,7 @@ for (const renderer of ['webgl', 'canvas'] as const) {
         await page.touchscreen.tap(point.x, point.y);
         await expect.poll(() => page.evaluate(() => window.__bistro?.selected)).toBe(id);
       }
-      await page.waitForFunction(() => !window.__bistro!.heroes!()[0]!.walk);
+      await advanceUntil(page, () => page.evaluate(() => window.__bistro!.heroes!()[0]!.walk)).toBeNull();
       await tapActive();
       const other = await targetPoint(page, 'hero-2');
       await page.touchscreen.tap(other.x, other.y);
