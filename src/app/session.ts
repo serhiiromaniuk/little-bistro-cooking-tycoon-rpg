@@ -165,6 +165,9 @@ const PREVIEWED = ['fridge', 'tea-corner', 'cutting-board', 'counter', ASIDE_ID,
 /** Places nothing is done at yet: a walk there only says what they are for. */
 const IDLE_WALKS = [BOARD_ID, 'dry-shelf', 'fridge', 'drainer', 'tea-corner', 'rack'];
 
+/** Ticks between two who set out down the lane: more than a body's length of the way. */
+const LANE_GAP = 5;
+
 export function createSession(onMinute: (minutes: number) => void, options: { state?: GameState; seed?: number; devShift?: DevShift | null; writer?: SaveWriter; restored?: boolean } = {}) {
   // The developer's option shapes a new game and every next morning; a loaded day keeps its own.
   const devShift = options.devShift ?? null;
@@ -568,10 +571,17 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   };
   /** The tick each fresh smile ends at. Only for show, never saved. */
   const smiles = new Map<string, number>();
-  // Lane journeys are ephemeral: a restored game starts with no outgoing figures.
+  // Lane journeys are ephemeral: a restored game shows only those still on their way to the door.
   let knownPeople = new Map([...state.guests, ...state.arrivals].map(({ id, type }) => [id, type]));
-  const paidLeaving = new Set<string>();
+  const toDoor = new Set(state.guests.filter(({ phase }) => phase === 'leaving').map(({ id }) => id));
   let outgoing: { id: string; type: (typeof state.guests)[number]['type']; start: number }[] = [];
+  /** The way round the terrace is half as long again, so it gets the most a guest may spend on the lane (Playtest2 §5). */
+  const laneTicks = () => roomOf(state).layout.terrace ? 30 : 25;
+  /** Those who leave together set out one behind another, or they would walk as one figure. */
+  const goDown = (id: string) => {
+    const type = knownPeople.get(id);
+    if (type) outgoing.push({ id, type, start: Math.max(state.tick, (outgoing.at(-1)?.start ?? -LANE_GAP) + LANE_GAP) });
+  };
   /** The guests who have just gone. Only for show, never saved. */
   let departed: (DepartureSign & { guestId: string; until: number })[] = [];
   const stillShown = ({ guestId, until }: { guestId: string; until: number }) => state.tick < until || state.guests.some(({ id }) => id === guestId);
@@ -603,18 +613,16 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
   const dishEvents = (events: readonly (DomainEvent | StepEvent)[]) => {
     const missing = events.find(event => event.type === 'DISH_UNAVAILABLE');
     for (const event of events) if (event.type === 'GUEST_LEFT') {
-      if (event.reason === 'paid') paidLeaving.add(event.guestId);
-      else if (events.some(e => e.type === 'GUEST_ARRIVED' && e.guestId === event.guestId)) {
-        const type = knownPeople.get(event.guestId);
-        if (type) outgoing.push({ id: event.guestId, type, start: state.tick });
-      }
+      // Whoever is refused on arrival was never inside: they turn back on the lane at once.
+      if (event.reason !== 'paid' && events.some(e => e.type === 'GUEST_ARRIVED' && e.guestId === event.guestId)) goDown(event.guestId);
+      else toDoor.add(event.guestId);
     }
-    for (const id of paidLeaving) if (!state.guests.some(guest => guest.id === id)) {
-      const type = knownPeople.get(id);
-      if (type) outgoing.push({ id, type, start: state.tick });
-      paidLeaving.delete(id);
+    // Everybody else crosses the room first, happy or not, and goes down the lane from the door.
+    for (const id of toDoor) if (!state.guests.some(guest => guest.id === id)) {
+      goDown(id);
+      toDoor.delete(id);
     }
-    outgoing = outgoing.filter(person => state.tick - person.start < 25);
+    outgoing = outgoing.filter(person => state.tick - person.start < laneTicks());
     knownPeople = new Map([...state.guests, ...state.arrivals].map(({ id, type }) => [id, type]));
     for (const event of events) {
       if (event.type === 'GUEST_LEFT') depart(event.guestId, event.reason);
@@ -1059,10 +1067,11 @@ export function createSession(onMinute: (minutes: number) => void, options: { st
     /** Scheduled visitors visible on the lane; overdue visitors wait at the door. */
     approaching: () => state.phase === 'service' ? state.arrivals.flatMap(({ id, type, tick }) => {
       const left = tick - (state.tick + driver.fraction());
-      return left <= 25 ? [{ id, type, share: Math.max(0, Math.min(1, 1 - left / 25)) }] : [];
+      return left <= laneTicks() ? [{ id, type, share: Math.max(0, Math.min(1, 1 - left / laneTicks())) }] : [];
     }) : [],
     /** Outgoing lane figures are never persisted. */
-    outgoing: () => outgoing.map(person => ({ ...person, share: Math.max(0, 1 - (state.tick + driver.fraction() - person.start) / 25) })),
+    outgoing: () => state.phase === 'service' || state.phase === 'closing'
+      ? outgoing.map(person => ({ ...person, share: Math.max(0, Math.min(1, 1 - (state.tick + driver.fraction() - person.start) / laneTicks())) })) : [],
     /** The guests to draw. `patience` is the share left, from 1 down to 0; `returning` is the ware on its way to the rack. */
     guests: () => state.guests.map((guest) => {
       const { id, type, phase, tableId, cell, path, stepTicks, patience, ware, sinceTick } = guest;

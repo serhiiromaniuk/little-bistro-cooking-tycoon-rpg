@@ -80,3 +80,44 @@ it('opens the zone of a place from the overview and orders nothing', () => {
     expect([hero('hero-1').walk, hero('hero-2').walk]).toEqual([null, null]);
   }
 });
+
+describe('the way out down the lane', () => {
+  const unhappy = (state: GameState) => { state.arrivals = []; Object.assign(state.guests[0]!, { patience: 1 }); };
+  const onLane = (session: ReturnType<typeof createSession>) => session.outgoing().map(({ id }) => id);
+
+  it('takes a guest who gives up too, once they have crossed the room to the door', () => {
+    const { session, tick } = play(unhappy);
+    const { id } = session.guests()[0]!;
+    tick();
+    expect(session.guests()[0]!.phase).toBe('leaving');
+    expect(onLane(session)).toEqual([]);
+    for (let i = 0; i < 100 && session.guests().length; i++) tick();
+    expect(session.guests()).toEqual([]);
+    expect(onLane(session)).toEqual([id]);
+    tick(25);
+    expect(onLane(session)).toEqual([]);
+  });
+
+  it('takes a guest restored on the way to the door', () => {
+    const first = play(unhappy);
+    first.tick();
+    const second = createSession(() => {}, { state: first.session.exportSave().state });
+    let now = 0;
+    second.frame(now);
+    for (let i = 0; i < 100 && second.guests().length; i++) second.frame(now += 100);
+    expect(onLane(second)).toEqual([first.session.guests()[0]!.id]);
+  });
+
+  it('sends those who give up together one behind another', () => {
+    const { session, tick } = play(state => {
+      state.arrivals = [];
+      // Two at two tables, both out of patience at the same tick.
+      Object.assign(state, { guests: [], orders: [] });
+      awaitEggs(state, 2);
+      for (const guest of state.guests) guest.patience = 1;
+    });
+    for (let i = 0; i < 100 && session.guests().length; i++) tick();
+    const [first, second] = session.outgoing();
+    expect(second!.share).toBeGreaterThan(first!.share);
+  });
+});

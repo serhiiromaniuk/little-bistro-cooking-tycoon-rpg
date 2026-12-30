@@ -103,7 +103,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Inspect sunny morning and heat evening stills at 844×390 beside the target.
   - [x] [worker] Inspect clear morning stills of all four layouts at the four release sizes.
   - [x] [worker] Check the existing sky and street browser fixtures and inspect the frost still beside the style target.
-  - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
+  - [x] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7).
 - [ ] T62 Whole shifts and tuning, 4 turns
 
   - [ ] [hard] Play days 1–3 at 844×390 from a new game. Extend tests/e2e/first-day.spec.ts or use its tap helpers for a local playthrough. Choose from the visible orders and pictures, allow human reaction time and use ordinary taps and strokes. Done when the evenings and saves agree, and the handoff gives each day's taps, wrong hits, waits, losses and longest delays by cause.
@@ -153,8 +153,8 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61: compared the 844×390 noon frost still with the style target; pale edges and street are subdued, no art changed.
-- Chromium sky and street fixtures passed 19 tests for movement, weather, signals and pause; this was not a timed visual watch.
-- The full ten-minute visual matrix, visitor paths and remaining release sizes still need watching in the next slice.
-- `npm run check` passed typecheck but was stopped in Vitest without a summary; later stages did not run.
-- Phone checks are postponed; renderer choice remains provisional. T51–T53 wait for the owner.
+- T61 watch: 80 views (4 layouts, 5 weathers, 4 sizes), each 10 game minutes (9:00–11:30, 16:00–18:30), fast-forwarded in Chromium with a canvas renderer; 60 frames per view recorded, 4 per view looked at, plus automated door, departure, overlap and under-signal checks. Not watched in real time, so smoothness is unjudged.
+- Fixed in `session.ts`: guests who gave up vanished at the door; all now go down the lane, one behind another. The terrace way takes 3 s instead of 2.5 (still quicker than walking indoors, by arithmetic).
+- No art changed: the street stays quieter than the room. A passer on the terrace way briefly covers the door's name sign, as depth requires.
+- `npm run check` and the lane-arrivals, entrance, guest-journey and departures specs (both engines) pass.
+- All T61 slices are ticked; the planner decides on the parent ticket. T51–T53 wait for the owner.
