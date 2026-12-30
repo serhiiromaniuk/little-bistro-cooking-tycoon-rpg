@@ -577,9 +577,16 @@ function paintRoom(scene: Phaser.Scene, room: RoomId, floor: Shades, wall: Shade
   texture.refresh();
 }
 
+/** Harness estimate of live RGBA texture sources, including Phaser's text canvases. */
+export function textureBytes(scene: Phaser.Scene) {
+  return Object.fromEntries(Object.entries(scene.textures.list).map(([key, texture]) => [key,
+    texture.source.reduce((sum: number, source: { width: number; height: number }) => sum + source.width * source.height * 4, 0)]));
+}
+
 /** Only the painted canvas stays resident. */
 export function showRoom(scene: Phaser.Scene, image: Phaser.GameObjects.Image, room: RoomId, floor: Shades, wall: Shades) {
   paintRoom(scene, room, floor, wall);
+  if (__HARNESS__ && window.__bistro) window.__bistro.paintTextures = textureBytes(scene);
   const { x, y } = sheets.get(room)!.frames[room]!.spriteSourceSize;
   const scale = roomScale(room);
   image.setTexture(paintedKey(room)).setOrigin(0).setPosition(x / scale, y / scale).setScale(1 / scale);

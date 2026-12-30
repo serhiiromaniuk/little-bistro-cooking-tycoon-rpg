@@ -113,5 +113,15 @@ for (const large of [false, true]) test(`a new floor replaces the ${large ? 'lar
   await expect.poll(() => page.evaluate(() => window.__bistro!.hallDecor!().floor)).toBe('walnut');
   expect(await rooms()).toEqual([room]);
   expect(requests).toHaveLength(2);
+  if (large) {
+    const { peak, after } = await page.evaluate(() => ({ peak: window.__bistro!.paintTextures!, after: window.__bistro!.textureBytes!() }));
+    for (const key of ['art-lane', 'art-lane-hall', 'art-lane-terrace', 'art-room-large', 'art-room-large-mask', 'room-large-painted']) expect(peak[key], key).toBeGreaterThan(0);
+    expect(Object.keys(peak).some(key => !key.startsWith('art-') && key !== 'room-large-painted' && peak[key]! > 100)).toBe(true);
+    expect(after['art-room-large']).toBeUndefined();
+    expect(after['art-room-large-mask']).toBeUndefined();
+    const total = (items: Record<string, number>) => Object.values(items).reduce((a, b) => a + b, 0);
+    console.log('Repaint live RGBA bytes:', total(peak), 'after:', total(after), 'sources:', peak['art-room-large']! + peak['art-room-large-mask']!);
+    expect(total(peak)).toBeLessThanOrEqual(96_000_000);
+  }
   expect(errors).toEqual([]);
 });

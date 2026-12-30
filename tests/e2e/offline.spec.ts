@@ -484,3 +484,28 @@ test('a populated late-game save survives an update and an offline reload', alon
   await button(page, 'Відкрити').tap();
   await expect(button(page, 'Відкрити')).toHaveCount(0);
 });
+
+test('the expanded room releases repaint sources after an offline reload', async ({ page, site, request }) => {
+  site.publish(join(root, 'dist-harness'));
+  await noFullscreen(page);
+  await firstVisit(page);
+  // The harness deliberately does not register a worker; install its real generated worker here.
+  await page.evaluate(async () => { await navigator.serviceWorker.register('./sw.js'); await navigator.serviceWorker.ready; });
+  await seedSave(page, fullNight());
+  await site.stop();
+  await expect(request.get(site.url)).rejects.toThrow(/ECONNREFUSED/);
+  await page.reload();
+  expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+  await button(page, 'Продовжити').tap();
+  await pauseMenu(page).getByRole('button', { name: 'Продовжити' }).tap();
+  await expect.poll(() => page.evaluate(() => window.__bistro?.lane?.())).toBe(true);
+  const { peak, after } = await page.evaluate(() => ({ peak: window.__bistro!.paintTextures!, after: window.__bistro!.textureBytes!() }));
+  for (const key of ['art-room-large', 'art-room-large-mask', 'room-large-painted']) expect(peak[key], key).toBeGreaterThan(0);
+  for (const key of ['art-lane', 'art-lane-hall', 'art-lane-terrace', 'room-large-painted']) expect(after[key], key).toBeGreaterThan(0);
+  expect(after['art-room-large']).toBeUndefined();
+  expect(after['art-room-large-mask']).toBeUndefined();
+  const total = (items: Record<string, number>) => Object.values(items).reduce((a, b) => a + b, 0);
+  console.log('Offline load paint RGBA bytes:', total(peak), 'resident after lane:', total(after));
+  expect(total(peak)).toBeLessThanOrEqual(96_000_000);
+  expect(total(after)).toBeLessThanOrEqual(96_000_000);
+});
