@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
 import { startLayout } from '../../src/content/layout';
-import { cameraTransition, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
+import { cameraTransition, clampRoom, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
 import { project, view as iso } from '../../src/scene/iso';
 
 /** Boxes about as large as the models, in place of the outlines of the pictures. */
@@ -138,5 +138,20 @@ describe('a free place for a mark', () => {
   it('keeps off a box whose edges are getters, as Phaser’s are', () => {
     const rectangle = new class { get left() { return 5; } get right() { return 45; } get top() { return 4; } get bottom() { return 14; } }();
     expect(freeShift(mark, [rectangle], reach)).toEqual({ dx: 0, dy: -6 });
+  });
+});
+
+describe('free room bounds', () => {
+  it.each([[667, 320], [844, 390]])('clamps every edge at %i by %i with built expansions', (width, height) => {
+    for (const built of [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']]) {
+      const layout = roomOf({ built }).layout;
+      const areas = [layout.zones.kitchen, layout.zones.dining, ...(layout.terrace ? [layout.terrace] : [])];
+      const points = areas.flatMap(({ x, y, w, h }) => [project({ x, y }, iso), project({ x: x + w, y }, iso), project({ x, y: y + h }, iso), project({ x: x + w, y: y + h }, iso)]);
+      const zoom = 4;
+      const left = Math.min(...points.map(p => p.x)), right = Math.max(...points.map(p => p.x));
+      const top = Math.min(...points.map(p => p.y)), bottom = Math.max(...points.map(p => p.y));
+      expect(clampRoom({ x: -1e5, y: -1e5, zoom }, width, height, layout)).toEqual({ x: left + width / 2 / zoom, y: top + height / 2 / zoom, zoom });
+      expect(clampRoom({ x: 1e5, y: 1e5, zoom }, width, height, layout)).toEqual({ x: right - width / 2 / zoom, y: bottom - height / 2 / zoom, zoom });
+    }
   });
 });

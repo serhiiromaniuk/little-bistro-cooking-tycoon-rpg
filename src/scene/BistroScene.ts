@@ -1,3 +1,4 @@
+import { roomGesture } from './gesture';
 import Phaser from 'phaser';
 import { graphics } from '../platform/settings';
 import { allDishes } from '../content/dishes';
@@ -23,7 +24,7 @@ import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, clampRoom, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
 import { bounds, corners, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
@@ -275,6 +276,7 @@ export class BistroScene extends Phaser.Scene {
   private cameraMotion!: ReturnType<typeof cameraTransition>;
   private framing!: Framing;
   private cameraSize = '';
+  private freeCamera = false;
   /** The view last aimed at, in CSS px. */
   private fitted?: CameraTransform;
   private roomImage!: Phaser.GameObjects.Image;
@@ -356,6 +358,7 @@ export class BistroScene extends Phaser.Scene {
     this.heatTimes.clear();
     this.tableNumbers.clear();
     this.fitted = undefined;
+    this.freeCamera = false;
     const resize = () => { this.cameraSize = ''; this.updateCamera(0, true); };
     this.scale.on('resize', resize);
     const cleanupResize = () => {
@@ -453,20 +456,57 @@ export class BistroScene extends Phaser.Scene {
       this.heat.set(slot, addArt(this, 0, 0, 'heat-heating').setDepth(100002).setVisible(false));
       this.heatTimes.set(slot, this.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '11px', fontStyle: 'bold', resolution: 2 }).setOrigin(0.5).setDepth(100003));
     }
-    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.session.paused()) return;
-      // Phaser rebuilds the camera matrix only when it draws, so a tap mid-switch hits what is on screen.
-      const p = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
-      const target = this.hit(p.x, p.y);
-      // What the finger landed on, and below what the tap acts on.
+    const canvas = this.game.canvas;
+    const gesture = roomGesture<{ id: string; small: boolean } | null>();
+    const down = (event: PointerEvent) => {
+      if (this.session.paused() || event.button !== 0) return;
+      const rect = canvas.getBoundingClientRect();
+      // The camera matrix is the one used for the last drawn frame.
+      const p = this.cameras.main.getWorldPoint((event.clientX - rect.left) * this.scale.width / rect.width, (event.clientY - rect.top) * this.scale.height / rect.height);
+      const hit = this.hit(p.x, p.y);
+      const target = hit ? { id: hit.id, small: !hit.moving && this.session.overview() && this.ownedSquare(hit.id) < OVERVIEW_TAP } : null;
+      if (gesture.down(event.pointerId, event.clientX, event.clientY, target)) canvas.setPointerCapture(event.pointerId);
+    };
+    const move = (event: PointerEvent) => {
+      if (this.session.paused()) { gesture.cancel(); return; }
+      const delta = gesture.move(event.pointerId, event.clientX, event.clientY);
+      if (!delta) return;
+      const current = this.cameraMotion.current(), zoom = this.onScreen(), { width, height } = this.canvasBox();
+      const next = clampRoom({ x: current.x - delta.x / zoom, y: current.y - delta.y / zoom, zoom }, width, height, this.session.room());
+      this.freeCamera = true;
+      this.cameraMotion.retarget({ ...next, zoom: current.zoom }, true);
+      this.applyCamera();
+    };
+    const up = (event: PointerEvent) => {
+      const tap = gesture.up(event.pointerId, event.clientX, event.clientY);
+      if (!tap || this.session.paused()) return;
+      const target = tap.target;
       if (__HARNESS__ && window.__bistro) window.__bistro.tapped = target?.id ?? null;
-      // Too small to be meant for sure: the tap opens its zone and starts nothing.
-      const small = !!target && !target.moving && this.session.overview() && this.ownedSquare(target.id) < OVERVIEW_TAP;
-      if (small) this.session.openZone(target!.id);
+      if (target?.small) this.session.openZone(target.id);
       else if (target?.id.startsWith('hero-')) this.session.selectHero(target.id);
       else if (target) this.session.walkTo(target.id);
-      if (__HARNESS__ && window.__bistro) window.__bistro.selected = small ? null : target?.id ?? null;
-    });
+      if (__HARNESS__ && window.__bistro) window.__bistro.selected = target?.small ? null : target?.id ?? null;
+    };
+    const cancel = () => gesture.cancel();
+    canvas.addEventListener('pointerdown', down);
+    canvas.addEventListener('pointermove', move);
+    canvas.addEventListener('pointerup', up);
+    canvas.addEventListener('pointercancel', cancel);
+    canvas.addEventListener('lostpointercapture', cancel);
+    window.addEventListener('blur', cancel);
+    const cleanupGesture = () => {
+      cancel();
+      canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('pointercancel', cancel);
+      canvas.removeEventListener('lostpointercapture', cancel);
+      window.removeEventListener('blur', cancel);
+      this.events.off('shutdown', cleanupGesture);
+      this.events.off('destroy', cleanupGesture);
+    };
+    this.events.once('shutdown', cleanupGesture);
+    this.events.once('destroy', cleanupGesture);
     if (__HARNESS__ && window.__bistro) {
       window.__bistro.touch = (cell) => this.touchView(cell);
       window.__bistro.placeName = () => {
@@ -828,8 +868,12 @@ export class BistroScene extends Phaser.Scene {
     const framing = this.desiredFraming();
     const moved = framing !== this.framing || resize || this.cameraSize === '';
     if (moved || this.viewKey() !== this.cameraSize) {
+      if (framing !== this.framing) this.freeCamera = false;
       this.framing = framing;
-      this.aimCamera(resize || graphics.reducedMotion() || this.session.paused(), !moved);
+      if (!this.freeCamera || resize) {
+        if (resize) this.freeCamera = false;
+        this.aimCamera(resize || graphics.reducedMotion() || this.session.paused(), !moved);
+      }
       // The fit may have moved what the key reads.
       this.cameraSize = this.viewKey();
     }

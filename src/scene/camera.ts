@@ -85,6 +85,14 @@ function contents(frame: Framing, layout: Layout, silhouettes: ReadonlyMap<strin
   return { floor, objects: [...places, ...others] };
 }
 
+/** Clamp the viewport to the projected bounds of all built floor. */
+export function clampRoom(viewport: CameraTransform, width: number, height: number, layout: Layout): CameraTransform {
+  const { floor } = contents('overview', layout, new Map(), []);
+  const axis = (value: number, low: number, high: number, half: number) =>
+    high - low <= half * 2 ? (low + high) / 2 : Math.max(low + half, Math.min(high - half, value));
+  return { ...viewport, x: axis(viewport.x, floor.left, floor.right, width / (2 * viewport.zoom)), y: axis(viewport.y, floor.top, floor.bottom, height / (2 * viewport.zoom)) };
+}
+
 /** How much of the places and the other boxes this view leaves off the screen or under the HUD, in square CSS px. */
 export function hiddenArea({ x, y, zoom }: CameraTransform, frame: Framing, width: number, height: number, hud: readonly Box[], layout: Layout, silhouettes: ReadonlyMap<string, Box>, others: readonly Box[] = []) {
   return contents(frame, layout, silhouettes, others).objects.reduce((sum, object) => {

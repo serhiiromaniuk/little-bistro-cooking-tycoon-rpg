@@ -93,7 +93,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
 - [ ] T63 Free camera (owner, 28.12), 6 turns. GDD §4, TR §3.3, Playtest2 §5, Built_Contracts «T10 focus» and «T59 touch».
 
-  - [ ] [worker] Pan the room by a finger or mouse drag. Files: src/scene/BistroScene.ts, camera.ts, new scene gesture module. Replace pointerdown actions with a single tap on release. Keep the original hit on the drawn frame for a short tap, even mid-switch. Use CSS pixels, capture and a small slop. Once a drag starts, returning to the start still cannot tap. Clamp against the actual built floor, including either expansion. Done when: gesture and camera unit tests cover jitter, a drag from a station, a return, and all four edges at both canvas scales.
+  - [x] [worker] Pan the room by a finger or mouse drag.
   - [ ] [worker] Pinch to zoom and pan together, and zoom under the mouse wheel. Files: src/scene/camera.ts, gesture module, BistroScene.ts. Keep the world point under the moving midpoint or cursor unless clamped. Fit the whole room at the low end and allow a close view at the high end. Rebase when fingers change, including one left after a pinch. Done when: unit tests prove the anchor, both limits, no jump with coincident fingers or a third finger, and no command from any lift order.
   - [ ] [worker] Return to the active zone with a Ukrainian button or either portrait. Files: src/ui/Hud.tsx, shift CSS, src/app/session.ts, src/scene/BistroScene.ts. Keep free framing local to the scene. A hero switch, overview or reset wins over a drag or tween. Keep the 180–250 ms transition and reduced-motion snap. Cancel captures on pause, modal, blur, pointer loss, resize and teardown. Done when: session and gesture tests cover a same-hero reset, rapid switches, interrupted taps and a fresh tap after each interruption.
   - [ ] [worker] Keep free views playable as the HUD changes. Files: src/scene/BistroScene.ts, camera.ts, src/ui/notices.ts, Hud.tsx. Preserve the chosen view across ticket and panel changes, re-clamp on resize and use what is actually visible for offscreen heat and guest notices. Keep the 8 CSS px margin, guest-to-table tap and small-place fallback. Done when: camera and touch tests prove the same point picks the same visible model at each scale, and notices follow a stove or guest out of view and back.
@@ -144,8 +144,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61 and T62 reviewed. GDD §15 has the shift results. The lane uses 95.98/96 MB at projected repaint peak. Phone checks stay open.
-- Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit. The 120 Hz walk failed twice on both engines, below 108 callbacks/s. Keep the thresholds in render-cap.spec.ts.
-- T63 starts with the room pointer handler. Preserve the hit from the drawn frame and defer the command until release. The work pad has its own gesture.
-- Check the tea tag by the bin and missed taps before changing the picker. In first-day.spec.ts the solo shift missed the stove at tick 2002 and the staffed shift at 5675. The staffed retry served all 20 without a miss.
-- Check chopping.png for the covered pass tag. The table 7 doorway and menu board belong to T48.
+- T63 panning retains the target from pointer-down and acts on release; zoom, interruption handling and browser coverage remain in the following slices.
+- The tea tag, missed taps, pass tag and T48 doorway and board art still need their planned checks.
+- Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit; 120 Hz walks missed their target on both engines.
