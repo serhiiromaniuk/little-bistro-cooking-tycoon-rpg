@@ -99,6 +99,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Measure start transfer and frame times against RL and TR §6.1 using tests/e2e/offline.spec.ts and stress-perf.spec.ts.
   - [x] [worker] Soften the frost outlines seen in the 844×390 noon overview.
   - [x] [worker] Inspect the four layouts in clear morning stills at 844×390 beside the style target.
+  - [x] [worker] Inspect starting-room weather and light stills at 844×390 beside the target.
   - [ ] [worker] Watch the lane for ten minutes per room, weather and release size (Playtest2 §7). Run views in parallel if needed, using seeded-rooms, sky and street fixtures. Inspect all four layouts, all five weathers, morning to lit windows, at 667×320, 844×390, 926×428 and 915×412. Check the door, visitor paths, frost outlines, signals and the street's contrast beside the target. Fix distractions in art/lane.py or src/scene, rerun the affected browser checks and record what was actually watched and changed.
 - [ ] T62 Whole shifts and tuning, 4 turns
 
@@ -149,7 +150,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- T61: inspected 844×390 clear morning stills of all four layouts beside the target; the door and signals were visible and the lane subdued. No art changed.
-- Chromium seeded-room lane fixtures passed all four layouts at all four sizes; only the 844×390 stills were inspected, no timed watch was done. The full watch remains.
-- `npm run check` was stopped after over five minutes with one CPU-bound Vitest worker and no summary; typecheck, isolated terrace and dishwasher tests passed.
+- T61: inspected starting-room 844×390 stills in clear morning/evening, rain and frost beside the target; door and signals visible, lane subdued; no art changed and no timed watch was done.
+- Chromium sky.spec.ts passed 8 tests; previous seeded-room fixtures passed all layouts and sizes, with only 844×390 clear stills visually inspected.
+- `npm run check` passed typecheck but was stopped after about five minutes in Vitest with one CPU-bound worker and no summary; its remaining stages did not run.
 - WebKit desktop stress missed 60-cap targets after the 720 drop (RL). Phone checks are postponed; T51–T53 wait for the owner.

@@ -319,3 +319,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T61 frost outlines: check their visibility and restraint on both phones; only a desktop screenshot was inspected.
 
 - T61 lane layouts: check door, signals and contrast on both phones; desktop stills only.
+- T61 weather and evening light: inspect the lane on both phones; desktop stills only.
