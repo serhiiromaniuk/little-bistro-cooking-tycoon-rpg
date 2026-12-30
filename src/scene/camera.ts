@@ -93,6 +93,12 @@ export function clampRoom(viewport: CameraTransform, width: number, height: numb
   return { ...viewport, x: axis(viewport.x, floor.left, floor.right, width / (2 * viewport.zoom)), y: axis(viewport.y, floor.top, floor.bottom, height / (2 * viewport.zoom)) };
 }
 
+/** Preserve a free view when the canvas or built floor changes, within the new limits. */
+export function resizeFreeView(viewport: CameraTransform, width: number, height: number, layout: Layout, silhouettes: ReadonlyMap<string, Box>) {
+  const { min, max } = roomZoomLimits(width, height, layout, silhouettes);
+  return clampRoom({ ...viewport, zoom: Math.max(min, Math.min(max, viewport.zoom)) }, width, height, layout);
+}
+
 /** Limits in CSS pixels per world unit. At minimum, the floor and room silhouettes fit. */
 export function roomZoomLimits(width: number, height: number, layout: Layout, silhouettes: ReadonlyMap<string, Box>) {
   const { floor, objects } = contents('overview', layout, silhouettes, []);

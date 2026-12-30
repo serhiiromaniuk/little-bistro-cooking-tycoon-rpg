@@ -24,7 +24,7 @@ import { stressCast, type StressFigure } from './stress';
 import type { Session } from '../app/session';
 import type { Cue } from '../app/cues';
 import type { WareKind } from '../content/dishes';
-import { cameraTransition, zoomRoom, roomZoomLimits, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
+import { cameraTransition, zoomRoom, roomZoomLimits, resizeFreeView, clearShift, frameSilhouettes, freeShift, hiddenArea, overlap, type Box, type CameraTransform, type Framing } from './camera';
 import { bounds, corners, ownSquare, picker, silhouette } from './touch';
 import { worldSize } from './profile';
 import { runMinutes } from '../platform/perfRun';
@@ -277,6 +277,7 @@ export class BistroScene extends Phaser.Scene {
   private framing!: Framing;
   private cameraSize = '';
   private freeCamera = false;
+  private cameraCssRatio = 1;
   /** The view last aimed at, in CSS px. */
   private fitted?: CameraTransform;
   private roomImage!: Phaser.GameObjects.Image;
@@ -898,15 +899,19 @@ export class BistroScene extends Phaser.Scene {
   private applyCamera() {
     const { x, y, zoom } = this.cameraMotion.current();
     this.cameras.main.setZoom(zoom).centerOn(x, y);
+    this.cameraCssRatio = this.canvasBox().height / this.scale.height;
   }
   private updateCamera(delta: number, resize = false) {
     const framing = this.desiredFraming();
     const moved = framing !== this.framing || resize || this.cameraSize === '';
     if (moved || this.viewKey() !== this.cameraSize) {
-      if (framing !== this.framing) this.freeCamera = false;
       this.framing = framing;
-      if (!this.freeCamera || resize) {
-        if (resize) this.freeCamera = false;
+      if (this.freeCamera && (resize || this.cameraSize === '')) {
+        const { width, height } = this.canvasBox();
+        const current = this.cameraMotion.current();
+        const next = resizeFreeView({ ...current, zoom: current.zoom * this.cameraCssRatio }, width, height, this.session.room(), this.outlines());
+        this.cameraMotion.retarget({ ...next, zoom: next.zoom * this.scale.height / height }, true);
+      } else if (!this.freeCamera) {
         this.aimCamera(resize || graphics.reducedMotion() || this.session.paused(), !moved);
       }
       // The fit may have moved what the key reads.

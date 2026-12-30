@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roomOf } from '../../src/core/room';
 import { startLayout } from '../../src/content/layout';
-import { cameraTransition, clampRoom, roomZoomLimits, zoomRoom, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
+import { cameraTransition, clampRoom, roomZoomLimits, resizeFreeView, zoomRoom, clearShift, frameSilhouettes, overlap, viewClear, type Box, type CameraTransform, type Framing, freeShift } from '../../src/scene/camera';
 import { project, view as iso } from '../../src/scene/iso';
 
 /** Boxes about as large as the models, in place of the outlines of the pictures. */
@@ -142,6 +142,17 @@ describe('a free place for a mark', () => {
 });
 
 describe('free room bounds', () => {
+  it('preserves a free view on resize and clamps it to the new viewport and zoom limits', () => {
+    const layout = roomOf({ built: ['larger-hall', 'terrace'] }).layout;
+    const places = outlines(layout), view = { x: 0, y: 0, zoom: 2 };
+    const original = clampRoom(view, 667, 320, layout);
+    const resized = resizeFreeView(original, 844, 390, layout, places);
+    expect(resized).toEqual(clampRoom(original, 844, 390, layout));
+    expect(resized.zoom).toBe(original.zoom);
+    const limits = roomZoomLimits(844, 390, layout, places);
+    expect(resizeFreeView({ ...view, zoom: 0.001 }, 844, 390, layout, places).zoom).toBe(limits.min);
+    expect(resizeFreeView({ ...view, zoom: 100 }, 844, 390, layout, places).zoom).toBe(limits.max);
+  });
   it.each([[667, 320], [844, 390]])('clamps every edge at %i by %i with built expansions', (width, height) => {
     for (const built of [[], ['larger-hall'], ['terrace'], ['larger-hall', 'terrace']]) {
       const layout = roomOf({ built }).layout;

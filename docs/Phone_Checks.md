@@ -335,3 +335,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T63 pinch and wheel zoom: check pinch, finger changes and taps on both phones; only a desktop still was inspected.
 
 - T63 focus return: check both portraits and interrupted gestures on both phones; desktop inspection only.
+- T63 free view: check HUD changes and resizing on both phones; device checks remain pending.
