@@ -252,7 +252,7 @@ export class BistroScene extends Phaser.Scene {
   /** The boxes of `extras` that the view aimed at makes room for, and what `extras` were then. */
   private extrasShown: Box[] = [];
   private extrasAimed = '';
-  /** «Повна посадка» at the board or entrance, while nobody new is let in. */
+  /** «Повна посадка» at the entrance, while nobody new is let in. */
   private fullSign!: Phaser.GameObjects.Text;
   private containerTitle!: Phaser.GameObjects.Text;
   private containerHead!: ReturnType<typeof addPanel>;
@@ -998,11 +998,9 @@ export class BistroScene extends Phaser.Scene {
     this.taken = [...this.keepClear().map(([, box]) => box), ...this.placed.map(([, box]) => box), ...signs, ...this.panels.map(box => this.worldBox(box)),
       ...[this.signBoxes?.board, this.containerBox].flatMap(box => box ?? [])];
     if (this.fullSign.visible) {
-      // Without a menu board, the notice belongs at the entrance where guests turn away.
-      const board = this.signBoxes?.board, entrance = this.station('entrance');
-      const sign = board
-        ? this.fullSign.setOrigin(0, 1).setPosition(BOARD.x, BOARD.y - 4)
-        : this.fullSign.setOrigin(0.5, 1).setPosition(entrance.x, entrance.y - STATION.h - 4);
+      // Guests read this at the entrance, regardless of whether a menu board is owned.
+      const entrance = this.station('entrance');
+      const sign = this.fullSign.setOrigin(0.5, 1).setPosition(entrance.x, entrance.y - STATION.h - 4);
       const { width, height } = this.canvasBox();
       if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, this.taken);
       this.taken.push(sign.getBounds());
@@ -1614,6 +1612,8 @@ export class BistroScene extends Phaser.Scene {
     }
     const entrance = this.station('entrance');
     door.forEach(({ paid, text, count }, place) => {
+      // The permanent door notice already explains this refusal.
+      if (this.fullSign.visible && text === '✕ Повна посадка') return;
       this.tag(`door-${place}`, entrance.x, entrance.y - STATION.h - 40 - place * 24, count > 1 ? `${text} ×${count}` : text, null, paid ? 'paid' : 'lost');
     });
     // The load on the shelf is named with its ticket, under it.

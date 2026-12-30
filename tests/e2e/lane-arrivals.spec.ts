@@ -44,10 +44,11 @@ for (const built of [[], ['terrace']]) {
 }
 
 for (const built of [[], ['terrace']]) {
-  test(`a refused guest turns away and a reload does not repeat the visit ${built.length ? 'with terrace' : 'in the starting room'}`, async ({ page }, info) => {
+  for (const board of [false, true]) test(`a refused guest turns away and a reload does not repeat the visit ${built.length ? 'with terrace' : 'in the starting room'} ${board ? 'with board' : 'without board'}`, async ({ page }, info) => {
     const state = createGameState(3);
     Object.assign(state, { day: 8, built, tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', seatingStopped: true, skills: ['D03', 'D04', 'D05'], story: { learned: ['larger-hall'], opened: [], hints: false } });
     state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+    if (board) state.items.push('chalkboard');
     state.arrivals = [{ id: 'g8-1', tick: 1040, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: fullPatience('student', 8) }];
     await page.goto('/?renderer=canvas');
     await seedSave(page, state);
@@ -64,10 +65,12 @@ for (const built of [[], ['terrace']]) {
     expect((await page.evaluate(() => window.__bistro!.state!())).guests).toHaveLength(0);
     const door = (await position())!;
     expect(door).not.toEqual(lane);
-    // With no board the sign belongs to the entrance, including after a camera drag.
+    // The sign belongs to the entrance even when a menu board is owned.
     const sign = (await page.evaluate(() => window.__bistro!.doorSignRect!()))!;
     const entrance = (await page.evaluate(() => window.__bistro!.targetRect!('entrance')))!;
-    expect(await page.evaluate(() => window.__bistro!.signs!().board)).toBeNull();
+    expect(!!(await page.evaluate(() => window.__bistro!.signs!().board))).toBe(board);
+    expect(await page.evaluate(() => window.__bistro!.doorSign!())).toBe('Повна посадка');
+    expect((await page.evaluate(() => window.__bistro!.marks!())).filter(mark => mark.text.includes('Повна посадка'))).toEqual([]);
     expect(Math.abs((sign.left + sign.right - entrance.left - entrance.right) / 2)).toBeLessThan(100);
     expect(Math.abs(sign.bottom - entrance.top)).toBeLessThan(100);
     expect(sign.left).toBeGreaterThanOrEqual(0);
