@@ -338,3 +338,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T63 free view: check HUD changes and resizing on both phones; device checks remain pending.
 - T63 visibility: pan until a stove or guest leaves the screen on both phones and check that the right portrait says so and stops on return; desktop browsers only.
 - T63 signals: pan past the tea corner and entrance on both phones; desktop browsers only.
+- T63 gestures: on both phones start a drag, a pinch and a system-edge swipe on a station, a guest and the other hero at the smallest and largest zoom: nothing may happen, and the next tap must work. Also drag while washing by hand. Playwright cannot move a finger in WebKit, so there the pointer events were made up; only Chromium got real touches.

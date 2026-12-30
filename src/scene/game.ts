@@ -41,6 +41,10 @@ export function createGame(parent: HTMLElement, renderer: RendererKind, profile:
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     scene: [new BistroScene(session)],
   });
+  // Phaser 4.3 calls preventDefault on a lost touch that cannot be cancelled, which Chromium logs as an error.
+  const lostTouch = (event: Event) => { if (!event.cancelable) event.preventDefault = () => {}; };
+  parent.addEventListener('touchcancel', lostTouch, { capture: true });
+  game.events.once(Phaser.Core.Events.DESTROY, () => parent.removeEventListener('touchcancel', lostTouch, { capture: true }));
   game.events.once(SCENE_READY, ready);
   game.events.once(SCENE_FAILED, failed);
   const override = __HARNESS__ && ['30', '60'].includes(new URLSearchParams(location.search).get('fps') ?? '');

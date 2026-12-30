@@ -213,6 +213,65 @@ export function releaseFrames(page: Page) {
   return page.evaluate(() => { Object.assign(window, { held: false }); });
 }
 
+export type At = { x: number; y: number };
+/** Pointer ids of the made-up fingers, above any that a browser gives in a test. */
+const MADE_UP = 900;
+
+/**
+ * Fingers on the glass. Chromium takes real touches through its protocol. Playwright cannot send WebKit a
+ * finger that moves, so there the page gets the pointer events that one would make. Call before `goto`.
+ */
+export async function fingers(page: Page, browserName: string) {
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null;
+  if (!cdp) await page.addInitScript(madeUp => {
+    const capture = Element.prototype.setPointerCapture;
+    // The engine has no pointer to capture for a made-up event.
+    Element.prototype.setPointerCapture = function (id) {
+      try { capture.call(this, id); } catch (error) { if (id < madeUp) throw error; }
+    };
+  }, MADE_UP);
+  async function send(type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', points: At[]) {
+    if (cdp) return void await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })) });
+    await page.evaluate(({ type, points, madeUp }) => {
+      const held = window as unknown as { fingers?: { target: Element; x: number; y: number }[] };
+      const down = held.fingers ??= [];
+      const fire = (name: string, id: number) => {
+        const { target, x, y } = down[id]!;
+        target.dispatchEvent(new PointerEvent(name, { pointerId: madeUp + id, pointerType: 'touch', isPrimary: id === 0,
+          button: name === 'pointermove' ? -1 : 0, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      };
+      if (type === 'touchStart') {
+        for (let id = down.length; id < points.length; id++) {
+          const { x, y } = points[id]!;
+          down.push({ target: document.elementFromPoint(x, y)!, x, y });
+          fire('pointerdown', id);
+        }
+      } else if (type === 'touchMove') {
+        points.forEach((point, id) => { Object.assign(down[id]!, point); fire('pointermove', id); });
+      } else {
+        down.forEach((_, id) => fire(type === 'touchEnd' ? 'pointerup' : 'pointercancel', id));
+        down.length = 0;
+      }
+    }, { type, points, madeUp: MADE_UP });
+  }
+  /**
+   * Puts a finger down on each point of the first frame, moves them all through the other frames and lifts
+   * them, or lets the system take them away.
+   */
+  return async function gesture(frames: At[][], end: 'touchEnd' | 'touchCancel' = 'touchEnd') {
+    const [first, ...rest] = frames as [At[], ...At[][]];
+    for (let count = 1; count <= first.length; count++) await send('touchStart', first.slice(0, count));
+    let from = first;
+    for (const to of rest) {
+      for (let step = 1; step <= 3; step++) {
+        await send('touchMove', from.map(({ x, y }, id) => ({ x: x + (to[id]!.x - x) * step / 3, y: y + (to[id]!.y - y) * step / 3 })));
+      }
+      from = to;
+    }
+    await send(end, []);
+  };
+}
+
 /** Ticks until an unfinished walk arrives: 3 per cell, less those spent on the current step. */
 export const ticksLeft = (walk: NonNullable<CharacterState['walk']>) => walk.path.length * 3 - walk.stepTicks;
 

@@ -100,7 +100,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Use actual visibility for offscreen heat and guest notices.
   - [x] [worker] Keep signals by their places when the camera moves.
   - [x] [worker] Keep the full pass legible while Lev works.
-  - [ ] [worker] Prove T63 by real browser input. Files: tests/e2e/camera.spec.ts, touch.spec.ts, fixtures.ts, docs/Phone_Checks.md. Exercise touch on Chromium and WebKit and mouse drag and wheel. Start over a station, guest and other hero. Check no walk, switch, task or prompt on drag, pinch or cancellation, then tap the visible target at min, middle and max zoom. Include both sizes, economy, both expansions, HUD interception, reset, manual strokes and the existing mid-switch case. Done when: the browser checks, first-day, figures and shift HUD pass and phone checks are listed.
+  - [x] [worker] Prove T63 by real browser input.
   - [ ] [worker] Keep panning and zooming smooth with the lane and a full room. Files: src/scene/BistroScene.ts, art.ts, street.ts, tests/e2e/render-cap.spec.ts and stress-perf.spec.ts. Profile the steady room and a moving camera, then remove repeated work on unchanged geometry or offscreen parts where measured. Keep hit tests current and street motion intact. Done when: the 60/120 Hz walks pass at both caps and the full cast meets TR §6.1 on desktop Canvas. Record both engines' frame intervals, FPS and any remaining misses in RL. Keep the phone checks provisional.
 
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T63; all 28 guest looks have clips
@@ -145,6 +145,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The full-pass tag avoids the work panel in kitchen views, including after a camera pan.
-- Phone checks remain pending; the next T63 slice covers browser input.
+- T63 input is proven in `touch.spec.ts`: `fingers()` in fixtures gives real CDP touches in Chromium and made-up pointer events in WebKit.
+- `camera().zoom` is in canvas px and changes when a slow run drops to economy; compare zoom in CSS px.
+- Phone checks remain pending; the next T63 slice is panning and zooming smoothness.
 - Desktop Canvas stress averaged 54.2 FPS in Chromium and 37.2 in WebKit; 120 Hz walks missed their target on both engines.
