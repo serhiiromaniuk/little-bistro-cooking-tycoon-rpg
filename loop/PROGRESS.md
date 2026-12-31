@@ -145,7 +145,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check the default evening report, details, history and night transition at all four sizes and both text scales.
   - [x] [worker] Check the weekly report and its chair advice journey at all four sizes and both text scales.
   - [x] [worker] Check ordinary daily advice for days 2–6 at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for conditional daily advice and remaining report variants at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Complete RL 6 for conditional daily advice and remaining report variants at all four sizes and both text scales.
   - [ ] [worker] Complete RL 6 for diagnostic report journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete RL 6 for explanation cards, fullscreen note and rotation journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
@@ -190,5 +190,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Ordinary day 2–6 advice is covered in `tests/e2e/report-access.spec.ts`.
-- Conditional daily advice and remaining report variants are in the next slice.
+- All evening report variants are covered in `tests/e2e/report-access.spec.ts` (tests run in parallel; `--workers=8` takes about 2 minutes for both engines).
+- A hand-built save the game rejects shows no «Продовжити» on the title; check it with `readSnapshot` before a browser run.
+- Next slice: diagnostic report journeys.

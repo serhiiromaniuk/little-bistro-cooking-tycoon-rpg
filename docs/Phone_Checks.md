@@ -447,3 +447,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 weekly report and advice: real-phone readability, touch and assistive technology remain unchecked.
 
 - T50 daily advice: real-phone readability, touch and assistive technology remain unchecked.
+
+- T50 conditional advice and full report: real-phone readability, touch and assistive technology remain unchecked.
