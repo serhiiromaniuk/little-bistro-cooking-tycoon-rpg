@@ -202,8 +202,6 @@ const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
  * (art/rooms.py `sign_bracket`), where it hides nobody and nobody walks under it.
  */
 const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 46, y: y - 137 }; })();
-/** The name takes another line past this width, so that its plate stays under the arm. */
-const NAME_WIDTH = 84;
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
 
@@ -330,7 +328,7 @@ export class BistroScene extends Phaser.Scene {
     this.fullSign = this.add.text(BOARD.x, 0, 'Повна посадка', { fontFamily: 'sans-serif', fontSize: '13px', fontStyle: 'bold', color: '#fff9df', backgroundColor: '#9c2a12', padding: { x: 6, y: 3 }, resolution: 2 })
       .setOrigin(0, 1).setDepth(99999).setVisible(false);
     this.namePanel = addPanel(this, 'name-sign', SIGN_DEPTH);
-    this.nameSign = this.add.text(0, 0, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: '#fff3d0', align: 'center', resolution: 2, wordWrap: { width: NAME_WIDTH, useAdvancedWrap: true } })
+    this.nameSign = this.add.text(0, 0, this.session.bistro().name, { fontFamily: 'Georgia, serif', fontSize: '13px', fontStyle: 'bold', color: '#fff3d0', align: 'center', resolution: 2 })
       .setOrigin(0.5).setDepth(SIGN_DEPTH + 0.01);
     this.addContainers();
     this.syncContainers();
@@ -1678,7 +1676,9 @@ export class BistroScene extends Phaser.Scene {
       label.setVisible(!!line);
     });
     const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 2 * SIGN_EDGE : 0));
-    const plate = { width: Math.max(90, this.nameSign.width + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.height + 14) };
+    // A long unbroken name stays on one line and cannot grow down over menu prices.
+    this.nameSign.setScale(Math.min(1, 200 / this.nameSign.width));
+    const plate = { width: Math.max(90, this.nameSign.displayWidth + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.displayHeight + 14) };
     const left = NAME_AT.x - plate.width / 2, top = NAME_AT.y;
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);

@@ -359,3 +359,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Full-capacity notice and table 1: check separation on both phones; desktop browser only.
 
 - Menu strikeouts and prices: real-phone visual check pending.
+
+- Long bistro name and menu separation: real-phone visual check pending.

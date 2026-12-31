@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { cameraSettled, expect, savedSlots, seedSave, test, oneEngine } from './fixtures';
 import { createGameState } from '../../src/core/state';
+import { roomOf } from '../../src/core/room';
 import { allDishes } from '../../src/content/dishes';
 import { startNextDay } from '../../src/core/day';
 import { knownDishes } from '../../src/core/items';
@@ -125,24 +126,42 @@ function fullBoard(hall: 'start' | 'large') {
 }
 
 for (const hall of ['start', 'large'] as const) {
-  test(`a full board and the longest name are whole on the small phone, ${hall} hall`, async ({ page }) => {
-    await page.setViewportSize({ width: 667, height: 320 });
-    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    await page.goto('/?renderer=canvas');
-    const state = fullBoard(hall);
-    await seedSave(page, state);
-    await page.reload();
-    await resume(page);
-    await button(page, 'Зрозуміло').tap();
-    await button(page, 'Огляд').tap();
-    await cameraSettled(page);
-    await expect.poll(async () => {
-      const signs = await page.evaluate(() => window.__bistro!.signs!());
-      const whole = [signs.name, signs.board!].every(({ left, top, right, bottom }) => left >= 0 && top >= 0 && right <= 667 && bottom <= 320);
-      return { whole, lines: signs.lines.length };
-    }).toEqual({ whole: true, lines: state.menu.length });
-    await page.screenshot({ path: test.info().outputPath(`board-${hall}.png`) });
-  });
+  for (const terrace of [false, true]) {
+    for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
+      test(`the longest name clears all menu lines, ${hall} hall, terrace ${terrace}, ${viewport.width}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+        await page.goto('/?renderer=canvas');
+        const state = fullBoard(hall);
+        state.built = state.built.filter(id => id !== 'terrace');
+        if (terrace) state.built.push('terrace');
+        state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+        await seedSave(page, state);
+        await page.reload();
+        await resume(page);
+        await button(page, 'Зрозуміло').tap();
+        await button(page, 'Огляд').tap();
+        await cameraSettled(page);
+        const signs = await page.evaluate(() => window.__bistro!.signs!());
+        expect(await page.evaluate(() => window.__bistro!.nameSign!())).toBe('Щ'.repeat(24));
+        expect(signs.lines).toHaveLength(state.menu.length);
+        expect(signs.board).not.toBeNull();
+        expect(signs.board!.left).toBeGreaterThanOrEqual(0);
+        expect(signs.board!.top).toBeGreaterThanOrEqual(0);
+        expect(signs.board!.right).toBeLessThanOrEqual(viewport.width);
+        expect(signs.board!.bottom).toBeLessThanOrEqual(viewport.height);
+        expect(signs.name.left).toBeGreaterThanOrEqual(0);
+        expect(signs.name.right).toBeLessThanOrEqual(viewport.width);
+        expect(signs.name.top).toBeGreaterThanOrEqual(0);
+        expect(signs.name.bottom).toBeLessThanOrEqual(viewport.height);
+        for (const line of signs.lineBoxes) {
+          expect(signs.name.bottom <= line.top || signs.name.top >= line.bottom ||
+            signs.name.right <= line.left || signs.name.left >= line.right).toBe(true);
+        }
+        await page.screenshot({ path: test.info().outputPath(`name-${hall}-${terrace}-${viewport.width}.png`) });
+      });
+    }
+  }
 }
 
 for (const automatic of [false, true]) {
