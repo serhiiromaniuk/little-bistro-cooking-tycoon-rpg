@@ -254,7 +254,7 @@ for (const hall of ['start', 'large'] as const) {
   for (const terrace of [false, true]) {
     for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
       for (const automatic of [false, true]) {
-        for (const count of [1, 2, 3, 4]) {
+        for (const count of [1, 2, 3, 4, 5]) {
           test(`the ${count}-dish board clears the entrance and tables, ${hall}, terrace ${terrace}, ${viewport.width}, automatic ${automatic}`, async ({ page }) => {
             await page.setViewportSize(viewport);
             await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -265,7 +265,11 @@ for (const hall of ['start', 'large'] as const) {
             state.menu = state.menu.slice(0, count);
             state.batches = state.batches.filter(batch => !batch.emergency);
             state.stopList = [...state.menu];
-            if (automatic) state.items.push('auto-stop-list');
+            if (automatic) {
+              state.items.push('auto-stop-list');
+              state.batches.forEach(batch => { batch.count = 0; });
+              state.preps = [];
+            }
             await page.goto('/?renderer=canvas');
             await seedSave(page, state);
             await page.reload();
@@ -273,14 +277,34 @@ for (const hall of ['start', 'large'] as const) {
             await button(page, 'Зрозуміло').tap();
             await button(page, 'Огляд').tap();
             await cameraSettled(page);
-            const { board, obstacles, name, lines } = await page.evaluate(() => window.__bistro!.signs!());
+            const { board, obstacles, name, lines, lineBoxes, strikes, automatic: display } = await page.evaluate(() => window.__bistro!.signs!());
             expect(lines).toHaveLength(count);
+            expect(lines.every(line => / · \d+(?:\.\d+)? ₴$/.test(line))).toBe(true);
+            expect(strikes).toHaveLength(count);
             expect(board).not.toBeNull();
             for (const [id, box] of Object.entries({ ...obstacles, name })) {
               expect(board!.bottom <= box.top || board!.top >= box.bottom || board!.right <= box.left || board!.left >= box.right, id).toBe(true);
             }
-            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 4)
-              await page.screenshot({ path: test.info().outputPath('short-board.png') });
+            for (const line of lineBoxes) {
+              expect(line.left).toBeGreaterThanOrEqual(board!.left);
+              expect(line.top).toBeGreaterThanOrEqual(board!.top);
+              expect(line.right).toBeLessThanOrEqual(board!.right);
+              expect(line.bottom).toBeLessThanOrEqual(board!.bottom);
+            }
+            for (const strike of strikes) {
+              const line = lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom && strike.left >= box.left - 2 && strike.right <= box.right);
+              expect(line).toBeDefined();
+              expect(strike.right).toBeLessThan(line!.right - 4);
+            }
+            if (automatic) {
+              expect(display).not.toBeNull();
+              expect(display!.left).toBeGreaterThanOrEqual(board!.left);
+              expect(display!.top).toBeGreaterThanOrEqual(board!.top);
+              expect(display!.right).toBeLessThanOrEqual(board!.right);
+              expect(display!.bottom).toBeLessThanOrEqual(board!.bottom);
+            }
+            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 5)
+              await page.screenshot({ path: test.info().outputPath('five-dish-board.png') });
           });
         }
       }
