@@ -140,7 +140,11 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check night screens for safe edges at all four sizes and both text scales, including opened cards and hints; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [x] [worker] Keep keyboard focus through skill confirmation, cancellation and closing at all four sizes and both text scales.
   - [x] [worker] Check remaining night keyboard order and focus return across sections, opened cards and hints at all four sizes and both text scales; fix failures.
-  - [ ] [worker] Complete RL 6 for the other finished screens and their journeys: contrast, labels, Ukrainian text, tap areas, clipping, keyboard order, focus return, errors and safe edges at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check pause, graphics and comic accessibility at all four sizes and both text scales.
+  - [ ] [worker] Complete RL 6 for title, copies and save-error journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Complete RL 6 for reports and their journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Complete RL 6 for explanation cards, fullscreen note and rotation journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
 
@@ -182,5 +186,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Night hint dismissal returns keyboard focus to the active section.
-- The next slice covers the other finished screens and their journeys.
+- Pause, graphics and comic audits cover four landscape sizes and both text scales in Chromium and WebKit.
+- Continue with the title, copies and save-error journeys.

@@ -1,6 +1,6 @@
 import { expect, playMorning, test } from './fixtures';
 
-for (const [width, height] of [[844, 390], [667, 320]] as const) {
+for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] as const) {
   test(`pause access at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -50,6 +50,14 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
         expect((values[0]! + 0.05) / (values[1]! + 0.05)).toBeGreaterThanOrEqual(4.5);
       }
     }
+    // The dialog wraps keyboard focus in both directions, including the graphics controls.
+    const first = panel.getByRole('button', { name: 'Назад' });
+    const last = panel.locator('.graphics-settings input');
+    await last.focus();
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(last).toBeFocused();
     await panel.evaluate(el => { el.scrollTop = 0; });
     await page.screenshot({ path: test.info().outputPath(`pause-${width}.png`) });
     await resume.focus();
@@ -68,7 +76,7 @@ import { explanations, lessons } from '../../src/content/story';
 import { seedSave } from './fixtures';
 import { faults } from './access-audit';
 
-for (const [width, height] of [[844, 390], [667, 320]] as const) {
+for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] as const) {
   for (const large of [false, true]) {
     test(`pause text, hints and comics at ${width}×${height}, large text ${large}`, async ({ page }) => {
       test.setTimeout(120_000);
