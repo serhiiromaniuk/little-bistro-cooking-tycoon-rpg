@@ -140,7 +140,7 @@ Planners keep this section and apply it to every slice they write.
 - 2026-12-27: about 100 loop turns for this release. The owner judges everything afterwards, so do not wait for approvals in between.
 - 2026-12-28: free camera (swipe to pan, pinch to zoom, T63). No highlights of places at all: the player remembers where things are, the 2 s name identifies them.
 - 2026-12-27, playtest 2: real steps from product to plate, ware is carried, one person per place, tap areas like the models, names for 2 s only, a living street outside; about 100 more turns.
-- 2026-12-29: 50 more turns, to main turn 462, but stop before sound: do not slice T51–T53. On 30.12 the owner added 15 Codex-only turns, to 477. When T50 is ticked, say so under "Needs owner" and end with BLOCKED.
+- 2026-12-29: 50 more turns, to main turn 462, but stop before sound: do not slice T51–T53. On 30.12 the owner added 15 Codex-only turns, to 477. On 31.12: up to 50 more, to 527, still stopping before sound; finish the T50 screens, no further polish of the menu board. When T50 is ticked, say so under "Needs owner" and end with BLOCKED.
 
 ## Needs owner
 
