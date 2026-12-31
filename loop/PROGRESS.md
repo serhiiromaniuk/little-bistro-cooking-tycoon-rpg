@@ -135,7 +135,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Cover pause, graphics, comic, explanation and fullscreen layouts at both text sizes and the smallest landscape, including picture and text fit, viewport safe edges and a portrait round trip.
   - [x] [worker] Check opened night sections and skill details for layout at all four landscape sizes and both text scales.
   - [x] [worker] Check night focus boundaries and fitting-card focus return at all four sizes and both text scales.
-  - [ ] [worker] Check night screens for contrast, accessible labels, Ukrainian text and safe edges at all four sizes and both text scales; include opened cards and hints, fix failures, and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check night screens for Ukrainian text at all four sizes and both text scales, including opened cards and the supplies hint.
+  - [ ] [worker] Check night screens for contrast and accessible labels at all four sizes and both text scales, including opened cards and hints; fix failures.
+  - [ ] [worker] Check night screens for safe edges at all four sizes and both text scales, including opened cards and hints; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Check remaining night keyboard order and focus return across sections, opened cards and hints at all four sizes and both text scales; fix failures.
   - [ ] [worker] Complete RL 6 for the other finished screens and their journeys: contrast, labels, Ukrainian text, tap areas, clipping, keyboard order, focus return, errors and safe edges at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
 
@@ -178,6 +180,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- No environment fault: the unit tests take about 7 minutes (2249 passed on 31.12); do not stop them.
-- The night accessible-name audit passes (16 of 16). It had waited for «Лабораторія», which the short night does not have.
-- The night slice still needs its other checks: contrast, Ukrainian text, safe areas.
+- The night Ukrainian-text audit passes in both engines at all four sizes and text scales, with opened cards and the supplies hint.
+- The shared access audit reports expanded staff summaries past the safe edge after scrolling them; check its scrolling before treating these as layout defects.
+- Unit tests take about 7 minutes; do not stop them.

@@ -172,6 +172,34 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
+for (const size of allSizes) for (const large of [false, true]) test(`night Ukrainian text at ${size.width}, large text ${large}`, async ({ page }) => {
+  test.slow();
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  for (const [night, names] of [[shortNight('supplies'), tabs], [fullNight(), ['Лабораторія']]] as const) {
+    await openNight(page, size, night);
+    await closeNote(page);
+    for (const name of names) {
+      await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name, exact: true }).tap();
+      for (const summary of await page.locator('.night-body summary').all()) await summary.tap();
+      const english = await page.locator('.night-screen').evaluate(root => {
+        const found: string[] = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const parent = node.parentElement!;
+          if (parent.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !parent.closest('option, svg') && /[A-Za-z]/.test(node.textContent ?? '')) found.push(node.textContent!.trim());
+        }
+        for (const el of root.querySelectorAll('[aria-label], [placeholder], option:checked')) {
+          if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+          for (const value of [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.matches('option') ? el.textContent : null]) if (value && /[A-Za-z]/.test(value)) found.push(value);
+        }
+        return found;
+      });
+      expect.soft(english, name).toEqual([]);
+      if (size.width === 844) await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+    }
+  }
+});
+
 for (const size of allSizes) for (const large of [false, true]) test(`night controls have accessible names at ${size.width}, large text ${large}`, async ({ page }) => {
   test.slow();
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
