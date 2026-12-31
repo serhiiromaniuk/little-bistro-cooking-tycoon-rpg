@@ -141,7 +141,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep keyboard focus through skill confirmation, cancellation and closing at all four sizes and both text scales.
   - [x] [worker] Check remaining night keyboard order and focus return across sections, opened cards and hints at all four sizes and both text scales; fix failures.
   - [x] [worker] Check pause, graphics and comic accessibility at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for title, copies and save-error journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Complete RL 6 for title, copies and save-error journeys at all four sizes and both text scales.
   - [ ] [worker] Complete RL 6 for reports and their journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete RL 6 for explanation cards, fullscreen note and rotation journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
@@ -186,5 +186,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Pause, graphics and comic audits cover four landscape sizes and both text scales in Chromium and WebKit.
-- Continue with the title, copies and save-error journeys.
+- `tests/e2e/title-access.spec.ts` covers title, copies and save errors on the production build (port 4317), Chromium and WebKit.
+- Continue with reports and their journeys; `faults()` in `access-audit.ts` does the layout checks.

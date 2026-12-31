@@ -35,6 +35,10 @@ button:disabled { opacity: .6; cursor: default; }
   --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 }
+.title-screen {
+  --safe-top: env(safe-area-inset-top, 0px); --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
+}
 .game-area { width: 100%; height: 100%; touch-action: none; isolation: isolate; }
 /* The lane of WebKit's Canvas (scene/art.ts `underlay`). */
 .lane-under { position: absolute; z-index: -1; overflow: hidden; pointer-events: none; }
@@ -492,10 +496,10 @@ p.prep-count { justify-content: center; }
 button { background: linear-gradient(#93603f, #79462f); box-shadow: inset 0 1px #ffffff55, 0 2px 0 #402c21; }
 /* A phone keeps the hover after a tap, so it must not beat a button's own paper. */
 button:where(:hover) { background: #6f402e; }
-.title-screen { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
+.title-screen { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(.75rem, var(--safe-top)) max(.75rem, var(--safe-right)) max(.75rem, var(--safe-bottom)) max(.75rem, var(--safe-left)); }
 .title-card { margin: auto; width: 100%; max-width: 68rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem 1.5rem; }
 /* Whole on a low screen; it stays in sight while long notes beside it scroll. */
-.title-picture { position: sticky; top: 0; align-self: start; justify-self: center; display: block; max-width: 100%; width: auto; height: auto; max-height: calc(100dvh - 1.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.title-picture { position: sticky; top: 0; align-self: start; justify-self: center; display: block; max-width: 100%; width: auto; height: auto; max-height: calc(100dvh - 1.5rem - var(--safe-top) - var(--safe-bottom)); }
 .title-words { min-width: 0; }
 /* Two buttons fit side by side, so a saved game's four stay on a low screen. */
 @media (max-height: 430px) and (orientation: landscape) {
@@ -551,6 +555,7 @@ button:where(:hover) { background: #6f402e; }
 .offline-note, .update-note { overflow-wrap: anywhere; }
 .save-error-overlay { color: var(--ink); background: var(--paper); }
 .save-error-overlay h2 { font-family: var(--heading); }
+.save-error-overlay p { margin-inline: auto; }
 .save-error-overlay .save-error-actions { margin: .75rem auto; }
 
 /* Pause and its reading cards share the paper used by the other screens. */

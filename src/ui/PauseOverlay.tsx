@@ -14,7 +14,7 @@ export function PauseOverlay({ settings, setSettings, resume, keepCopy, hints, s
     overlay.current?.querySelector<HTMLButtonElement>('.pause-actions button')?.focus();
     return () => {
       requestAnimationFrame(() => {
-        if (previous?.isConnected && !document.querySelector('[role="dialog"], dialog[open]')) previous.focus();
+        if (previous?.isConnected && !document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) previous.focus();
       });
     };
   }, []);

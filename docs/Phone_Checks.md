@@ -439,3 +439,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 night keyboard order and hint focus return: phone assistive technology checks remain postponed.
 
 - T50 pause, graphics and comics: real-phone accessibility and safe-edge checks remain pending.
+
+- T50 title, copies and save errors: the real file chooser, screen reader and safe edges on a phone remain pending.
