@@ -459,3 +459,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Explanation cards: real-phone check pending; automated Chromium and WebKit journeys pass at four landscape sizes and both text scales.
 
 - Fullscreen note: real-phone readability, safe edges, touch and assistive technology remain unchecked.
+
+- T50 refused fullscreen or orientation lock, and opening from the Home Screen: only simulated in desktop Chromium and WebKit; check on both phones.
