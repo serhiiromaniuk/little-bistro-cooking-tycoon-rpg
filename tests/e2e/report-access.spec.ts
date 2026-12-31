@@ -123,3 +123,51 @@ for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] a
     await expect(page.locator('.night-item-card summary', { hasText: 'Зручні стільці' })).toBeVisible();
   });
 }
+
+for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] as const) {
+  for (const large of [false, true]) for (const [day, title, text, destination] of [
+    [2, 'Кілька гостей водночас', 'Усіх дочекалися', 'Магазин'],
+    [3, 'Чи вистачає продуктів', 'Продуктів вистачило', 'Запаси'],
+    [4, 'Посуд', 'Увесь посуд чистий', 'Герої'],
+    [5, 'Списання', 'Нічого не списано', 'Запаси'],
+    [6, 'Домашні сніданки', 'Навичка «Кулінарні спогади»', 'Герої'],
+  ] as const) test(`daily advice day ${day}, ${width}×${height}, large ${large}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(value => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
+      localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: value, motion: 'reduce' }));
+      addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.game-screen { --safe-top: 20px !important; --safe-right: 20px !important; --safe-bottom: 20px !important; --safe-left: 20px !important }';
+        document.head.append(style);
+      });
+    }, large);
+    const state = createGameState(0);
+    Object.assign(state, { day, history: past.slice(0, day - 1), arrivals: [], story: { learned: ['intro', 'first-evening', 'first-week'], opened: [], hints: false } });
+    state.phase = 'closing';
+    beginEvening(state, []);
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).click();
+    await page.getByRole('button', { name: 'Зрозуміло' }).click();
+    const report = page.locator('.strategy-screen');
+    const advice = report.locator('.report-advice');
+    await expect(advice.getByRole('heading', { name: title })).toBeVisible();
+    await expect(advice).toContainText(text);
+    expect.soft(await faults(report), 'advice and summary').toEqual([]);
+    await report.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    expect.soft(await faults(report), 'details').toEqual([]);
+    if (width === 844) {
+      await advice.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath('daily-advice.png') });
+    }
+    await advice.getByRole('button').first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
+    await expect(page.getByRole('button', { name: destination, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+}
