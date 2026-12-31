@@ -80,7 +80,7 @@ export function BuildTab({ data, cash, session }: { data: NightData; cash: numbe
       const running = data.works?.projectId === project.id ? data.works : null;
       const busy = !!data.works && !running;
       return <details className="item-card" key={project.id} aria-label={project.name}>
-        <summary><span><strong>{project.name}</strong> · {money(project.priceMinor)}<br />{project.about}</span></summary><div className="item-details">
+        <summary><span><strong>{project.name}</strong> · {money(project.priceMinor)}{built ? ' · ✓ Збудовано' : running ? (running.daysLeft ? ` · Роботи: ще ${daysText(running.daysLeft)}` : ' · Роботи завершено') : ''}<br />{project.about}</span></summary><div className="item-details">
         {built ? <div role="status"><p>Збудовано. Утримує {money(project.upkeepMinor)} на день.</p>
           <ClosedRooms finished={[project.id]} seed={data.seed} day={session ? data.day + 1 : data.day} when={session ? 'завтра' : 'сьогодні'} /></div>
           : running ? <Progress project={project} daysLeft={running.daysLeft} />

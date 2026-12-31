@@ -149,6 +149,25 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
+for (const size of sizes) for (const large of [false, true]) test(`closed construction cards show progress at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, shortNight('loan'));
+  await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Будівництво' }).tap();
+  const hall = page.getByRole('group', { name: 'Більша зала' });
+  await expect(hall.locator('summary')).toContainText('Роботи: ще');
+  await expect(hall).not.toHaveAttribute('open');
+  await hall.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('construction-cards.png') });
+});
+
+test('closed construction cards identify completed projects', async ({ page }) => {
+  await openNight(page, sizes[1]!, fullNight());
+  await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Будівництво' }).tap();
+  const hall = page.getByRole('group', { name: 'Більша зала' });
+  await expect(hall.locator('summary')).toContainText('Збудовано');
+  await expect(hall).not.toHaveAttribute('open');
+});
+
 for (const size of sizes) {
   for (const large of [false, true]) test(`late game night tabs and skill details fit at ${size.width}×${size.height}, large text ${large}`, async ({ page }) => {
     await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);

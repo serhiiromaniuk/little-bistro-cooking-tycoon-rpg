@@ -8,6 +8,7 @@ import type { Guest } from '../../src/core/guests';
 import { skills } from '../../src/content/skills';
 import { createGameState } from '../../src/core/state';
 import { awaitEggs, plated, takeWares } from '../unit/waiting';
+import { fullNight } from './late-game-fixture';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const saved = async (page: Page) => (await savedSlots(page)).primary?.state;
@@ -394,6 +395,31 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
   });
 }
 
+test('a staff skill link puts keyboard focus on its destination', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(1);
+  state.skills = ['F05', 'F06', 'D01', 'D02', 'J01', 'D03', 'D11'];
+  state.reachedBuildMoney = true;
+  state.items = ['breakfast-book'];
+  state.story = fullNight().story;
+  state.lab.book = [{ variantId: 'toast-cheese-mozzarella', name: 'Найніжніша сирна мрія' }];
+  state.menu.push('pancakes', 'toast-cheese-mozzarella');
+  state.mastery = { toast: 8 };
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  await button(page, 'Бістро').tap();
+  await button(page, 'Персонал').tap();
+  const card = page.locator('.night-body details').filter({ has: page.locator('button', { hasText: 'До навички' }) }).first();
+  await card.locator('summary').tap();
+  const link = card.getByRole('button', { name: 'До навички', exact: true });
+  await link.focus();
+  await page.keyboard.press('Enter');
+  const selected = page.locator('.skill-node[aria-pressed="true"]');
+  await expect(selected).toBeFocused();
+  await expect(selected).toBeInViewport();
+});
+
 test('the map finds J02 by name and follows both of its routes and back, without showing hidden skills', async ({ page }) => {
   await page.setViewportSize({ width: 667, height: 320 });
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -422,6 +448,7 @@ test('the map finds J02 by name and follows both of its routes and back, without
     await expect(details.locator('h3')).toHaveText(name);
     const node = map.locator('.skill-node[aria-pressed="true"]');
     await expect(node).toHaveAttribute('aria-label', new RegExp(`^${name},`));
+    await expect(node).toBeFocused();
     const off = await map.evaluate(view => {
       const node = view.querySelector<HTMLElement>('.skill-node[aria-pressed="true"]')!;
       const near = (middle: number, size: number, whole: number, scroll: number) => Math.abs(scroll - Math.max(0, Math.min(whole - size, middle - size / 2)));
@@ -452,7 +479,9 @@ test('the map finds J02 by name and follows both of its routes and back, without
     await expect(details).toContainText('Такої навички на карті немає.');
   }
   await search.fill('сімейна СПРАВА');
-  await details.getByRole('button', { name: 'Перейти: Сімейна справа,' }).tap();
+  const found = details.getByRole('button', { name: 'Перейти: Сімейна справа,' });
+  await found.focus();
+  await page.keyboard.press('Enter');
   await at('Сімейна справа');
 
   // The whole missing route, both branches, each step after what it stands on.
@@ -465,8 +494,13 @@ test('the map finds J02 by name and follows both of its routes and back, without
   await page.screenshot({ path: test.info().outputPath('family-route.png') });
 
   // One step of the route directly, then both branches down to their roots and back.
-  await follow('Шлях', 'Кожному своє місце');
-  await back('Сімейна справа');
+  const firstStep = route.getByRole('button', { name: 'Перейти: Кожному своє місце,' });
+  await firstStep.focus();
+  await page.keyboard.press('Enter');
+  await at('Кожному своє місце');
+  await button(page, 'До попередньої навички').focus();
+  await page.keyboard.press('Enter');
+  await at('Сімейна справа');
   for (const branch of [['Старий вовк біля плити', 'Дві справи одразу', 'Кожному своє місце'], ['Передай далі', 'Я не можу розірватися', 'Посмішка нічого не коштує']]) {
     for (const name of branch) await follow('Стоїть на', name);
     for (const name of [branch[1]!, branch[0]!, 'Сімейна справа']) await back(name);

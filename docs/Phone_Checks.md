@@ -388,3 +388,7 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Stock purchase focus and guided route: real-phone behavior remains unchecked.
 
 - Menu price controls and keyboard focus: real-phone behavior remains unchecked.
+
+- Skill navigation focus: real-phone behavior remains unchecked.
+
+- Construction card status by day and night: real-phone behavior remains unchecked.

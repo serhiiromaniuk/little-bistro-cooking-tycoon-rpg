@@ -209,6 +209,7 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
   const [trail, setTrail] = useState<string[]>([]);
   const [query, setQuery] = useState('');
   const map = useRef<HTMLDivElement>(null);
+  const focusFollowed = useRef(open !== null);
   const [textScale, setTextScale] = useState(1);
   useLayoutEffect(() => {
     setTextScale(Number(getComputedStyle(map.current!).getPropertyValue('--text-scale')) || 1);
@@ -217,6 +218,16 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
   const shown = useRef(scale);
   const shownSkills = skills.filter(node => isShown(node, data));
   const skill = shownSkills.find(node => node.id === selected);
+  useLayoutEffect(() => {
+    if (!focusFollowed.current) return;
+    focusFollowed.current = false;
+    const view = map.current;
+    const node = view?.querySelector<HTMLButtonElement>('.skill-node[aria-pressed="true"]');
+    if (!view || !node) return;
+    view.scrollIntoView({ block: 'nearest' });
+    view.scrollTo(node.offsetLeft - view.clientWidth / 2, node.offsetTop - view.clientHeight / 2);
+    node.focus({ preventScroll: true });
+  }, [selected]);
   // Zooming keeps the middle of the view where it was.
   useLayoutEffect(() => {
     const view = map.current, ratio = scale / shown.current;
@@ -234,6 +245,7 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
     // The map stands below the heroes: all of it comes on screen first.
     view.scrollIntoView({ block: 'nearest' });
     view.scrollTo(x - view.clientWidth / 2, y - view.clientHeight / 2);
+    focusFollowed.current = true;
     setSelected(id);
     setTrail(way);
   };
