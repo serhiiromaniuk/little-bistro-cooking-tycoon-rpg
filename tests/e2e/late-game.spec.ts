@@ -175,15 +175,18 @@ const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 
 for (const size of allSizes) for (const large of [false, true]) test(`night controls have accessible names at ${size.width}, large text ${large}`, async ({ page }) => {
   test.slow();
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
-  await openNight(page, size, shortNight('supplies'));
+  // The short night shows the hint card; only the full one has the laboratory.
+  for (const [night, names] of [[shortNight('supplies'), tabs], [fullNight(), ['Лабораторія']]] as const) {
+  await openNight(page, size, night);
   await closeNote(page);
-  await expect(page.locator('.night-body .hint-card')).toBeVisible();
-  for (const name of [...tabs, 'Лабораторія']) {
+  if (names === tabs) await expect(page.locator('.night-body .hint-card')).toBeVisible();
+  for (const name of names) {
     await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name, exact: true }).tap();
     for (const summary of await page.locator('.night-body summary').all()) await summary.tap();
     for (const control of await page.locator('.night-screen button, .night-screen select, .night-screen input, .night-screen summary').all()) {
       if (await control.isVisible()) await expect(control, `${name}: ${await control.evaluate(el => el.outerHTML.slice(0, 250))}`).toHaveAccessibleName(/\S/);
     }
+  }
   }
 });
 

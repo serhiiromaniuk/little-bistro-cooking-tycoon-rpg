@@ -178,7 +178,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Night accessible-name audit added in `tests/e2e/late-game.spec.ts`; it has not completed.
-- Playwright workers stalled without results in Chromium; WebKit was not reached.
-- `npm run check` passed typecheck but stalled in Vitest, including outside the sandbox.
-- The night accessibility slice remains open; no pictures or device checks were completed.
+- No environment fault: the unit tests take about 7 minutes (2249 passed on 31.12); do not stop them.
+- The night accessible-name audit passes (16 of 16). It had waited for «Лабораторія», which the short night does not have.
+- The night slice still needs its other checks: contrast, Ukrainian text, safe areas.
