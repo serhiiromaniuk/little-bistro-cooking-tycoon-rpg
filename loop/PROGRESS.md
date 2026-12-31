@@ -178,6 +178,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Night focus boundaries and fitting-card focus return pass at all four sizes and both text scales in Chromium and WebKit.
-- Remaining night accessibility and other screen journeys are in the slices above.
-- `npm run check` was stopped after Vitest produced no results for several minutes; typecheck passed.
+- Night accessible-name audit added in `tests/e2e/late-game.spec.ts`; it has not completed.
+- Playwright workers stalled without results in Chromium; WebKit was not reached.
+- `npm run check` passed typecheck but stalled in Vitest, including outside the sandbox.
+- The night accessibility slice remains open; no pictures or device checks were completed.

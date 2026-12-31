@@ -425,3 +425,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 night sections and opened cards at both text sizes still need real-phone checks.
 
 - T50 night focus boundaries and fitting-card focus return still need real-phone checks.
+
+- T50 night accessibility: real phone checks remain postponed; no device check was performed.

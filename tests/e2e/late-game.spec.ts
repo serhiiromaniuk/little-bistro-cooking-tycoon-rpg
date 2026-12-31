@@ -172,6 +172,21 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
+for (const size of allSizes) for (const large of [false, true]) test(`night controls have accessible names at ${size.width}, large text ${large}`, async ({ page }) => {
+  test.slow();
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, shortNight('supplies'));
+  await closeNote(page);
+  await expect(page.locator('.night-body .hint-card')).toBeVisible();
+  for (const name of [...tabs, 'Лабораторія']) {
+    await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name, exact: true }).tap();
+    for (const summary of await page.locator('.night-body summary').all()) await summary.tap();
+    for (const control of await page.locator('.night-screen button, .night-screen select, .night-screen input, .night-screen summary').all()) {
+      if (await control.isVisible()) await expect(control, `${name}: ${await control.evaluate(el => el.outerHTML.slice(0, 250))}`).toHaveAccessibleName(/\S/);
+    }
+  }
+});
+
 for (const size of sizes) for (const large of [false, true]) test(`staff and shift cards fit beside the note at ${size.width}, large text ${large}`, async ({ page }) => {
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   await openNight(page, size, fullNight());
