@@ -459,6 +459,10 @@ p.prep-count { justify-content: center; }
   .district-bulletin details:not([open]) .headlines { display: none; }
   .district-bulletin details:not([open]) .short-headline { display: inline; }
 }
+@container (width < 600px) {
+  .game-screen[data-large-text] .district-bulletin details:not([open]) .headlines { display: none; }
+  .game-screen[data-large-text] .district-bulletin details:not([open]) .short-headline { display: inline; }
+}
 .night-body[data-tab="shop"] .night-row > button { align-self: flex-start; }
 
 .night-body[data-tab="shop"] h3 { margin: .2rem 0 0; }

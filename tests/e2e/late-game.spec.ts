@@ -256,11 +256,12 @@ for (const size of sizes) {
   }
 }
 
-test('the night shop shows its first item under the folded bulletin at 667×320', async ({ page }) => {
+for (const size of sizes) for (const large of [false, true]) test(`the folded bulletin leaves the first shop card reachable at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   // With this seed tomorrow brings a long headline and a breakdown.
   const state = fullNight();
   state.seed = 67;
-  await openNight(page, sizes[0]!, state);
+  await openNight(page, size, state);
   const bulletin = page.getByRole('region', { name: 'Районний вісник' });
   const row = bulletin.locator('summary');
   const forecast = bulletin.getByText('Завтра конференція: в обід наринуть офісні гості.');
@@ -269,9 +270,12 @@ test('the night shop shows its first item under the folded bulletin at 667×320'
     // Each opening of the tab starts with the row folded and at its top.
     await page.getByRole('button', { name: 'Запаси', exact: true }).tap();
     await page.getByRole('button', { name: 'Магазин', exact: true }).tap();
-    const first = page.locator('.night-body .night-row').first();
-    await expect(first.locator('strong')).toBeInViewport({ ratio: 1 });
-    await expect(first.locator(':scope > button')).toBeInViewport({ ratio: 1 });
+    const first = page.locator('.night-body .night-item-card').first();
+    const summary = first.locator('summary');
+    await expect(summary.locator('strong')).toBeInViewport({ ratio: 1 });
+    await summary.tap();
+    await expect(first.locator('.item-details')).toBeVisible();
+    await summary.tap();
     expect((await row.boundingBox())!.height, `note open: ${noteOpen}`).toBeCloseTo(44, 0);
     await expect(row).toContainText('Поломка: Затупився ніж і хитається дошка');
     await expect(row).toContainText('У бізнес-центрі велика конференція');

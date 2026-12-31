@@ -121,7 +121,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep keyboard focus inside the night screen and skip controls in folded cards.
   - [x] [worker] Keep the stock hint on its ingredient when the basket already contains another item.
   - [x] [worker] Keep keyboard focus on the destination rail button when a staff link changes sections.
-  - [ ] [worker] Finish the night and daytime rail, hints and remaining cards in src/ui/{NightScreen,StockTab,ShopTab,BuildTab,StaffTab,ShiftTab}.tsx and their styles. Done when skills, shop, bistro-view and late-game prove the guided route and all ten sections at both text sizes, including the folded bulletin and the fullscreen note.
+  - [x] [worker] Keep the folded bulletin compact above the first shop card at both text sizes.
+  - [ ] [worker] Finish the night and daytime rail, hints and remaining cards in src/ui/{NightScreen,StockTab,ShopTab,BuildTab,StaffTab,ShiftTab}.tsx and their styles. Done when skills, shop, bistro-view and late-game prove the guided route and all ten sections at both text sizes, including the fullscreen note.
   - [ ] [worker] Finish the heroes, guest book and family lab in src/ui/{SkillTab,BookTab,LabTab}.tsx and their styles. Keep long names, requirements and details legible at minimum zoom with large text. Preserve the read-only daytime routes. Done when skills, marks, lab and late-game cover search, learning, refund, both paths to a joint skill, guest facts and naming a dish at 667×320 and 844×390.
   - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
   - [ ] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles. Keep the date, recovery choices, confirmation and offline progress reachable with safe edges. Done when copy, save-errors and offline cover the real flows and the title fits at both text sizes.
@@ -166,6 +167,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Staff links that replace their card move keyboard focus to the destination rail button.
-- The remaining T50 rail, hints and cards slice is still open.
-- Final check passed typecheck; Vitest workers stayed busy without results and were stopped.
+- Folded bulletin and first shop card were checked at both text sizes with and without the fullscreen note.
+- The 667px minimum-zoom skill-map tests fail at the bottom edge; the next heroes slice covers them.
+- Full check passed typecheck but Vitest produced no results for over a minute and was stopped; content, art pack and build passed separately.
