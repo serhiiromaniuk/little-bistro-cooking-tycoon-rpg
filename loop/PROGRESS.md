@@ -125,7 +125,6 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Mark new rail sections with a star and check daytime access beside the fullscreen note.
   - [x] [worker] Keep keyboard focus on construction fitting cards after installing or removing a fitting.
   - [x] [worker] Keep the next stock purchase action visible when the guided ingredient is added.
-  - [ ] [worker] Finish the night and daytime rail, hints and remaining cards in src/ui/{NightScreen,StockTab,ShopTab,BuildTab,StaffTab,ShiftTab}.tsx and their styles. Done when skills, shop, bistro-view and late-game prove the guided route and all ten sections at both text sizes, including the fullscreen note.
   - [ ] [worker] Finish the heroes, guest book and family lab in src/ui/{SkillTab,BookTab,LabTab}.tsx and their styles. Keep long names, requirements and details legible at minimum zoom with large text. Preserve the read-only daytime routes. Done when skills, marks, lab and late-game cover search, learning, refund, both paths to a joint skill, guest facts and naming a dish at 667×320 and 844×390.
   - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
   - [ ] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles. Keep the date, recovery choices, confirmation and offline progress reachable with safe edges. Done when copy, save-errors and offline cover the real flows and the title fits at both text sizes.
@@ -166,6 +165,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Later
 
+- T50 night and daytime rail, hints and remaining cards: closed on 31.12 after nine polish turns; not verified against its full acceptance. The last screen check covers the guided route and all ten sections at both text sizes.
 - Lunch guest pairs and Mira seating guests by hand: after the owner's next playtest (`docs/Playtest1.md` (a) 4).
 
 ## Handoff

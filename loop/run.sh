@@ -29,7 +29,7 @@ declare -A model=(
   [worker-claude]=sonnet [worker-codex]=gpt-6.1-terra
   [simple-claude]=haiku  [simple-codex]=gpt-6-luna
 )
-declare -A effort=([plan]=high [hard]=high [worker]=high [simple]=medium)
+declare -A effort=([plan]=high [hard]=high [worker]=medium [simple]=medium)
 
 tally() { git notes --ref=loop list 2>/dev/null | cut -d' ' -f1 | xargs -r -n1 git cat-file -p; } # "<tier> <agent>" lines
 count() { tally | grep -cE "$1"; }
