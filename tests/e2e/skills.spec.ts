@@ -26,7 +26,9 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
-test('the stock hint leads from the closed ingredient card to its action', async ({ page }) => {
+for (const width of [667, 844]) for (const large of [false, true]) test(`the stock hint follows its ingredient with another in the basket at ${width}, large text ${large}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 667 ? 320 : 390 });
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
   Object.assign(state, { phase: 'night', batches: [] });
@@ -36,6 +38,11 @@ test('the stock hint leads from the closed ingredient card to its action', async
   await expect(card(page)).toHaveAttribute('data-lesson', 'stock');
   const outlined = page.locator('.night-content [data-hinted]');
   const summary = page.locator('.night-stock-card summary[data-hinted]');
+  await expect(outlined).toHaveCount(1);
+  await expect(summary).toBeVisible();
+  const other = page.locator('.night-stock-card').filter({ hasNot: page.locator('summary[data-hinted]') }).first();
+  await other.locator('summary').tap();
+  await other.getByRole('button', { name: /^Більше:/ }).tap();
   await expect(outlined).toHaveCount(1);
   await expect(summary).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('stock-hint.png') });
