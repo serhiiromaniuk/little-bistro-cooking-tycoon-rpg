@@ -126,3 +126,25 @@ for (const built of [[], ['terrace']]) {
     expect(await position()).toBeNull();
   });
 }
+
+for (const [width, height] of [[667, 320], [844, 390]] as const) {
+  for (const hall of [false, true]) for (const terrace of [false, true]) {
+    test(`full notice clears table 1 at ${width} in ${hall ? 'large' : 'start'} hall ${terrace ? 'with terrace' : 'without terrace'}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const state = createGameState(3);
+      const built = [...hall ? ['larger-hall'] : [], ...terrace ? ['terrace'] : []];
+      Object.assign(state, { day: 8, built, tick: 1000, phase: 'service', phaseStartTick: 1000, activeCharacterId: 'hero-2', seatingStopped: true, skills: ['D03', 'D04', 'D05'], story: { learned: ['larger-hall'], opened: [], hints: false } });
+      state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+      state.arrivals = [{ id: 'g8-1', tick: 1040, type: 'student', budgetMinor: 7000, returnsDishes: true, patience: fullPatience('student', 8) }];
+      await page.goto('/?renderer=canvas');
+      await seedSave(page, state);
+      await page.reload();
+      await resumeWithLooks(page, 1);
+      await page.getByRole('button', { name: 'Огляд' }).tap();
+      await cameraSettled(page);
+      const { sign, table } = await page.evaluate(() => ({ sign: window.__bistro!.doorSignRect!()!, table: window.__bistro!.targetRect!('table-1')! }));
+      expect(sign.right <= table.left + 0.01 || sign.left >= table.right - 0.01 || sign.bottom <= table.top + 0.01 || sign.top >= table.bottom - 0.01).toBe(true);
+      await page.screenshot({ path: test.info().outputPath('notice.png') });
+    });
+  }
+}

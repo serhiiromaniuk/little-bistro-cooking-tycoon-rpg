@@ -95,21 +95,18 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T63 plus one for WebKit. All 28 guest looks have clips.
 
-  - [x] [worker] Show «Повна посадка» once at the door.
-  - [x] [worker] Anchor the menu board to the building.
-  - [x] [worker] Keep the turning guest clear of the full-capacity sign.
-  - [x] [worker] Give the doorway, sign and guest at table 7 room to read separately.
-  - [x] [worker] Review the cast in the finished room and correct the poses, hands, seating and signal positions that obscure one another.
-  - [x] [worker] Finish the moving objects and kitchen corrections in art/ and src/scene/art.ts.
-
-  - [x] [hard] Profile WebKit Canvas drawing with the finished cast.
+  - [x] [worker] Keep the full-capacity notice clear of table 1.
+  - [ ] [worker] Fit the name and full menu around the doorway in src/scene/BistroScene.ts. In decor.spec.ts the 24-letter sign covers the first prices and a full board hides the door and table 7. Keep every price and strikeout visible, including the auto-stop display. Done when decor.spec.ts checks separation in both halls at 667×320 and 844×390, with and without the terrace, and the full board stays on the building.
+  - [ ] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts. In figures.spec.ts the payer stands over the number and the dish and patience tags hide Mira. Check the real approach and departure as well as the seeded queue. Done when figures and room-signals prove the marks clear faces and numbers in the two halls, without changing seats or routes, and the 844×390 pictures show who pays.
 
 - [ ] T50 The other screens (RL (d)), 12 turns.
 
-  - [x] [hard] Set the design for the other screens in src/ui/{parts.tsx,parts.css,NightScreen.tsx} and their styles.
-  - [x] [worker] Make the menu and stock cards in src/ui/{MenuTab,StockTab}.tsx work by day and night.
-  - [x] [worker] Apply the cards to the shop, decor and building in src/ui/{ShopTab,DecorTab,BuildTab}.tsx.
-  - [x] [worker] Give the staff and shift tabs the same cards and detail actions in src/ui/{StaffTab,ShiftTab}.tsx.
+  - [ ] [worker] Finish the night and daytime rail, hints and cards in src/ui/{NightScreen,StockTab,ShopTab,BuildTab,StaffTab,ShiftTab}.tsx and their styles. Show the stock hint on the closed card, then the action. Keep keyboard focus after buying, selling, changing a price or following a skill. Done when skills, shop, bistro-view and late-game prove the guided route and all ten sections at both text sizes, including the folded bulletin and the fullscreen note.
+  - [ ] [worker] Finish the heroes, guest book and family lab in src/ui/{SkillTab,BookTab,LabTab}.tsx and their styles. Keep long names, requirements and details legible at minimum zoom with large text. Preserve the read-only daytime routes. Done when skills, marks, lab and late-game cover search, learning, refund, both paths to a joint skill, guest facts and naming a dish at 667×320 and 844×390.
+  - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
+  - [ ] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles. Keep the date, recovery choices, confirmation and offline progress reachable with safe edges. Done when copy, save-errors and offline cover the real flows and the title fits at both text sizes.
+  - [ ] [worker] Bring pause, graphics settings, comics, explanation cards and rotation into the same design in src/ui/{PauseOverlay,Comic,RotateHint,FullscreenNote}.tsx and their styles. Keep the picture and words together, return focus after replay and preserve the pause through rotation. Done when pause, comic, explanation, fullscreen and viewport cover both text sizes, including the smallest landscape and a portrait round trip.
+  - [ ] [worker] Complete RL 6 across the finished screens. Extend tests/e2e/late-game.spec.ts and the existing screen journeys to check contrast, labels, Ukrainian text, tap areas, clipping, keyboard order and focus return at all four sizes and both text scales. Include opened cards, errors, hints and safe edges. Fix failures in src/ui and src/styles. Done when the checks pass in Chromium and WebKit and the 844×390 pictures show the main actions and every section.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
 
@@ -149,5 +146,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Staff and shift use expandable cards; phone checks remain pending.
-- Final npm run check was interrupted after six minutes in CPU-bound simulations; typecheck and requested Chromium journeys passed.
+- Table 1 is an obstacle for the full notice; the board and name still need their layout fixed.

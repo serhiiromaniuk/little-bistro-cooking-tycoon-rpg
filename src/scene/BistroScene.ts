@@ -1000,9 +1000,9 @@ export class BistroScene extends Phaser.Scene {
       const entrance = this.station('entrance');
       const sign = this.fullSign.setOrigin(0.5, 1).setPosition(entrance.x, entrance.y - STATION.h - 4);
       const { width, height } = this.canvasBox();
-      // A refused guest turns on the lane, outside the ordinary room figures.
+      // A refused guest turns on the lane; the notice must also leave table 1 visible.
       const walkers = [...this.onLane.values()].filter(image => image.visible).map(image => bounds(silhouette(image)));
-      if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, [...this.taken, ...walkers]);
+      if (overlap(this.screenBox(sign.getBounds()), { left: 0, top: 0, right: width, bottom: height })) this.keepOnScreen(sign, [...this.taken, ...walkers, bounds(silhouette(this.station('table-1')))]);
       this.taken.push(sign.getBounds());
     }
     if (this.terraceSign.visible) {

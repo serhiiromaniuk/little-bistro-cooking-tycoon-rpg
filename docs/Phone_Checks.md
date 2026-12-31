@@ -355,3 +355,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 shop, decor and building cards: real-phone check pending; automated small-screen checks only.
 
 - Staff and shift cards: check touch, readability and focus on a real phone (pending).
+
+- Full-capacity notice and table 1: check separation on both phones; desktop browser only.
