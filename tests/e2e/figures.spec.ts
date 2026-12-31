@@ -62,6 +62,15 @@ for (const [width, height, hero, head, largeHero, largeHead] of [
       if (await note.isVisible()) await note.tap();
       await expect(page.locator('.ticket')).toHaveCount(3);
       await measure('orders');
+      if (room !== 'kitchen') {
+        const { boxes, clear, figures } = await page.evaluate(() => window.__bistro!.roomSignals!());
+        const overlaps = (a: typeof boxes[string], b: typeof boxes[string]) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+        expect(overlaps(boxes['number-table-2']!, figures['g8-3']!)).toBe(false);
+        for (const [key, box] of Object.entries(boxes).filter(([key]) => key.startsWith('guest-') || key.startsWith('patience-'))) {
+          expect(overlaps(box, clear['figure-hero-2']!), `${key} hides Mira`).toBe(false);
+        }
+        expect((await page.evaluate(() => window.__bistro!.marks!())).filter(mark => mark.text.includes('₴')).map(mark => mark.key)).toEqual(['guest-g8-3']);
+      }
       await page.getByRole('button', { name: 'Пауза', exact: true }).tap();
       await page.getByRole('button', { name: 'Великий текст' }).tap();
       await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();

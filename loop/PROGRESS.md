@@ -107,7 +107,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Fit six-dish menus around the doorway in src/scene/BistroScene.ts.
   - [x] [worker] Fit seven-dish menus around the doorway in src/scene/BistroScene.ts.
   - [x] [worker] Fit menus of eight or more dishes and the full menu board on the building around the doorway in src/scene/BistroScene.ts.
-  - [ ] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts. In figures.spec.ts the payer stands over the number and the dish and patience tags hide Mira. Check the real approach and departure as well as the seeded queue. Done when figures and room-signals prove the marks clear faces and numbers in the two halls, without changing seats or routes, and the 844×390 pictures show who pays.
+  - [x] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts.
 
 - [ ] T50 The other screens (RL (d)), 12 turns.
 
@@ -156,4 +156,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Full menus use two compact columns on the wall; real-phone readability remains unchecked.
+- Till labels and table numbers make room for moving people; phone readability remains unchecked.

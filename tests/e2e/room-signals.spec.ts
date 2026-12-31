@@ -4,7 +4,7 @@ import { createGameState } from '../../src/core/state';
 import { startLayout } from '../../src/content/layout';
 import { expiryOf } from '../../src/core/stock';
 import { awaitEggs, pan, plated, takeWares } from '../unit/waiting';
-import { fullPatience } from '../../src/core/guests';
+import { fullPatience, mealTicks } from '../../src/core/guests';
 import { lookOf } from '../../src/content/looks';
 import { roomOf } from '../../src/core/room';
 import { strips } from '../../src/content/comics';
@@ -276,6 +276,54 @@ async function nothingCovered(page: Page, expected: string[] = []) {
     ...Object.entries(clear).filter(([, second]) => on(first, second)).map(([b]) => `${a} on ${b}`),
   ]);
   expect(covered).toEqual([]);
+}
+
+for (const built of [[], ['larger-hall']] as const) {
+  test(`the real payer approaches and leaves clear of table 2 in ${built.length ? 'the larger hall' : 'the first hall'}`, async ({ page }, info) => {
+    const state = createGameState(1);
+    state.day = 8;
+    awaitEggs(state, 2);
+    state.built = [...built];
+    if (built.length) for (const id of Object.keys(roomOf(state).layout.guestCells.seats)) state.tableWares[id] = null;
+    const payer = state.guests[1]!;
+    Object.assign(payer, { phase: 'eating', quality: 80, ware: 'plate', sinceTick: 1000 - mealTicks(payer.type) + 20 });
+    Object.assign(state, { tick: 1000, phase: 'service', phaseStartTick: 1000, arrivals: [], activeCharacterId: 'hero-2', story: { learned: [], opened: [], hints: false } });
+    takeWares(state);
+    expect(readSnapshot(createSnapshot(state, 1))).toMatchObject({ ok: true });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+    const note = page.getByRole('note').getByRole('button');
+    if (await note.isVisible()) await note.tap();
+    await cameraSettled(page);
+    const seen = new Set<string>();
+    const inspect = async () => {
+      await page.evaluate(() => window.__bistro!.advanceFrames!(1));
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+      const { phase, signals } = await page.evaluate(id => ({ phase: window.__bistro!.state!().guests.find(g => g.id === id)?.phase, signals: window.__bistro!.roomSignals!() }), payer.id);
+      if (phase) seen.add(phase);
+      const { boxes, clear, figures } = signals;
+      const on = (a: typeof boxes[string], b: typeof boxes[string]) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+      if (figures[payer.id]) expect(on(boxes['number-table-2']!, figures[payer.id]!), `${phase}: payer on number`).toBe(false);
+      for (const [key, box] of Object.entries(boxes).filter(([key]) => key.startsWith('guest-') || key.startsWith('patience-'))) {
+        for (const [other, obstacle] of Object.entries(clear)) expect(on(box, obstacle), `${phase}: ${key} on ${other}`).toBe(false);
+        expect(on(box, boxes['number-table-2']!), `${phase}: ${key} on number`).toBe(false);
+      }
+      return phase;
+    };
+    for (let i = 0; i < 80 && !seen.has('paying'); i++) await inspect();
+    expect(seen.has('to-desk')).toBe(true);
+    expect(seen.has('paying')).toBe(true);
+    expect((await marks(page)).filter(mark => mark.text.includes('₴')).map(mark => mark.key)).toEqual([`guest-${payer.id}`]);
+    await page.screenshot({ path: info.outputPath('payer.png') });
+    await tap(page, 'cash-desk');
+    for (let i = 0; i < 100 && !seen.has('leaving'); i++) await inspect();
+    expect(seen.has('leaving')).toBe(true);
+    for (let i = 0; i < 15; i++) await inspect();
+  });
 }
 
 for (const [width, height] of [[667, 320], [844, 390]] as const) {

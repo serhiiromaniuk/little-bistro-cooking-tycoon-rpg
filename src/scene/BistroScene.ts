@@ -635,6 +635,8 @@ export class BistroScene extends Phaser.Scene {
           ]),
           // What no mark may lie on.
           clear: onScreen(this.keepClear()),
+          figures: onScreen([...this.actors, ...this.guests.values(), ...this.staff.values()]
+            .filter(({ image }) => image.visible).map(({ id, image }) => [id, bounds(silhouette(image))] as const)),
         };
       };
       window.__bistro.marks = () => [
@@ -957,7 +959,10 @@ export class BistroScene extends Phaser.Scene {
     const people = new Set<string>(figures.map(([id]) => id));
     const held = [...this.props].filter(([key, image]) => people.has(key) || /^(return|load|work|pour|pan|pass)-/.test(key) || artPlace(image.frame.name)?.sheet === 'food')
       .map(([key, image]): [string, Box] => [`held-${key}`, bounds(silhouette(image))]);
-    return [...faces, ...held];
+    // A label over a hero's body obscures who can act, even when their face is clear.
+    const heroes = this.actors.filter(({ image }) => image.visible)
+      .map(({ id, image }): [string, Box] => [`figure-${id}`, bounds(silhouette(image))]);
+    return [...faces, ...heroes, ...held];
   }
   /**
    * Finds room for a mark that would hang at `box`: there if nothing is, else where it was moved to last, else
@@ -990,7 +995,18 @@ export class BistroScene extends Phaser.Scene {
   /** Lays out everything over the room, from what matters most to what can best be moved. */
   private layMarks() {
     const onScreen = this.onScreen();
-    for (const number of this.tableNumbers.values()) number.setScale(Math.max(NUMBER_SIZE, NUMBER_SIZE / onScreen) / WORDS_FONT);
+    const figures = [...this.actors, ...this.guests.values(), ...this.staff.values()]
+      .filter(({ image }) => image.visible).map(({ image }) => bounds(silhouette(image)));
+    for (const [id, number] of this.tableNumbers) {
+      const table = this.station(id), seat = seats.get(id)!;
+      number.setScale(Math.max(NUMBER_SIZE, NUMBER_SIZE / onScreen) / WORDS_FONT)
+        .setPosition(table.x + (seat.left ? 1 : -1) * TABLE_NUMBER.x, table.y + TABLE_NUMBER.y);
+      // Keep the number on its table when someone passes in front of it.
+      const reach = { side: 40, up: 25, down: 25 };
+      const shift = freeShift(number.getBounds(), figures, reach, bounds(silhouette(table)))
+        ?? freeShift(number.getBounds(), figures, reach);
+      if (shift) number.setPosition(number.x + shift.dx, number.y + shift.dy);
+    }
     const marks = this.session.roomMarks();
     this.placed = [];
     // The dish that goes next is marked where it lies.
@@ -1620,7 +1636,7 @@ export class BistroScene extends Phaser.Scene {
       if (served && guest.tableId && guest.phase === 'waiting-food' && served.tableIds.includes(guest.tableId)) this.tag(`table-${guest.tableId}`, p.x, p.y - up, '▼', served.dishId);
       else if (gone) this.tag(`guest-${guest.id}`, p.x, p.y - up, gone.text, null, gone.paid ? 'paid' : 'lost');
       // One coin for the till: over whoever pays next, not over those waiting behind them.
-      else if (guest.atTill || guest.wantsToPay) this.tag(`guest-${guest.id}`, p.x, p.y - up, '● ₴', null);
+      else if (guest.atTill || guest.wantsToPay) this.tag(`guest-${guest.id}`, p.x - 28, p.y - up, '● ₴', null);
       else if (guest.dishId) this.tag(`guest-${guest.id}`, p.x, p.y - up, '', guest.dishId);
     }
     if (pass?.tableIds.length) {

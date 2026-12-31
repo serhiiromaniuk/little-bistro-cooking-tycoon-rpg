@@ -2,6 +2,7 @@
 
 What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newest first. None of it has been done on a real phone; the owner postponed it. Steps are in [Device_Testing.md](Device_Testing.md). Agents add one short line per finished feature under this text and need not read the rest.
 
+- T48 till: on both phones check the payer, table 2 number and Mira during payment in both halls.
 - T54 approach validation: no visual or device behavior changed; kitchen layout phone checks remain pending.
 - T45 full-screen room: on both phones check that the room fills the screen in both zones, that it does not jump about during a shift with orders open, and compare «Чіткість: Висока» with «Економна» for sharpness, smoothness and heat.
 - T45 sheets: on both phones inspect the 3× station edges, rail and cane, and the first visit: how long until the first morning, and «Офлайн готово» in the pause menu.
