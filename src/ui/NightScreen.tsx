@@ -48,12 +48,21 @@ function BistroPanel({ sections, tab, hinted = null, select, viewing = false, ti
   children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  const bodyHadFocus = useRef(false);
   const titleId = viewing ? 'bistro-title' : 'night-title';
   useLayoutEffect(() => { heading.current?.focus(); }, []);
+  useLayoutEffect(() => {
+    if (bodyHadFocus.current && document.activeElement === document.body) {
+      panel.current?.querySelector<HTMLButtonElement>('.night-tabs button[aria-pressed="true"]')?.focus();
+    }
+    bodyHadFocus.current = false;
+  }, [tab]);
   const tabs = sections.map(section => ({
     ...section, name: sectionNames[section.id], icon: <Icon of="section" id={section.id} />,
   }));
-  return <section className="strategy-screen night-screen" aria-labelledby={titleId}>
+  return <section ref={panel} className="strategy-screen night-screen" aria-labelledby={titleId}
+    onFocusCapture={event => { bodyHadFocus.current = !!(event.target as HTMLElement).closest('.night-body'); }}>
     <div className="night-paper">
       <header className="night-content night-head night-title">
         <h2 ref={heading} id={titleId} tabIndex={-1}>{title}</h2>

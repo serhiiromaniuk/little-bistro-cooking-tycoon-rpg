@@ -120,6 +120,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep expanded shift cards and staff selectors legible beside the fullscreen note at both text sizes.
   - [x] [worker] Keep keyboard focus inside the night screen and skip controls in folded cards.
   - [x] [worker] Keep the stock hint on its ingredient when the basket already contains another item.
+  - [x] [worker] Keep keyboard focus on the destination rail button when a staff link changes sections.
   - [ ] [worker] Finish the night and daytime rail, hints and remaining cards in src/ui/{NightScreen,StockTab,ShopTab,BuildTab,StaffTab,ShiftTab}.tsx and their styles. Done when skills, shop, bistro-view and late-game prove the guided route and all ten sections at both text sizes, including the folded bulletin and the fullscreen note.
   - [ ] [worker] Finish the heroes, guest book and family lab in src/ui/{SkillTab,BookTab,LabTab}.tsx and their styles. Keep long names, requirements and details legible at minimum zoom with large text. Preserve the read-only daytime routes. Done when skills, marks, lab and late-game cover search, learning, refund, both paths to a joint skill, guest facts and naming a dish at 667×320 and 844×390.
   - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
@@ -165,6 +166,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Stock hints advance to purchase only when their target is in the basket.
-- The broader night and daytime rail and cards review remains open.
-- Full check passed typecheck; Vitest produced no results before it was stopped.
+- Staff links that replace their card move keyboard focus to the destination rail button.
+- The remaining T50 rail, hints and cards slice is still open.
+- Final check passed typecheck; Vitest workers stayed busy without results and were stopped.

@@ -398,3 +398,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Night keyboard focus with folded cards: real-phone behavior remains unchecked.
 
 - Stock hint with another ingredient in the basket: real-phone behavior remains unchecked.
+
+- Keyboard focus after staff section links: real-phone behavior remains unchecked.

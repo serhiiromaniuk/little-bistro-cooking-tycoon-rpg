@@ -51,6 +51,11 @@ for (const width of [667, 844]) for (const large of [false, true]) test(`daytime
     if (!['Запаси', 'Персонал', 'Герої'].includes(name)) expect(labels).toEqual([]);
     expect(labels.join(' ')).not.toMatch(/Купити|Найняти|Продати|Вивчити|Змінити|Позичити|Перейти до ранку/);
   }
+  // A link inside a section replaces its own card; keyboard focus follows it to the destination rail button.
+  await nav.getByRole('button', { name: 'Персонал', exact: true }).tap();
+  await screen.getByRole('button', { name: 'Довжина зміни — у «Зміні»' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(nav.getByRole('button', { name: 'Зміна', exact: true })).toBeFocused();
   expect(await page.evaluate(() => window.__bistro!.session!().tick)).toBe(tick);
   await page.screenshot({ path: test.info().outputPath('day-bistro.png') });
   await screen.getByRole('button', { name: 'Закрити', exact: true }).focus();
