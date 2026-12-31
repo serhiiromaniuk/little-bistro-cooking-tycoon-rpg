@@ -198,6 +198,11 @@ for (const hall of ['start', 'large'] as const) {
           }
           if (automatic) {
             expect(await page.evaluate(() => window.__bistro!.decorProp!('auto-stop-list'))).not.toBeNull();
+            expect(signs.automatic).not.toBeNull();
+            expect(signs.board!.left).toBeLessThanOrEqual(signs.automatic!.left);
+            expect(signs.board!.top).toBeLessThanOrEqual(signs.automatic!.top);
+            expect(signs.board!.right).toBeGreaterThanOrEqual(signs.automatic!.right);
+            expect(signs.board!.bottom).toBeGreaterThanOrEqual(signs.automatic!.bottom);
             if (hall === 'large' && terrace && viewport.width === 844)
               await page.screenshot({ path: test.info().outputPath('automatic-strikes.png') });
           }
@@ -206,3 +211,28 @@ for (const hall of ['start', 'large'] as const) {
     }
   }
 }
+
+test('the automatic display stays inside the board bounds with a short menu', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = fullBoard('start');
+  state.built = state.built.filter(id => id !== 'terrace');
+  state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+  state.menu = state.menu.slice(0, 1);
+  state.batches = state.batches.filter(batch => !batch.emergency);
+  state.stopList = [];
+  state.items.push('auto-stop-list');
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+  await button(page, 'Зрозуміло').tap();
+  await button(page, 'Огляд').tap();
+  await cameraSettled(page);
+  const { board, automatic } = await page.evaluate(() => window.__bistro!.signs!());
+  expect(board).not.toBeNull();
+  expect(automatic).not.toBeNull();
+  expect(board!.left).toBeLessThanOrEqual(automatic!.left);
+  expect(board!.top).toBeLessThanOrEqual(automatic!.top);
+  expect(board!.right).toBeGreaterThanOrEqual(automatic!.right);
+  expect(board!.bottom).toBeGreaterThanOrEqual(automatic!.bottom);
+});

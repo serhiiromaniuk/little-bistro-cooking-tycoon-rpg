@@ -99,6 +99,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep prices clear of unavailable-dish strikeouts on the menu board.
   - [x] [worker] Keep the bistro name clear of the menu prices.
   - [x] [worker] Check menu prices and strikeouts in both halls, with and without the terrace, at 667×320 and 844×390.
+  - [x] [worker] Include the automatic availability display in the menu board’s placement bounds.
   - [ ] [worker] Fit the full menu board on the building around the doorway in src/scene/BistroScene.ts. The full board hides the door and table 7; keep every price and strikeout visible, including the auto-stop display. Done when decor.spec.ts checks separation in both halls at 667×320 and 844×390, with and without the terrace, and the full board stays on the building.
   - [ ] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts. In figures.spec.ts the payer stands over the number and the dish and patience tags hide Mira. Check the real approach and departure as well as the seeded queue. Done when figures and room-signals prove the marks clear faces and numbers in the two halls, without changing seats or routes, and the 844×390 pictures show who pays.
 
@@ -149,5 +150,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The full board still hides the door and table 7. A compact two-column layout above them covered table 1 and its text; it was discarded.
-- Price and strikeout bounds are checked across both halls, viewport sizes, terrace states and availability modes; these checks do not prove the board is unobstructed.
+- The full board still hides the door and table 7; a compact two-column layout covered table 1 and was discarded.
+- The automatic availability display is now included in board placement bounds, including short menus.
+- `npm run check` passed typecheck but was interrupted in Vitest after several minutes without output.

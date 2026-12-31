@@ -204,6 +204,8 @@ const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
 const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 46, y: y - 137 }; })();
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
+/** The availability display uses a 40 × 40 picture with its foot at (20, 34). */
+const AUTO_BOARD = { left: BOARD.x - 37, top: BOARD.y + 2, right: BOARD.x + 3, bottom: BOARD.y + 42 };
 
 /** Events of the game: the room is on the screen and can be played, or a picture of it did not arrive. */
 export const SCENE_READY = 'scene-ready', SCENE_FAILED = 'scene-failed';
@@ -702,6 +704,7 @@ export class BistroScene extends Phaser.Scene {
         return {
           name: screen(name),
           board: board && screen(board),
+          automatic: this.props.has('auto-stop-list') ? screen(bounds(silhouette(this.props.get('auto-stop-list')!))) : null,
           lines: this.boardLabels.filter(label => label.visible).map(label => label.text),
           strikes: this.boardStrikes.map(screen),
           lineBoxes: this.boardLabels.filter(label => label.visible).map(label => screen(label.getBounds())),
@@ -1698,7 +1701,7 @@ export class BistroScene extends Phaser.Scene {
     this.signBoxes = {
       name: { left, top, right: left + plate.width, bottom: top + plate.height },
       // The availability display hangs beside the board.
-      board: board.owned ? { left: BOARD.x - (this.session.equipment().includes('auto-stop-list') ? 36 : 0), top: BOARD.y, right: BOARD.x + width, bottom: BOARD.y + height } : null,
+      board: board.owned ? { left: this.session.equipment().includes('auto-stop-list') ? AUTO_BOARD.left : BOARD.x, top: BOARD.y, right: BOARD.x + width, bottom: Math.max(BOARD.y + height, this.session.equipment().includes('auto-stop-list') ? AUTO_BOARD.bottom : BOARD.y) } : null,
     };
   }
   /** Draws the bar of a guest, `null` for one who is on the way out. Returns how far over the head it goes, or null if it is hidden. */
