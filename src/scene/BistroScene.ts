@@ -204,10 +204,10 @@ const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
 const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 46, y: y - 137 }; })();
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
-/** Short boards fit farther right, clear of the first table and above the entrance. */
-const boardShift = (count: number) => count >= 1 && count <= 7 ? 40 : 0;
-/** Raise the longer short boards to keep their lower edge clear of the entrance. */
-const boardRise = (count: number) => count >= 5 && count <= 7 ? (count - 4) * BOARD_LINE : 0;
+/** Short boards sit right; wider two-column boards sit farther left on the wall. */
+const boardShift = (count: number) => count >= 8 ? -60 : count >= 1 ? 40 : 0;
+/** Raise longer boards to keep their lower edge clear of the entrance and tables. */
+const boardRise = (count: number) => count >= 8 ? 4 * BOARD_LINE : count >= 5 ? Math.min(count - 4, 3) * BOARD_LINE : 0;
 /** The availability display uses a 40 × 40 picture with its foot at (20, 34). */
 const AUTO_BOARD = { left: BOARD.x - 37, top: BOARD.y + 2, right: BOARD.x + 3, bottom: BOARD.y + 42 };
 
@@ -1678,30 +1678,40 @@ export class BistroScene extends Phaser.Scene {
     if (this.nameSign.text !== name) this.nameSign.setText(name);
     const board = this.session.board();
     const shift = boardShift(board.menu.length), rise = boardRise(board.menu.length);
+    const columns = board.menu.length > 7 ? 2 : 1;
+    const rows = Math.max(1, Math.ceil(board.menu.length / columns));
     this.boardLabels.forEach((label, i) => {
       const id = board.menu[i];
-      label.setPosition(BOARD.x + shift + SIGN_EDGE, BOARD.y - rise + 9 + i * BOARD_LINE);
       const line = board.owned && id ? `${this.session.dishName(id)} · ${board.prices[id]! / 100} ₴` : '';
       if (label.text !== line) label.setText(line);
       label.setVisible(!!line);
     });
-    const width = Math.max(90, ...this.boardLabels.map(label => label.visible ? label.width + 2 * SIGN_EDGE : 0));
+    const columnWidths = Array.from({ length: columns }, (_, col) => Math.max(0,
+      ...this.boardLabels.slice(col * rows, (col + 1) * rows).map(label => label.visible ? label.width : 0)));
+    // Keep the complete menu in the same wall space as a seven-line board.
+    const scale = columns === 1 ? 1 : Math.min(1, 7 / rows, 180 / columnWidths.reduce((a, b) => a + b, 0));
+    const width = Math.max(90, columnWidths.reduce((a, b) => a + b, 0) * scale + 2 * SIGN_EDGE + (columns - 1) * SIGN_EDGE);
+    this.boardLabels.forEach((label, i) => {
+      const col = Math.floor(i / rows);
+      label.setScale(scale).setPosition(BOARD.x + shift + SIGN_EDGE + (col ? columnWidths[0]! * scale + SIGN_EDGE : 0),
+        BOARD.y - rise + 9 + (i % rows) * BOARD_LINE * scale);
+    });
     // A long unbroken name stays on one line and cannot grow down over menu prices.
     this.nameSign.setScale(Math.min(1, 200 / this.nameSign.width));
     const plate = { width: Math.max(90, this.nameSign.displayWidth + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.displayHeight + 14) };
     const left = NAME_AT.x - plate.width / 2;
-    const top = board.menu.length <= 7 ? Math.min(NAME_AT.y, BOARD.y - rise - plate.height - 2) : NAME_AT.y;
+    const top = Math.min(NAME_AT.y, BOARD.y - rise - plate.height - 2);
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
-    const height = 18 + BOARD_LINE * board.menu.length;
+    const height = 18 + BOARD_LINE * (board.menu.length ? rows : 0) * scale;
     this.boardPanel(board.owned ? { left: BOARD.x + shift, top: BOARD.y - rise, width, height } : null);
     this.boardInk.clear().lineStyle(2, 0xff7768);
     this.boardStrikes = [];
     if (board.owned) board.menu.forEach((id, i) => {
-      const label = this.boardLabels[i]!, y = label.y + label.height / 2;
+      const label = this.boardLabels[i]!, y = label.y + label.displayHeight / 2;
       if (board.stopList.includes(id)) {
         // Leave the price readable even when the dish cannot be ordered.
-        const right = label.x + label.context.measureText(this.session.dishName(id)).width;
+        const right = label.x + label.context.measureText(this.session.dishName(id)).width * scale;
         this.boardInk.lineBetween(label.x - 1, y, right, y);
         this.boardStrikes.push({ left: label.x - 1, top: y - 1, right, bottom: y + 1 });
       }

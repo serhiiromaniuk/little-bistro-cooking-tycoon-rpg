@@ -254,7 +254,7 @@ for (const hall of ['start', 'large'] as const) {
   for (const terrace of [false, true]) {
     for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
       for (const automatic of [false, true]) {
-        for (const count of [1, 2, 3, 4, 5, 6, 7]) {
+        for (const count of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]) {
           test(`the ${count}-dish board clears the entrance and tables, ${hall}, terrace ${terrace}, ${viewport.width}, automatic ${automatic}`, async ({ page }) => {
             await page.setViewportSize(viewport);
             await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -295,6 +295,12 @@ for (const hall of ['start', 'large'] as const) {
               expect(line.right).toBeLessThanOrEqual(board!.right);
               expect(line.bottom).toBeLessThanOrEqual(board!.bottom);
             }
+            for (const [i, line] of lineBoxes.entries()) {
+              for (const other of lineBoxes.slice(i + 1)) {
+                expect(line.bottom <= other.top || line.top >= other.bottom || line.right <= other.left || line.left >= other.right).toBe(true);
+              }
+              if (display) expect(line.bottom <= display.top || line.top >= display.bottom || line.right <= display.left || line.left >= display.right).toBe(true);
+            }
             for (const strike of strikes) {
               const line = lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom && strike.left >= box.left - 2 && strike.right <= box.right);
               expect(line).toBeDefined();
@@ -307,8 +313,8 @@ for (const hall of ['start', 'large'] as const) {
               expect(display!.right).toBeLessThanOrEqual(board!.right);
               expect(display!.bottom).toBeLessThanOrEqual(board!.bottom);
             }
-            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 7)
-              await page.screenshot({ path: test.info().outputPath('seven-dish-board.png') });
+            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 16)
+              await page.screenshot({ path: test.info().outputPath('full-dish-board.png') });
           });
         }
       }
