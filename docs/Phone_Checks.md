@@ -433,3 +433,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 night contrast and labels: on a phone, tap «Віддати» in «Герої» and check that the pressed button stays readable; VoiceOver names are unchecked.
 
 - T50 night safe edges: only simulated 20 px insets; turn a notched phone both ways and open every night section.
+
+- T50 skill confirmation and close focus: real-phone assistive technology checks remain postponed.

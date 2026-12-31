@@ -129,10 +129,16 @@ function SkillLink({ skill, data, follow }: { skill: Skill; data: NightData; fol
 }
 
 /** Without `learn` and `refund` the details only tell. */
-type Details = { skill: Skill; data: NightData; cash: number; hinted: boolean; learn?: (() => void) | undefined; refund?: (() => void) | undefined; close: () => void; follow: (id: string) => void; back?: (() => void) | undefined };
+type Details = { skill: Skill; data: NightData; cash: number; hinted: boolean; learn?: (() => void) | undefined; refund?: (() => void) | undefined; close: (keyboard: boolean) => void; follow: (id: string) => void; back?: (() => void) | undefined };
 
 export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, follow, back }: Details) {
   const [confirming, setConfirming] = useState(false);
+  const actions = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (returnFocus.current) actions.current?.querySelector<HTMLButtonElement>('.skill-learn')?.focus();
+    returnFocus.current = false;
+  }, [confirming]);
   const state = skillState(skill, data.skills, data);
   const owned = state === 'owned';
   const lacks = missing(skill, data.skills, data.sp, data, cash);
@@ -150,17 +156,17 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
     : { label: state === 'locked' ? 'Замкнено' : 'Вивчити', blocked: lacks.length > 0, ask: !!skill.large, act: learn };
   // The buttons stay at the top, where they are whatever the length of the text below.
   return <aside className="skill-details" aria-label={skill.name}>
-    <div className="skill-actions">
+    <div className="skill-actions" ref={actions}>
       {action && (confirming ? <>
         <button type="button" className="skill-learn" disabled={data.pending || action.blocked} onClick={once(action.act)}>{owned ? 'Так, віддати' : 'Так, вивчити'}</button>
-        <button type="button" onClick={once(() => setConfirming(false))}>Ні</button>
+        <button type="button" onClick={event => { if (event.detail <= 1) { returnFocus.current = event.detail === 0; setConfirming(false); } }}>Ні</button>
       </> : <button type="button" className="skill-learn" data-hinted={hinted || undefined} disabled={data.pending || action.blocked}
-        onClick={once(action.ask ? () => setConfirming(true) : action.act)}>{action.label}</button>)}
+        onClick={event => { if (event.detail <= 1) { if (action.ask) { returnFocus.current = event.detail === 0; setConfirming(true); } else action.act(); } }}>{action.label}</button>)}
       {/* While it asks, the answers need the whole row; «Ні» leads back to these. */}
       {!confirming && <>
         {/* Tapped again and again it goes further back, so it takes a quick second tap too. */}
         {back && <button type="button" aria-label="До попередньої навички" onClick={back}>←</button>}
-        <button type="button" aria-label="Закрити" onClick={close}>✕</button>
+        <button type="button" aria-label="Закрити" onClick={event => close(event.detail === 0)}>✕</button>
       </>}
     </div>
     <div className="skill-text" aria-live="polite">
@@ -278,7 +284,7 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
     </div>
     {/* Another node, or the same one bought or given back, asks nothing that was asked before. */}
     {skill ? <SkillDetails key={`${skill.id}:${data.skills.includes(skill.id)}`} skill={skill} data={data} cash={cash} hinted={hinted === skill.id}
-      learn={session && (() => session.learnSkill(skill.id))} refund={session && (() => session.refundSkill(skill.id))} close={() => select(null)}
+      learn={session && (() => session.learnSkill(skill.id))} refund={session && (() => session.refundSkill(skill.id))} close={keyboard => { if (keyboard) map.current?.querySelector<HTMLButtonElement>('.skill-node[aria-pressed="true"]')?.focus(); select(null); }}
       follow={id => show(id, [...trail, skill.id])} back={trail.length ? () => show(trail.at(-1)!, trail.slice(0, -1)) : undefined} />
       : <aside className="skill-details">
         {/* The keyboard's own key puts it away, so the results can be seen. */}

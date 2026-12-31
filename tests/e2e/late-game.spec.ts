@@ -173,6 +173,40 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
+for (const size of allSizes) for (const large of [false, true]) test(`skill confirmation and close return keyboard focus at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, fullNight());
+  await closeNote(page);
+  const heroes = page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Герої', exact: true });
+  await heroes.focus();
+  await page.keyboard.press('Enter');
+  let found = false;
+  for (const node of await page.locator('.skill-node').all()) {
+    await node.focus();
+    await page.keyboard.press('Enter');
+    const action = page.locator('.skill-learn');
+    if (await action.isEnabled()) {
+      await action.focus();
+      await page.keyboard.press('Enter');
+      if (await page.locator('.skill-confirm').count()) {
+        await expect(action).toBeFocused();
+        await page.keyboard.press('Tab');
+        const no = page.getByRole('button', { name: 'Ні', exact: true });
+        await expect(no).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(action).toBeFocused();
+        const close = page.getByRole('button', { name: 'Закрити', exact: true });
+        await close.focus();
+        await page.keyboard.press('Enter');
+        await expect(node).toBeFocused();
+        found = true;
+        break;
+      }
+    }
+  }
+  expect(found).toBe(true);
+});
+
 for (const size of allSizes) for (const large of [false, true]) test(`night Ukrainian text at ${size.width}, large text ${large}`, async ({ page }) => {
   test.slow();
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
