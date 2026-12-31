@@ -74,14 +74,18 @@ test('the first night leads by its hints to a purchase and the guest book, which
   await expect(card(page)).toHaveAttribute('data-lesson', 'shop');
   await expect(card(page)).toContainText('Купи стільці');
   // The outline is on the tab first, then on what to buy there.
-  const outlined = page.locator('.night-content [data-hinted]');
+  const outlined = page.locator('.night-paper [data-hinted]');
   await expect(outlined).toHaveText('Магазин');
   await page.screenshot({ path: test.info().outputPath('night-hint.png') });
   await outlined.tap();
   await expect(outlined).toContainText('Зручні стільці');
   await outlined.tap();
-  await button(page, 'Купити: Зручні стільці').tap();
+  await expect(outlined).toHaveText('Купити: Зручні стільці');
+  await page.screenshot({ path: test.info().outputPath('shop-action-hint.png') });
+  await outlined.focus();
+  await page.keyboard.press('Enter');
   await expect(button(page, 'Куплено')).toBeVisible();
+  await expect(page.locator('.night-item-card', { hasText: 'Зручні стільці' }).locator('summary')).toBeFocused();
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
 
   await page.setViewportSize({ width: 667, height: 320 });
@@ -135,8 +139,10 @@ test('the first night leads by its hints to a purchase and the guest book, which
   await expect.poll(async () => (await saved(page))?.story.opened).toEqual(['book']);
   await expect(page.locator('.book-tab section').filter({ hasText: 'Студент' })).toContainText('Невідомих фактів: 3');
   await button(page, 'Меню').tap();
+  await page.locator('.night-panel details', { hasText: 'Тост із сиром' }).locator('summary').tap();
   await button(page, 'Прибрати: Тост із сиром').tap();
   await expect(button(page, 'Додати: Тост із сиром')).toBeVisible();
+  await page.locator('.night-panel details', { hasText: 'Яєчня' }).locator('summary').tap();
   await button(page, 'Прибрати: Яєчня').tap();
   await expect(button(page, 'Додати: Яєчня')).toBeVisible();
   await button(page, 'Перейти до ранку').tap();

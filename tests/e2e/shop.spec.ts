@@ -377,8 +377,10 @@ test('a decoration sold back pays half, once, and the till keeps it after a relo
   await expect(page.getByText('Спершу додай у меню страву не з цієї книги')).toBeVisible();
   await button(page, 'Декор').tap();
   await page.locator('.night-item-card', { hasText: 'Рослина' }).locator('summary').tap();
-  await button(page, 'Продати за 40 ₴: Рослина').tap();
+  await button(page, 'Продати за 40 ₴: Рослина').focus();
+  await page.keyboard.press('Enter');
   await expect(button(page, 'Купити: Рослина')).toBeVisible();
+  await expect(page.locator('.night-item-card', { hasText: 'Рослина' }).locator('summary')).toBeFocused();
   await expect(button(page, /^Продати .*Рослина$/)).toHaveCount(0);
   await expect(page.getByText('Продано обладнання сьогодні: +40 ₴')).toBeVisible();
   await expect(page.getByText('Каса: 940 ₴')).toBeVisible();

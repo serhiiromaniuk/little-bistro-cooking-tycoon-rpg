@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { items, PREP_TIP, type Item } from '../content/items';
 import { startLayout } from '../content/layout';
 import { findOperation } from '../content/operations';
@@ -63,16 +64,17 @@ export const ownedFirst = (list: readonly Item[], owned: readonly string[]) => [
 
 /** One thing to buy at night, or to sell once it is owned: the shop's equipment and the hall's decorations. */
 export function ItemRow({ item, data, cash, session, hinted }: Props & { item: Item }) {
+  const [open, setOpen] = useState(false);
   const owned = data.items.includes(item.id), locked = !!item.requires && !data.skills.includes(item.requires), figures = change(item, data.items, data.fitted, data.skills);
   const blocked = owned ? saleBlock(data, item.id) : null, back = money(resalePrice(item));
-  return <details className="item-card night-item-card">
-    <summary data-hinted={hinted === item.id || undefined}><Icon of="item" id={item.id} /><span><strong>{item.name}</strong> · {money(item.priceMinor)}{owned && ' · ✓ Куплено'}<br />{describe(item)}</span></summary>
+  return <details className="item-card night-item-card" onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary data-hinted={(hinted === item.id && !open && !owned) || undefined}><Icon of="item" id={item.id} /><span><strong>{item.name}</strong> · {money(item.priceMinor)}{owned && ' · ✓ Куплено'}<br />{describe(item)}</span></summary>
     <div className="item-details">
       <p>{item.requires ? `Потрібна навичка «${findSkill(item.requires)!.name}»` : 'Без умов'}{locked && ' · навичку ще не вивчено'}{!owned && cash < item.priceMinor && ` · бракує ${money(item.priceMinor - cash)}`}</p>
       {figures && <p>{figures}</p>}
       <p>Продаж: {back}</p>
-      {owned && session && <><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) session.sellItem(item.id); }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <p>{blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</p>}</>}
-      {session && <button disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) session.buyItem(item.id); }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>}
+      {owned && session && <><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.sellItem(item.id); } }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <p>{blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</p>}</>}
+      {session && <button data-hinted={(hinted === item.id && open && !owned) || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.buyItem(item.id); } }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>}
     </div>
   </details>;
 }
