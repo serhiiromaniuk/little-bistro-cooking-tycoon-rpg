@@ -285,7 +285,7 @@ p.prep-count { justify-content: center; }
 .hud-bottom .hero > button[data-called]::before { content: ''; position: absolute; left: calc(50% - 10px); bottom: calc(100% + 4px); border: 10px solid transparent; border-bottom: 0; border-top: 13px solid #6fe0ff; }
 .game-screen:has(.hint-card[data-lesson="open"]) .open-bistro { outline: 3px solid #6fe0ff; outline-offset: 2px; }
 
-.rotate-hint { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: #29343a; color: #fffaf0; text-align: center; font-weight: 700; }
+.rotate-hint { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: max(20px, var(--safe-top, env(safe-area-inset-top))) max(20px, var(--safe-right, env(safe-area-inset-right))) max(20px, var(--safe-bottom, env(safe-area-inset-bottom))) max(20px, var(--safe-left, env(safe-area-inset-left))); background: #29343a; color: #fffaf0; text-align: center; font-weight: 700; }
 
 .harness-start, .run-result { max-width: 44rem; margin: 0 auto; padding: .5rem max(.5rem, env(safe-area-inset-right)) 1rem max(.5rem, env(safe-area-inset-left)); }
 .harness-start h1, .run-result h1 { margin: 0 0 .4rem; font-size: 1.4rem; }

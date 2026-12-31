@@ -147,7 +147,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check ordinary daily advice for days 2–6 at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for conditional daily advice and remaining report variants at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for diagnostic report journeys at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for explanation cards, fullscreen note and rotation journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check rotation round trips at all four sizes and both text scales.
+  - [ ] [worker] Complete RL 6 for explanation card journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Complete RL 6 for fullscreen note journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
@@ -190,5 +192,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Diagnostic report accessibility and interrupted recording are checked in `tests/e2e/diagnostic-access.spec.ts`.
-- Next slice: explanation cards, fullscreen note and rotation journeys.
+- Rotation round trips are checked in `tests/e2e/rotation-access.spec.ts`.
+- Next: explanation cards and fullscreen note access journeys.
