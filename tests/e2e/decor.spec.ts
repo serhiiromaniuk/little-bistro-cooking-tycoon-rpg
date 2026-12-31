@@ -191,6 +191,18 @@ for (const hall of ['start', 'large'] as const) {
           expect(signs.strikes.length).toBeGreaterThan(0);
           expect(signs.lines).toHaveLength(state.menu.length);
           expect(signs.lines.every(line => / · \d+(?:\.\d+)? ₴$/.test(line))).toBe(true);
+          expect(signs.board).not.toBeNull();
+          const board = signs.board!;
+          expect(board.left).toBeGreaterThanOrEqual(0);
+          expect(board.top).toBeGreaterThanOrEqual(0);
+          expect(board.right).toBeLessThanOrEqual(viewport.width);
+          expect(board.bottom).toBeLessThanOrEqual(viewport.height);
+          for (const line of signs.lineBoxes) {
+            expect(line.left).toBeGreaterThanOrEqual(board.left);
+            expect(line.top).toBeGreaterThanOrEqual(board.top);
+            expect(line.right).toBeLessThanOrEqual(board.right);
+            expect(line.bottom).toBeLessThanOrEqual(board.bottom);
+          }
           for (const strike of signs.strikes) {
             const line = signs.lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom && strike.left >= box.left - 2 && strike.right <= box.right);
             expect(line).toBeDefined();
