@@ -39,7 +39,7 @@
   --heading: Kurale, Georgia, serif;
 }
 /* «Великий текст»: every size 1.2 times larger. */
-.game-screen[data-large-text] {
+.game-screen[data-large-text], .title-screen[data-large-text] {
   --text-scale: 1.2;
   --type-small: 15.6px;
   --type: 16.8px;

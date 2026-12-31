@@ -1,3 +1,4 @@
+import { Button } from './parts';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { offline } from '../platform/offline';
 
@@ -20,6 +21,6 @@ export function UpdateNote({ save }: { save?: () => Promise<boolean> }) {
   };
   return <div className="update-note" role="status">
     <p>{state === 'failed' ? 'Оновити не вдалося. Гра працює, як раніше.' : 'Є нова версія гри'}</p>
-    <button type="button" onClick={apply}>Оновити гру</button>
+    <Button onClick={apply}>Оновити гру</Button>
   </div>;
 }

@@ -205,6 +205,7 @@ function GameScreen({ session, fullscreen, minute, leave, finish }: Game & { min
 }
 
 export function App() {
+  const titleGraphics = useSyncExternalStore(graphics.subscribe, graphics.get);
   const [screen, dispatch] = useReducer(screenReducer, 'title');
   const [report, setReport] = useState<RunReport>();
   const [slot, setSlot] = useState<Slot>();
@@ -303,7 +304,7 @@ export function App() {
   const bistro = slot?.kind === 'saved' || slot?.kind === 'mixed' ? slot.snapshot.state.bistro.name : DEFAULT_BISTRO_NAME;
   if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart name={bistro} slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />;
   return (
-    <main className="title-screen">
+    <main className="title-screen" data-large-text={titleGraphics.largeText || undefined}>
       <div className="title-card">
         <img className="title-picture" src={titlePicture} width="1150" height="998" alt="Лев і Міра біля свого бістро" />
         <div className="title-words">

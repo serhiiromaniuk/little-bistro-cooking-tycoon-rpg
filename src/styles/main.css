@@ -538,3 +538,17 @@ button:hover { background: #6f402e; }
 .run-result { background: #f4ead8; color: #3e3028; border: 1px solid #a38e73; border-radius: .5rem; }
 .report-paper .history-chart text { fill: #3e3028; }
 .report-paper .history-picked { fill: #e1cfb4; }
+
+/* Title and recovery use the same paper, type and controls as the other screens. */
+.title-words { color: var(--ink); font-size: var(--type); line-height: 1.4; }
+.title-card h1 { font-family: var(--heading); font-size: clamp(2rem, 5vw, 4rem); line-height: 1.1; }
+.title-screen[data-large-text] .title-card h1 { font-size: clamp(2.4rem, 6vw, 4.8rem); }
+.title-words .ui-button, .save-error-actions .ui-button { min-width: 44px; max-width: 100%; padding: .5rem .75rem; }
+.title-words .ui-button:not([data-tone="main"]) { background: var(--cream); color: var(--ink); border-color: #855038; }
+.title-words .ui-button:focus-visible { outline-color: #855038; }
+.title-words .copy-actions button { flex: 0 1 auto; }
+.title-words .data-note, .title-words .offline-note, .title-words .update-note { font-size: var(--type-small); }
+.offline-note, .update-note { overflow-wrap: anywhere; }
+.save-error-overlay { color: var(--ink); background: var(--paper); }
+.save-error-overlay h2 { font-family: var(--heading); }
+.save-error-overlay .save-error-actions { margin: .75rem auto; }
