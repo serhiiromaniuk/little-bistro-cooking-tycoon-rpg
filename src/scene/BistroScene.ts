@@ -204,6 +204,8 @@ const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
 const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 46, y: y - 137 }; })();
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
+/** A single-line board fits farther right, clear of the first table. */
+const boardShift = (count: number) => count === 1 ? 40 : 0;
 /** The availability display uses a 40 × 40 picture with its foot at (20, 34). */
 const AUTO_BOARD = { left: BOARD.x - 37, top: BOARD.y + 2, right: BOARD.x + 3, bottom: BOARD.y + 42 };
 
@@ -705,6 +707,7 @@ export class BistroScene extends Phaser.Scene {
           name: screen(name),
           board: board && screen(board),
           automatic: this.props.has('auto-stop-list') ? screen(bounds(silhouette(this.props.get('auto-stop-list')!))) : null,
+          obstacles: Object.fromEntries(['entrance', 'table-1', 'table-7'].map(id => [id, screen(bounds(silhouette(this.station(id))))])),
           lines: this.boardLabels.filter(label => label.visible).map(label => label.text),
           strikes: this.boardStrikes.map(screen),
           lineBoxes: this.boardLabels.filter(label => label.visible).map(label => screen(label.getBounds())),
@@ -1484,7 +1487,7 @@ export class BistroScene extends Phaser.Scene {
       if (owned.includes(item)) wanted.set(item, { x: fridge.x + dx, y: fridge.y - 60, frame: item, depth: fridge.depth + 0.1 });
     }
     if (owned.includes('auto-stop-list')) {
-      wanted.set('auto-stop-list', { x: BOARD.x - 17, y: BOARD.y + 36, frame: 'auto-stop-list', depth: SIGN_DEPTH + 0.1 });
+      wanted.set('auto-stop-list', { x: BOARD.x + boardShift(this.session.board().menu.length) - 17, y: BOARD.y + 36, frame: 'auto-stop-list', depth: SIGN_DEPTH + 0.1 });
     }
     if (owned.includes('e-queue')) {
       const desk = this.station('cash-desk');
@@ -1672,8 +1675,10 @@ export class BistroScene extends Phaser.Scene {
     const { name } = this.session.bistro();
     if (this.nameSign.text !== name) this.nameSign.setText(name);
     const board = this.session.board();
+    const shift = boardShift(board.menu.length);
     this.boardLabels.forEach((label, i) => {
       const id = board.menu[i];
+      label.setX(BOARD.x + shift + SIGN_EDGE);
       const line = board.owned && id ? `${this.session.dishName(id)} · ${board.prices[id]! / 100} ₴` : '';
       if (label.text !== line) label.setText(line);
       label.setVisible(!!line);
@@ -1686,7 +1691,7 @@ export class BistroScene extends Phaser.Scene {
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
     const height = 18 + BOARD_LINE * board.menu.length;
-    this.boardPanel(board.owned ? { left: BOARD.x, top: BOARD.y, width, height } : null);
+    this.boardPanel(board.owned ? { left: BOARD.x + shift, top: BOARD.y, width, height } : null);
     this.boardInk.clear().lineStyle(2, 0xff7768);
     this.boardStrikes = [];
     if (board.owned) board.menu.forEach((id, i) => {
@@ -1701,7 +1706,7 @@ export class BistroScene extends Phaser.Scene {
     this.signBoxes = {
       name: { left, top, right: left + plate.width, bottom: top + plate.height },
       // The availability display hangs beside the board.
-      board: board.owned ? { left: this.session.equipment().includes('auto-stop-list') ? AUTO_BOARD.left : BOARD.x, top: BOARD.y, right: BOARD.x + width, bottom: Math.max(BOARD.y + height, this.session.equipment().includes('auto-stop-list') ? AUTO_BOARD.bottom : BOARD.y) } : null,
+      board: board.owned ? { left: this.session.equipment().includes('auto-stop-list') ? AUTO_BOARD.left + shift : BOARD.x + shift, top: BOARD.y, right: BOARD.x + shift + width, bottom: Math.max(BOARD.y + height, this.session.equipment().includes('auto-stop-list') ? AUTO_BOARD.bottom : BOARD.y) } : null,
     };
   }
   /** Draws the bar of a guest, `null` for one who is on the way out. Returns how far over the head it goes, or null if it is hidden. */

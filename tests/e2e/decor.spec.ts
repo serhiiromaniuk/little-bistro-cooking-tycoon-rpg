@@ -192,7 +192,7 @@ for (const hall of ['start', 'large'] as const) {
           expect(signs.lines).toHaveLength(state.menu.length);
           expect(signs.lines.every(line => / · \d+(?:\.\d+)? ₴$/.test(line))).toBe(true);
           for (const strike of signs.strikes) {
-            const line = signs.lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom);
+            const line = signs.lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom && strike.left >= box.left - 2 && strike.right <= box.right);
             expect(line).toBeDefined();
             expect(strike.right).toBeLessThan(line!.right - 4);
           }
@@ -236,3 +236,40 @@ test('the automatic display stays inside the board bounds with a short menu', as
   expect(board!.right).toBeGreaterThanOrEqual(automatic!.right);
   expect(board!.bottom).toBeGreaterThanOrEqual(automatic!.bottom);
 });
+
+
+for (const hall of ['start', 'large'] as const) {
+  for (const terrace of [false, true]) {
+    for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
+      for (const automatic of [false, true]) {
+        test(`the one-dish board clears the entrance and tables, ${hall}, terrace ${terrace}, ${viewport.width}, automatic ${automatic}`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+          const state = fullBoard(hall);
+          state.built = state.built.filter(id => id !== 'terrace');
+          if (terrace) state.built.push('terrace');
+          state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+          state.menu = state.menu.slice(0, 1);
+          state.batches = state.batches.filter(batch => !batch.emergency);
+          state.stopList = [...state.menu];
+          if (automatic) state.items.push('auto-stop-list');
+          await page.goto('/?renderer=canvas');
+          await seedSave(page, state);
+          await page.reload();
+          await resume(page);
+          await button(page, 'Зрозуміло').tap();
+          await button(page, 'Огляд').tap();
+          await cameraSettled(page);
+          const { board, obstacles, name, lines } = await page.evaluate(() => window.__bistro!.signs!());
+          expect(lines).toHaveLength(1);
+          expect(board).not.toBeNull();
+          for (const [id, box] of Object.entries({ ...obstacles, name })) {
+            expect(board!.bottom <= box.top || board!.top >= box.bottom || board!.right <= box.left || board!.left >= box.right, id).toBe(true);
+          }
+          if (hall === 'large' && terrace && viewport.width === 844 && automatic)
+            await page.screenshot({ path: test.info().outputPath('short-board.png') });
+        });
+      }
+    }
+  }
+}

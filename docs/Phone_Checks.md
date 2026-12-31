@@ -365,3 +365,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Full menu, strikeouts and automatic availability: real-phone visual check pending.
 
 - Automatic display placement with a short menu: real-phone visual check pending.
+
+- One-dish menu board and automatic display separation: real-phone visual check pending.
