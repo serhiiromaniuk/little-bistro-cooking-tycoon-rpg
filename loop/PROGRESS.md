@@ -132,7 +132,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d).
   - [x] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles.
   - [x] [worker] Bring pause, graphics settings, comics, explanation cards and rotation into the same design in src/ui/{PauseOverlay,Comic,RotateHint,FullscreenNote}.tsx and their styles.
-  - [ ] [worker] Cover pause, graphics, comic, explanation and fullscreen layouts at both text sizes and the smallest landscape, including picture and text fit, viewport safe edges and a portrait round trip.
+  - [x] [worker] Cover pause, graphics, comic, explanation and fullscreen layouts at both text sizes and the smallest landscape, including picture and text fit, viewport safe edges and a portrait round trip.
   - [ ] [worker] Complete RL 6 across the finished screens. Extend tests/e2e/late-game.spec.ts and the existing screen journeys to check contrast, labels, Ukrainian text, tap areas, clipping, keyboard order and focus return at all four sizes and both text scales. Include opened cards, errors, hints and safe edges. Fix failures in src/ui and src/styles. Done when the checks pass in Chromium and WebKit and the 844×390 pictures show the main actions and every section.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
@@ -174,6 +174,7 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Pause, comics, hints and notices use paper surfaces; replay focus and rotation pass in both engines.
-- The remaining slice covers the full layout matrix; phone checks are pending.
-- `npm run check` stalled at Vitest startup in the baseline and final runs; focused browser tests and typecheck passed.
+- `pause-access.spec` covers pause, graphics, comics, the patience card, fullscreen note and rotate hint; passes in both engines. The note text was shortened to fit large text at 667×320.
+- `faults()` scrolls text into view before measuring, so assert `scrollHeight` too where a box must not scroll.
+- Next: the RL 6 slice, last under T50.
+- `npm run check` passes; Vitest takes about 7 minutes and looks stalled at startup meanwhile.

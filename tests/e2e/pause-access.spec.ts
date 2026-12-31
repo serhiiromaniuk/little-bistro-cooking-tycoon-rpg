@@ -58,9 +58,13 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
   });
 }
 
+import { step } from '../../src/core/clock';
+import { dispatch } from '../../src/core/commands';
+import { fullPatience } from '../../src/core/guests';
+import { createPauseController } from '../../src/core/pause';
 import { createGameState } from '../../src/core/state';
 import { strips } from '../../src/content/comics';
-import { explanations } from '../../src/content/story';
+import { explanations, lessons } from '../../src/content/story';
 import { seedSave } from './fixtures';
 import { faults } from './access-audit';
 
@@ -104,6 +108,15 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
             return labels.every((a, i) => a.left >= picture.left && a.right <= picture.right && a.top >= picture.top && a.bottom <= picture.bottom && labels.slice(i + 1).every(b => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top));
           });
           expect.soft(letteringFits, `${strip.title}, panel ${index + 1}: lettering`).toBe(true);
+          // The whole picture is loaded, undistorted, inside its place and inside the safe edges.
+          await expect(comic.locator('img')).toHaveJSProperty('naturalWidth', 960);
+          const pictureFits = await comic.evaluate((el, [width, height]) => {
+            const picture = el.querySelector('img')!.getBoundingClientRect(), place = el.querySelector('.comic-picture')!.getBoundingClientRect();
+            return picture.width > 200 && Math.abs(picture.width / picture.height - 10 / 7) < 0.02
+              && picture.left >= Math.max(20, place.left) - 1 && picture.top >= Math.max(20, place.top) - 1
+              && picture.right <= Math.min(width! - 20, place.right) + 1 && picture.bottom <= Math.min(height! - 20, place.bottom) + 1;
+          }, [width, height]);
+          expect.soft(pictureFits, `${strip.title}, panel ${index + 1}: picture`).toBe(true);
           if (strip.id === 'intro' && index === 1) await page.screenshot({ path: test.info().outputPath('comic-audit.png') });
           await comic.getByRole('button', { name: index === strip.panels.length - 1 ? 'Зрозуміло' : 'Далі' }).click();
         }
@@ -113,4 +126,61 @@ for (const [width, height] of [[844, 390], [667, 320]] as const) {
       await page.screenshot({ path: test.info().outputPath('pause-audit.png') });
     });
   }
+}
+
+for (const large of [false, true]) {
+  test(`explanation card and fullscreen note at 667×320 survive portrait, large text ${large}`, async ({ page }) => {
+    const landscape = { width: 667, height: 320 };
+    await page.setViewportSize(landscape);
+    await page.addInitScript(largeText => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined, configurable: true });
+      localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText, motion: 'reduce' }));
+    }, large);
+    await page.goto('/?renderer=canvas');
+    const state = createGameState(1);
+    const controller = createPauseController();
+    dispatch(state, controller, { type: 'OPEN_BISTRO' });
+    while (state.guests[0]?.phase !== 'ordering') step(state, controller);
+    const guest = state.guests[0]!;
+    guest.patience = fullPatience(guest.type, state.day) / 2;
+    state.story.learned = [...lessons.map(({ id }) => id), 'intro'];
+    await seedSave(page, state);
+    await page.reload();
+    await page.addStyleTag({ content: '.game-screen { --safe-top: 20px !important; --safe-right: 20px !important; --safe-bottom: 20px !important; --safe-left: 20px !important } .dev-panel { display: none }' });
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).click();
+    const pause = page.getByRole('dialog', { name: 'Пауза' });
+    const roundTrip = async () => {
+      await page.setViewportSize({ width: 320, height: 667 });
+      await expect(page.locator('.rotate-hint')).toBeVisible();
+      expect.soft(await faults(page.locator('.rotate-hint')), 'rotate hint').toEqual([]);
+      await page.setViewportSize(landscape);
+      await expect(page.locator('.rotate-hint')).toHaveCount(0);
+    };
+    await pause.getByRole('button', { name: 'Графіка' }).click();
+    await roundTrip();
+    await expect(pause.getByRole('combobox', { name: 'Чіткість' })).toBeVisible();
+    expect.soft(await faults(pause), 'graphics after portrait').toEqual([]);
+    await pause.getByRole('button', { name: 'Продовжити' }).click();
+    const note = page.locator('.fullscreen-note'), card = page.locator('[data-lesson="patience"]');
+    for (const when of ['before', 'after']) {
+      await expect(note).toBeVisible();
+      // Read at a glance: the whole note shows without scrolling.
+      expect.soft(await note.evaluate(el => el.scrollHeight - el.clientHeight), `fullscreen note ${when} portrait scrolls`).toBeLessThanOrEqual(0);
+      expect.soft(await faults(note), `fullscreen note ${when} portrait`).toEqual([]);
+      if (when === 'before') {
+        await roundTrip();
+        // Turning the phone pauses the shift.
+        if (await pause.isVisible()) await pause.getByRole('button', { name: 'Продовжити' }).click();
+      }
+    }
+    await page.screenshot({ path: test.info().outputPath('note.png') });
+    await note.getByRole('button', { name: 'Зрозуміло' }).click();
+    await expect(card).toBeVisible();
+    expect.soft(await faults(card), 'explanation card').toEqual([]);
+    await roundTrip();
+    if (await pause.isVisible()) await pause.getByRole('button', { name: 'Продовжити' }).click();
+    await expect(card).toBeVisible();
+    expect.soft(await faults(card), 'explanation card after portrait').toEqual([]);
+    await page.screenshot({ path: test.info().outputPath('card.png') });
+  });
 }

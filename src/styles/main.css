@@ -270,7 +270,7 @@ p.prep-count { justify-content: center; }
 }
 
 /* A narrow card in the free strip right of the room: it covers no station down to 667x320. */
-.fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .4rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.25; }
+.fullscreen-note { position: absolute; z-index: 2; top: calc(var(--safe-top) + 4rem); right: calc(var(--safe-right) + .5rem); width: 8.5rem; display: flex; flex-direction: column; gap: .25rem; padding: .5rem; border-radius: .6rem; background: #172126f2; color: #fffaf0; font-size: calc(.75rem * var(--text-scale, 1)); line-height: 1.25; }
 .fullscreen-note button { min-width: 0; min-height: 44px; padding: .3rem; }
 
 /* The hint: at most two lines and one button, in the line between the day and the buttons, so nothing scrolls. */
