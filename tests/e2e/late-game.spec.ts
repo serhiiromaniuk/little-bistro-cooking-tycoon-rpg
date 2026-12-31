@@ -226,7 +226,7 @@ for (const size of sizes) for (const large of [false, true]) test(`keyboard focu
   await page.screenshot({ path: test.info().outputPath('fitting-focus.png') });
 });
 
-for (const size of sizes) {
+for (const size of [...sizes, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
   for (const large of [false, true]) test(`late game night tabs and skill details fit at ${size.width}×${size.height}, large text ${large}`, async ({ page }) => {
     await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
     test.slow();
@@ -262,7 +262,9 @@ for (const size of sizes) {
     await check('search');
     expect(found).toEqual({});
   });
+}
 
+for (const size of sizes) {
   for (const help of ['loan', 'supplies'] as const) {
     test(`a short late night with the ${help} card fits at ${size.width}×${size.height}`, async ({ page }) => {
       test.slow();

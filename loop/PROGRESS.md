@@ -133,7 +133,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles.
   - [x] [worker] Bring pause, graphics settings, comics, explanation cards and rotation into the same design in src/ui/{PauseOverlay,Comic,RotateHint,FullscreenNote}.tsx and their styles.
   - [x] [worker] Cover pause, graphics, comic, explanation and fullscreen layouts at both text sizes and the smallest landscape, including picture and text fit, viewport safe edges and a portrait round trip.
-  - [ ] [worker] Complete RL 6 across the finished screens. Extend tests/e2e/late-game.spec.ts and the existing screen journeys to check contrast, labels, Ukrainian text, tap areas, clipping, keyboard order and focus return at all four sizes and both text scales. Include opened cards, errors, hints and safe edges. Fix failures in src/ui and src/styles. Done when the checks pass in Chromium and WebKit and the 844×390 pictures show the main actions and every section.
+  - [x] [worker] Check opened night sections and skill details for layout at all four landscape sizes and both text scales.
+  - [ ] [worker] Check night screens for contrast, accessible labels, Ukrainian text, safe edges and keyboard order and focus return at all four sizes and both text scales; include opened cards and hints, fix failures, and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Complete RL 6 for the other finished screens and their journeys: contrast, labels, Ukrainian text, tap areas, clipping, keyboard order, focus return, errors and safe edges at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
 
@@ -174,7 +176,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `pause-access.spec` covers pause, graphics, comics, the patience card, fullscreen note and rotate hint; passes in both engines. The note text was shortened to fit large text at 667×320.
-- `faults()` scrolls text into view before measuring, so assert `scrollHeight` too where a box must not scroll.
-- Next: the RL 6 slice, last under T50.
-- `npm run check` passes; Vitest takes about 7 minutes and looks stalled at startup meanwhile.
+- The late-game night layout audit now includes 926×428 and 915×412 at both text scales; it opens cards and checks all sections and skill details.
+- RL 6 still needs the remaining night accessibility checks and other screen journeys in the slices above.
