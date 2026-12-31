@@ -457,3 +457,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Patience explanation card: real-phone check pending; automated Chromium and WebKit layouts checked at four landscape sizes and both text scales.
 
 - Explanation cards: real-phone check pending; automated Chromium and WebKit journeys pass at four landscape sizes and both text scales.
+
+- Fullscreen note: real-phone readability, safe edges, touch and assistive technology remain unchecked.

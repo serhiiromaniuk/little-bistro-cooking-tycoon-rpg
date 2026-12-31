@@ -150,7 +150,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check rotation round trips at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for the patience explanation card journey at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for the remaining explanation card journeys at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for fullscreen note journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check the fullscreen note in the morning and daytime Bistro at all four sizes and both text scales.
+  - [ ] [worker] Complete RL 6 for fullscreen note journeys in evening and night, including focus return after dismissal, at all four sizes and both text scales.
+  - [ ] [worker] Check fullscreen and orientation-lock refusal variants and standalone mode at all four sizes and both text scales.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
@@ -193,5 +195,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Every explanation card has a journey (`tests/e2e/explanation-journeys.spec.ts`, patience in `explanation-access.spec.ts`); dismissing one by keyboard now returns focus to the chosen hero.
-- `faults()` scrolls the lists around the element it checks. To screenshot or measure the top line without the harness, override the `.dev-panel` margin on `.toasts`: hiding the panel keeps its 48 px, and removing the node breaks React.
+- Fullscreen note morning and daytime Bistro checks: `tests/e2e/fullscreen-note-access.spec.ts`; 844×390 pictures inspected in both engines.
+- The remaining fullscreen note journeys are sliced immediately below the completed check.
