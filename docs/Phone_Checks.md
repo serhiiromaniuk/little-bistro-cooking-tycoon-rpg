@@ -361,3 +361,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Menu strikeouts and prices: real-phone visual check pending.
 
 - Long bistro name and menu separation: real-phone visual check pending.
+
+- Full menu, strikeouts and automatic availability: real-phone visual check pending.

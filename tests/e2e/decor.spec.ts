@@ -164,34 +164,45 @@ for (const hall of ['start', 'large'] as const) {
   }
 }
 
-for (const automatic of [false, true]) {
-  test(`unavailable dishes keep their prices clear of ${automatic ? 'automatic' : 'manual'} strikeouts`, async ({ page }) => {
-    await page.setViewportSize({ width: 844, height: 390 });
-    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
-    const state = fullBoard('large');
-    if (automatic) {
-      state.items.push('auto-stop-list');
-      state.batches.forEach(batch => { batch.count = 0; });
-      state.preps = [];
-    } else state.stopList = [...state.menu];
-    await page.goto('/?renderer=canvas');
-    await seedSave(page, state);
-    await page.reload();
-    await resume(page);
-    await button(page, 'Зрозуміло').tap();
-    await button(page, 'Огляд').tap();
-    await cameraSettled(page);
-    const signs = await page.evaluate(() => window.__bistro!.signs!());
-    expect(signs.strikes.length).toBeGreaterThan(0);
-    expect(signs.lines).toHaveLength(state.menu.length);
-    for (const strike of signs.strikes) {
-      const line = signs.lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom);
-      expect(line).toBeDefined();
-      expect(strike.right).toBeLessThan(line!.right - 4);
+for (const hall of ['start', 'large'] as const) {
+  for (const terrace of [false, true]) {
+    for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
+      for (const automatic of [false, true]) {
+        test(`unavailable prices and ${automatic ? 'automatic' : 'manual'} strikeouts, ${hall} hall, terrace ${terrace}, ${viewport.width}`, async ({ page }) => {
+          await page.setViewportSize(viewport);
+          await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+          const state = fullBoard(hall);
+          state.built = state.built.filter(id => id !== 'terrace');
+          if (terrace) state.built.push('terrace');
+          state.tableWares = Object.fromEntries(Object.keys(roomOf(state).layout.guestCells.seats).map(id => [id, null]));
+          if (automatic) {
+            state.items.push('auto-stop-list');
+            state.batches.forEach(batch => { batch.count = 0; });
+            state.preps = [];
+          } else state.stopList = [...state.menu];
+          await page.goto('/?renderer=canvas');
+          await seedSave(page, state);
+          await page.reload();
+          await resume(page);
+          await button(page, 'Зрозуміло').tap();
+          await button(page, 'Огляд').tap();
+          await cameraSettled(page);
+          const signs = await page.evaluate(() => window.__bistro!.signs!());
+          expect(signs.strikes.length).toBeGreaterThan(0);
+          expect(signs.lines).toHaveLength(state.menu.length);
+          expect(signs.lines.every(line => / · \d+(?:\.\d+)? ₴$/.test(line))).toBe(true);
+          for (const strike of signs.strikes) {
+            const line = signs.lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom);
+            expect(line).toBeDefined();
+            expect(strike.right).toBeLessThan(line!.right - 4);
+          }
+          if (automatic) {
+            expect(await page.evaluate(() => window.__bistro!.decorProp!('auto-stop-list'))).not.toBeNull();
+            if (hall === 'large' && terrace && viewport.width === 844)
+              await page.screenshot({ path: test.info().outputPath('automatic-strikes.png') });
+          }
+        });
+      }
     }
-    if (automatic) {
-      expect(await page.evaluate(() => window.__bistro!.decorProp!('auto-stop-list'))).not.toBeNull();
-      await page.screenshot({ path: test.info().outputPath('automatic-strikes.png') });
-    }
-  });
+  }
 }
