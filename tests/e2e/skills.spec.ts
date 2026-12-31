@@ -26,7 +26,7 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
-for (const width of [667, 844]) for (const large of [false, true]) test(`the stock hint follows its ingredient with another in the basket at ${width}, large text ${large}`, async ({ page }) => {
+for (const width of [667, 844]) for (const large of [false, true]) for (const keyboard of [false, true]) test(`the stock hint follows its ingredient with another in the basket at ${width}, large text ${large}, keyboard ${keyboard}`, async ({ page }) => {
   await page.setViewportSize({ width, height: width === 667 ? 320 : 390 });
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -50,9 +50,17 @@ for (const width of [667, 844]) for (const large of [false, true]) test(`the sto
   const plus = page.locator('.night-stock-card button[data-hinted]');
   await expect(outlined).toHaveCount(1);
   await expect(plus).toBeVisible();
-  await plus.tap();
+  if (keyboard) {
+    await plus.focus();
+    await page.keyboard.press('Enter');
+  } else await plus.tap();
   await expect(outlined).toHaveText('Купити запаси');
-  await outlined.focus();
+  if (keyboard) await expect(outlined).toBeFocused();
+  const [action, body] = await Promise.all([outlined.boundingBox(), page.locator('.night-body').boundingBox()]);
+  expect(action!.y).toBeGreaterThanOrEqual(body!.y - 1);
+  expect(action!.y + action!.height).toBeLessThanOrEqual(body!.y + body!.height + 1);
+  await page.screenshot({ path: test.info().outputPath('stock-purchase-hint.png') });
+  if (!keyboard) await outlined.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Запаси та кошик' })).toBeFocused();
   await expect.poll(async () => (await saved(page))?.story.learned).toContain('stock');

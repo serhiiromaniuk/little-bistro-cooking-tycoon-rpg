@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { dishes, findDish } from '../content/dishes';
 import { variants } from '../content/variants';
 import { ingredients, type IngredientId } from '../content/ingredients';
@@ -44,6 +44,8 @@ function Suppliers({ quotes, chosen, filled, pending, choose }: { quotes: Quote[
 
 export function StockTab({ data, cash, session, hinted }: { data: NightData; cash: number; session: Session; hinted: string | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  const purchase = useRef<HTMLButtonElement>(null);
+  const followHint = useRef<'pointer' | 'keyboard' | null>(null);
   const [openCards, setOpenCards] = useState<Set<string>>(() => new Set());
   const bulk = data.skills.includes('D07');
   const dishOf = useDishOf();
@@ -55,6 +57,14 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
   const ordering = { day: data.day, skills: data.skills, cashMinor: cash };
   const quotes = suppliers.map(({ id }) => quoteFor(id, data.basket, ordering));
   const quote = quotes[suppliers.indexOf(supplier)]!;
+  useEffect(() => {
+    if (followHint.current && !data.pending && data.basket.some(line => line.ingredientId === hinted && line.count > 0)) {
+      const keyboard = followHint.current === 'keyboard';
+      followHint.current = null;
+      purchase.current?.scrollIntoView({ block: 'nearest' });
+      if (keyboard && !purchase.current?.disabled) purchase.current?.focus();
+    }
+  }, [data.basket, data.pending, hinted]);
   const total = quote.totalMinor;
   const saved = quote.lines.reduce((sum, line) => sum + line.count * listPrice(supplier.id, line.ingredientId), 0) - total;
   // What is on its last day tonight is gone by morning, so tomorrow cannot count on it.
@@ -112,12 +122,12 @@ export function StockTab({ data, cash, session, hinted }: { data: NightData; cas
       }}><summary data-hinted={(hinted === i.id && !count && !openCards.has(i.id)) || undefined}><Icon of="ingredient" id={i.id} /><span><strong>{i.name}</strong>: {stock}{free > 0 && <> (з них аварійних: {free})</>}{coming > 0 && <> (у дорозі: {coming})</>} · {!sold ? <em>тут не продають</em> : <>
           {money(price)} / шт.{price < list ? <strong> замість {money(list)}</strong> : bulk && <small> · від {BULK_COUNT} шт. {money(supplierPrice(supplier.id, i.id, BULK_COUNT, data.skills))}</small>}{list !== i.unitCostMinor && <small> · на ринку {money(i.unitCostMinor)}</small>}
         </>} · Кошик: {count}</span></summary><div className="item-details"><small className="stock-dates">{dates(own).map(([day, units]) => day > data.day ? <span key={day}>{units} шт. до Дня {day} · </span> : <strong key={day}>⚠ {units} шт. викинуть до ранку · </strong>)}{until === null ? 'Не псується' : sold && <>нове — до Дня {until}</>}</small>
-        <div className="basket-controls"><button aria-label={`Менше: ${i.name}`} disabled={data.pending || !count} onClick={() => session.changeBasket(i.id, -1)}>−</button><span>{count}</span><button aria-label={`Більше: ${i.name}`} data-hinted={(hinted === i.id && !count && openCards.has(i.id)) || undefined} disabled={data.pending || !sold || count >= MAX_LINE_COUNT} onClick={() => session.changeBasket(i.id, 1)}>+</button></div></div></details>;
+        <div className="basket-controls"><button aria-label={`Менше: ${i.name}`} disabled={data.pending || !count} onClick={() => session.changeBasket(i.id, -1)}>−</button><span>{count}</span><button aria-label={`Більше: ${i.name}`} data-hinted={(hinted === i.id && !count && openCards.has(i.id)) || undefined} disabled={data.pending || !sold || count >= MAX_LINE_COUNT} onClick={event => { if (hinted === i.id && !count) followHint.current = event.detail === 0 ? 'keyboard' : 'pointer'; session.changeBasket(i.id, 1); }}>+</button></div></div></details>;
     })}
     <h3>Порції з наявних запасів</h3>{expiring.length > 0 && <p>Без того, що викинуть до ранку.</p>}{arriving && <p>Разом із тим, що привезуть уранці.</p>}{known.map(d => <p className="portions" key={d.id}><Icon of="dish" id={d.id} />{d.name}: {Math.min(...d.ingredients.map(id => Math.floor(tomorrow.filter(b => b.ingredientId === id).reduce((sum, b) => sum + b.count, 0) / d.ingredients.filter(other => other === id).length)))} порц.</p>)}
     {supplier.minOrderMinor > 0 && <p role="status">Мінімальне замовлення: {money(supplier.minOrderMinor)}{quote.shortMinor > 0 ? <strong> · бракує ще {money(quote.shortMinor)}</strong> : ' · набрано'}{bulk && ' (рахується без знижки)'}</p>}
     {quote.notSold.length > 0 && <p className="stock-warning" role="status">{supplier.name} не продає: {quote.notSold.map(nameOf).join(', ')}. Прибери це з кошика або обери іншого постачальника.</p>}
-    <p>Кошик: {money(total)}{saved > 0 && <strong> · Знижка: {money(saved)}</strong>} · {total > cash ? <strong>Не вистачає {money(total - cash)}</strong> : <>Залишиться: {money(cash - total)}</>}</p><button data-hinted={(hinted !== null && data.basket.some(line => line.ingredientId === hinted && line.count > 0)) || undefined} disabled={data.pending || quote.rejection !== null} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) heading.current?.focus(); session.purchaseBasket(); } }}>Купити запаси</button>
+    <p>Кошик: {money(total)}{saved > 0 && <strong> · Знижка: {money(saved)}</strong>} · {total > cash ? <strong>Не вистачає {money(total - cash)}</strong> : <>Залишиться: {money(cash - total)}</>}</p><button ref={purchase} data-hinted={(hinted !== null && data.basket.some(line => line.ingredientId === hinted && line.count > 0)) || undefined} disabled={data.pending || quote.rejection !== null} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) heading.current?.focus(); session.purchaseBasket(); } }}>Купити запаси</button>
   </div>;
 }
 
