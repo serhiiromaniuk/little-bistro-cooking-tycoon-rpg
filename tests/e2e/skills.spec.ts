@@ -347,9 +347,10 @@ test('the week report survives a reload, its choice opens the shop and the game 
 });
 
 // The narrowest and the widest phone: the others lie between them.
-for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) for (const side of ['left', 'right'] as const) {
-  test(`skill map ${size.width} remains readable and operable at minimum zoom with ${side} inset`, async ({ page }) => {
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) for (const side of ['left', 'right'] as const) for (const large of [false, true]) {
+  test(`skill map ${size.width} remains readable and operable at minimum zoom with ${side} inset, large text ${large}`, async ({ page }) => {
     await page.setViewportSize(size);
+    await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
     await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
     const state = createGameState(0);
     Object.assign(state, { day: 2, phase: 'night', skills: ['D03'] });
@@ -371,7 +372,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 926, height: 428 }]) f
       await node.scrollIntoViewIfNeeded();
       const metrics = await node.evaluate(el => {
         const rect = el.getBoundingClientRect();
-        const label = el.querySelector('span')!;
+        const label = el.querySelector('span:last-child')!;
         return { width: rect.width, height: rect.height, labelWidth: label.scrollWidth, labelClient: label.clientWidth,
           labelHeight: label.scrollHeight, nodeHeight: el.clientHeight };
       });

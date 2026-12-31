@@ -408,3 +408,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Construction fitting cards: real-phone behavior remains unchecked.
 
 - Guided stock purchase visibility and focus: real-phone behavior remains unchecked.
+
+- Skill map at minimum zoom and large text: real-phone visibility remains unchecked.
