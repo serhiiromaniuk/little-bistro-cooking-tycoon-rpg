@@ -96,6 +96,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
 - [ ] T48 People and objects that move (RL (c)), 3 turns after T63 plus one for WebKit. All 28 guest looks have clips.
 
   - [x] [worker] Keep the full-capacity notice clear of table 1.
+  - [x] [worker] Keep prices clear of unavailable-dish strikeouts on the menu board.
   - [ ] [worker] Fit the name and full menu around the doorway in src/scene/BistroScene.ts. In decor.spec.ts the 24-letter sign covers the first prices and a full board hides the door and table 7. Keep every price and strikeout visible, including the auto-stop display. Done when decor.spec.ts checks separation in both halls at 667×320 and 844×390, with and without the terrace, and the full board stays on the building.
   - [ ] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts. In figures.spec.ts the payer stands over the number and the dish and patience tags hide Mira. Check the real approach and departure as well as the seeded queue. Done when figures and room-signals prove the marks clear faces and numbers in the two halls, without changing seats or routes, and the 844×390 pictures show who pays.
 
@@ -146,4 +147,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Table 1 is an obstacle for the full notice; the board and name still need their layout fixed.
+- Strikeouts now stop before prices; the full board and name still overlap the room.

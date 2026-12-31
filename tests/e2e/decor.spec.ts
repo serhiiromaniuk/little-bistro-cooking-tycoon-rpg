@@ -144,3 +144,35 @@ for (const hall of ['start', 'large'] as const) {
     await page.screenshot({ path: test.info().outputPath(`board-${hall}.png`) });
   });
 }
+
+for (const automatic of [false, true]) {
+  test(`unavailable dishes keep their prices clear of ${automatic ? 'automatic' : 'manual'} strikeouts`, async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+    const state = fullBoard('large');
+    if (automatic) {
+      state.items.push('auto-stop-list');
+      state.batches.forEach(batch => { batch.count = 0; });
+      state.preps = [];
+    } else state.stopList = [...state.menu];
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await resume(page);
+    await button(page, 'Зрозуміло').tap();
+    await button(page, 'Огляд').tap();
+    await cameraSettled(page);
+    const signs = await page.evaluate(() => window.__bistro!.signs!());
+    expect(signs.strikes.length).toBeGreaterThan(0);
+    expect(signs.lines).toHaveLength(state.menu.length);
+    for (const strike of signs.strikes) {
+      const line = signs.lineBoxes.find(box => strike.top >= box.top && strike.bottom <= box.bottom);
+      expect(line).toBeDefined();
+      expect(strike.right).toBeLessThan(line!.right - 4);
+    }
+    if (automatic) {
+      expect(await page.evaluate(() => window.__bistro!.decorProp!('auto-stop-list'))).not.toBeNull();
+      await page.screenshot({ path: test.info().outputPath('automatic-strikes.png') });
+    }
+  });
+}

@@ -244,6 +244,7 @@ export class BistroScene extends Phaser.Scene {
   /** The line through a dish that is off the menu for now. */
   private boardInk!: Phaser.GameObjects.Graphics;
   private boardLabels: Phaser.GameObjects.Text[] = [];
+  private boardStrikes: Box[] = [];
   /** Where the board and the name sign are, in units of the world, once they are up. */
   private signBoxes: { board: Box | null; name: Box } | undefined;
   /** The containers' list, while there is one. */
@@ -704,6 +705,8 @@ export class BistroScene extends Phaser.Scene {
           name: screen(name),
           board: board && screen(board),
           lines: this.boardLabels.filter(label => label.visible).map(label => label.text),
+          strikes: this.boardStrikes.map(screen),
+          lineBoxes: this.boardLabels.filter(label => label.visible).map(label => screen(label.getBounds())),
           boxes: this.containerRows.filter(({ box }) => box.visible).map(({ cell }) => screen(cell)),
         };
       };
@@ -1682,9 +1685,15 @@ export class BistroScene extends Phaser.Scene {
     const height = 18 + BOARD_LINE * board.menu.length;
     this.boardPanel(board.owned ? { left: BOARD.x, top: BOARD.y, width, height } : null);
     this.boardInk.clear().lineStyle(2, 0xff7768);
+    this.boardStrikes = [];
     if (board.owned) board.menu.forEach((id, i) => {
       const label = this.boardLabels[i]!, y = label.y + label.height / 2;
-      if (board.stopList.includes(id)) this.boardInk.lineBetween(label.x - 1, y, label.x + label.width + 1, y);
+      if (board.stopList.includes(id)) {
+        // Leave the price readable even when the dish cannot be ordered.
+        const right = label.x + label.context.measureText(this.session.dishName(id)).width;
+        this.boardInk.lineBetween(label.x - 1, y, right, y);
+        this.boardStrikes.push({ left: label.x - 1, top: y - 1, right, bottom: y + 1 });
+      }
     });
     this.signBoxes = {
       name: { left, top, right: left + plate.width, bottom: top + plate.height },

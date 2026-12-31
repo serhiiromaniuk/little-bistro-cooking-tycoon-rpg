@@ -357,3 +357,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Staff and shift cards: check touch, readability and focus on a real phone (pending).
 
 - Full-capacity notice and table 1: check separation on both phones; desktop browser only.
+
+- Menu strikeouts and prices: real-phone visual check pending.
