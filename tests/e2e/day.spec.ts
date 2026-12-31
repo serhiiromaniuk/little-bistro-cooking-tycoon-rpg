@@ -91,6 +91,7 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   await held(page);
   // One paid student: quality 80, speed 100, hospitality 70, atmosphere 50, price 80, reliability 100
   // make 81, and 0.75 * 65 + 0.25 * 81 = 69 is 3.8 stars.
+  await page.locator('.report-details summary').tap();
   const rating = page.getByText('Було 3,6 ★ → стало 3,8 ★ · відгуків: 1');
   await expect(rating).toBeVisible();
   await expect(page.getByText('Швидкість · похвала ×1.')).toBeVisible();
@@ -100,6 +101,7 @@ test('closing, durable report and night, and the first new morning', async ({ pa
   await page.setViewportSize({ width: 667, height: 320 });
   await resumeSaved(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  await page.locator('.report-details summary').tap();
   await expect(rating).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('day-report.png') });
   expect(await page.locator('.strategy-screen').evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);

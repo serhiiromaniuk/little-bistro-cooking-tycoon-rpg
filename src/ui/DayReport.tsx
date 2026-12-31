@@ -83,14 +83,15 @@ export function DayReport({ name, seed, items, finished = [], report, days, week
   const best = Object.entries(report.tally.served).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const losses = Object.entries(report.tally.lost) as [LossReason, number][];
   return <section className="strategy-screen" aria-labelledby="day-title">
-    <div className="strategy-content">
+    <div className="strategy-content report-paper">
       <p className="report-bistro">{name}</p>
       <h2 id="day-title" tabIndex={-1}>Вечір · День {report.day}</h2>
       <UpdateNote save={save} />
-      {report.critic && <Column column={report.critic} />}
-      <DistrictBulletin seed={seed} items={items} finished={finished} day={report.day + 1} />
-      {scene && <StoryLines sceneId={scene} />}
-      {week && <Week week={week} />}
+      <div className="report-summary" aria-label="Підсумок дня">
+        <div><span>Результат</span><strong>{money(report.resultMinor)}</strong></div>
+        <div><span>Гості · обслуговано / прийшло</span><strong>{report.tally.paid} / {report.tally.arrived}</strong></div>
+        <div><span>Рейтинг</span><strong>{starsText(report.reputation)}</strong></div>
+      </div>
       {advice && <section className="report-advice" aria-labelledby="advice-title">
         <h3 id="advice-title">{advice.title}</h3>
         <p>{advice.text}</p>
@@ -99,6 +100,13 @@ export function DayReport({ name, seed, items, finished = [], report, days, week
           {label}{note && <small>{note}</small>}
         </button>)}</div>
       </section>}
+      {!advice && <section className="report-advice"><h3>Порада</h3><p>Переглянь підсумок перед наступним днем.</p></section>}
+      <details className="report-details">
+        <summary>Докладніше</summary>
+      {report.critic && <Column column={report.critic} />}
+      <DistrictBulletin seed={seed} items={items} finished={finished} day={report.day + 1} />
+      {scene && <StoryLines sceneId={scene} />}
+      {week && <Week week={week} />}
       <div className="report-rating">
         <h3>Рейтинг</h3>
         <p>Було {starsText(report.reputationBefore)} → стало {starsText(report.reputation)} · відгуків: {report.reviewCount}</p>
@@ -159,6 +167,7 @@ export function DayReport({ name, seed, items, finished = [], report, days, week
           {report.lastNight.loanMinor > 0 && <div><dt>Позика</dt><dd>{money(report.lastNight.loanMinor)}</dd></div>}
         </dl></div>
       </div>
+      </details>
       <button type="button" onClick={event => { if (event.detail <= 1) next(); }}>До ночі</button>
       {days && <HistoryReport days={days} />}
     </div>

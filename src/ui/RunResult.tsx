@@ -34,7 +34,7 @@ export function RunResult({ report, close }: { report: RunReport; close: () => v
       <li>Сховано разів: {report.hiddenCount} · кадрів у схованій сторінці: {report.hiddenDraws}</li>
     </ul>
     <div className="run-actions">
-      <button type="button" onClick={() => downloadJson(report, 'bistro-run.json')}>Export JSON</button>
+      <button type="button" onClick={() => downloadJson(report, 'bistro-run.json')}>Зберегти JSON</button>
       <button type="button" onClick={() => void copy()}>Копіювати JSON</button>
       <button type="button" onClick={close}>Новий запис</button>
     </div>

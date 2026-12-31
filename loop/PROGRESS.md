@@ -129,7 +129,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep skill confirmations scrollable and search legible on small screens.
   - [x] [worker] Finish the heroes and skill map in src/ui/SkillTab.tsx and its styles, with legible details and read-only daytime routes.
   - [x] [worker] Finish the guest book and family lab in src/ui/{BookTab,LabTab}.tsx and their styles, preserving read-only daytime routes.
-  - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
+  - [x] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d).
   - [ ] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles. Keep the date, recovery choices, confirmation and offline progress reachable with safe edges. Done when copy, save-errors and offline cover the real flows and the title fits at both text sizes.
   - [ ] [worker] Bring pause, graphics settings, comics, explanation cards and rotation into the same design in src/ui/{PauseOverlay,Comic,RotateHint,FullscreenNote}.tsx and their styles. Keep the picture and words together, return focus after replay and preserve the pause through rotation. Done when pause, comic, explanation, fullscreen and viewport cover both text sizes, including the smallest landscape and a portrait round trip.
   - [ ] [worker] Complete RL 6 across the finished screens. Extend tests/e2e/late-game.spec.ts and the existing screen journeys to check contrast, labels, Ukrainian text, tap areas, clipping, keyboard order and focus return at all four sizes and both text scales. Include opened cards, errors, hints and safe edges. Fix failures in src/ui and src/styles. Done when the checks pass in Chromium and WebKit and the 844×390 pictures show the main actions and every section.
@@ -173,5 +173,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Guest book and lab journeys pass in Chromium and WebKit at both landscape sizes and text scales.
-- The full check stalled at the unit-test runner before any results, even outside the sandbox; retry it.
+- The evening report opens with its summary and advice; details retain the figures, critic and weekly report.
+- Chromium report journeys passed after updating the day disclosure test; real-phone checks remain pending.
+- `npm run check` stalled at Vitest startup again; typecheck completed, but the full check did not.

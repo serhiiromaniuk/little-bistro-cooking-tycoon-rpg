@@ -131,6 +131,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
 
   // The report of Day 1.
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
+  await page.locator('.report-details summary').tap();
   const figure = (term: string) => page.locator('.report-grid dl > div', { has: page.locator('dt', { hasText: term }) }).locator('dd');
   await expect(figure('Виручка')).toHaveText('70 ₴');
   await expect(figure('Обслуговано')).toHaveText('1');

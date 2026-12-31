@@ -344,6 +344,7 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
     const report = page.locator('.strategy-screen');
     await expect(report.getByRole('heading', { name: 'Вечір · День 40' })).toBeVisible();
     await expect(page.locator('.fullscreen-note')).toBeVisible();
+    await report.locator('.report-details summary').tap();
     await expect(report.locator('.report-critic')).toContainText('Бабусина затишна мрія');
     await expect(report.locator('.report-helper').filter({ hasText: 'приготував страв: 8' })).toBeVisible();
     await expect(report.getByText('Зарплата', { exact: true }).first()).toBeVisible();

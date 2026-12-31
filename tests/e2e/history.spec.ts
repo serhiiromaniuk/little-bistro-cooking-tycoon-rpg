@@ -20,7 +20,8 @@ const past: DayRecord[] = Array.from({ length: 10 }, (_, index) => {
     tally: { ...emptyTally(), arrived: 8, paid: 6, lost: { queue: 2 }, served: { tea: 4, toast: 2 }, missing: { toast: 1 }, wasted: { burnt: 500 } }, reputation: 6500, reviewCount: 6 };
 });
 
-test('the last days open under «До ночі», for a week or for all that is kept', async ({ page }) => {
+for (const large of [false, true]) test(`the last days open under «До ночі», large text ${large}`, async ({ page }) => {
+  await page.addInitScript(value => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: value })), large);
   const state = createGameState(0);
   Object.assign(state, { day: 11, history: past, cashMinor, arrivals: [], story: { learned: [], opened: [], hints: false } });
   state.ledger.openingMinor = cashMinor;
@@ -37,6 +38,17 @@ test('the last days open under «До ночі», for a week or for all that is 
   await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
   await page.getByRole('button', { name: 'Зрозуміло' }).tap();
+
+  await expect(page.locator('.report-summary')).toContainText('Результат');
+  await expect(page.locator('.report-summary')).toContainText('Гості');
+  await expect(page.locator('.report-summary')).toContainText('Рейтинг');
+  await expect(page.locator('.report-advice')).toBeVisible();
+  await expect(page.locator('.report-details')).not.toHaveAttribute('open', '');
+  await page.locator('.report-details summary').tap();
+  await expect(page.getByRole('heading', { name: 'Підсумок дня' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 
   const toggle = page.getByRole('button', { name: 'Останні дні' }), night = page.getByRole('button', { name: 'До ночі' });
   const panel = page.getByRole('region', { name: 'Останні дні' });

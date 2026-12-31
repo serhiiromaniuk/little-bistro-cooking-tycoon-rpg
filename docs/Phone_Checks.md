@@ -416,3 +416,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 heroes and skill map: check portraits, routes and skill actions on a real phone; automated landscape checks only.
 
 - T50 guest book and family lab: automated landscape checks only; real phone checks remain pending.
+
+- T50 paper report: real-phone readability and touch remain unchecked.
