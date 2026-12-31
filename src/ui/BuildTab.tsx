@@ -63,8 +63,8 @@ function Fittings({ data, cash, session }: { data: NightData; cash: number; sess
           <ul><Effect effect={part.gain} /><Effect effect={part.cost} /></ul>
           {session && <div className="staff-actions">
             {part === fitted
-              ? <button type="button" disabled={data.pending || busy} onClick={event => { if (event.detail <= 1) session.fitStation(station, null); }}>Зняти: {part.name}</button>
-              : <button type="button" disabled={data.pending || busy || cash < part.priceMinor} onClick={event => { if (event.detail <= 1) session.fitStation(station, part.id); }}>{fitted ? 'Замінити на' : 'Встановити'}: {part.name}</button>}
+              ? <button type="button" disabled={data.pending || busy} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.fitStation(station, null); } }}>Зняти: {part.name}</button>
+              : <button type="button" disabled={data.pending || busy || cash < part.priceMinor} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.fitStation(station, part.id); } }}>{fitted ? 'Замінити на' : 'Встановити'}: {part.name}</button>}
           </div>}
         </div></details>)}
       </section>;

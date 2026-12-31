@@ -206,6 +206,26 @@ test('closed construction cards identify completed projects', async ({ page }) =
   await expect(hall).not.toHaveAttribute('open');
 });
 
+for (const size of sizes) for (const large of [false, true]) test(`keyboard focus stays on a fitting card after changing it at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, fullNight());
+  await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Будівництво' }).tap();
+  const stove = page.getByRole('region', { name: 'Плита', exact: true });
+  const fitting = stove.locator('details').filter({ hasText: 'Турбопальник' });
+  const summary = fitting.locator('summary');
+  await summary.tap();
+  await fitting.getByRole('button', { name: 'Зняти: Турбопальник' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(summary).toBeFocused();
+  const install = fitting.getByRole('button', { name: 'Встановити: Турбопальник' });
+  await expect(install).toBeEnabled();
+  await install.focus();
+  await page.keyboard.press('Enter');
+  await expect(summary).toBeFocused();
+  await expect(fitting.getByRole('button', { name: 'Зняти: Турбопальник' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('fitting-focus.png') });
+});
+
 for (const size of sizes) {
   for (const large of [false, true]) test(`late game night tabs and skill details fit at ${size.width}×${size.height}, large text ${large}`, async ({ page }) => {
     await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
