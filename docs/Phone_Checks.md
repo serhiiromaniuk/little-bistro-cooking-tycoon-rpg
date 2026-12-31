@@ -453,3 +453,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 diagnostic report: real-phone readability, touch, export and assistive technology remain unchecked.
 
 - T50 rotation: real-phone safe edges and portrait round trip remain unchecked.
+
+- Patience explanation card: real-phone check pending; automated Chromium and WebKit layouts checked at four landscape sizes and both text scales.

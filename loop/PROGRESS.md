@@ -148,7 +148,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Complete RL 6 for conditional daily advice and remaining report variants at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for diagnostic report journeys at all four sizes and both text scales.
   - [x] [worker] Check rotation round trips at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for explanation card journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Complete RL 6 for the patience explanation card journey at all four sizes and both text scales.
+  - [ ] [worker] Complete RL 6 for the remaining explanation card journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete RL 6 for fullscreen note journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
@@ -192,5 +193,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Rotation round trips are checked in `tests/e2e/rotation-access.spec.ts`.
-- Next: explanation cards and fullscreen note access journeys.
+- Patience explanation access is covered in `tests/e2e/explanation-access.spec.ts`; remaining explanation triggers need journeys.
