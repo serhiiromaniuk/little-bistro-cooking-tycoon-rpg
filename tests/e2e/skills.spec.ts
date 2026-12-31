@@ -25,6 +25,29 @@ async function reloadAndContinue(page: Page) {
   await dismissNote(page);
 }
 
+test('the stock hint leads from the closed ingredient card to its action', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(0);
+  Object.assign(state, { phase: 'night', batches: [] });
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  await expect(card(page)).toHaveAttribute('data-lesson', 'stock');
+  const outlined = page.locator('.night-content [data-hinted]');
+  const summary = page.locator('.night-stock-card summary[data-hinted]');
+  await expect(outlined).toHaveCount(1);
+  await expect(summary).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('stock-hint.png') });
+  await summary.tap();
+  const plus = page.locator('.night-stock-card button[data-hinted]');
+  await expect(outlined).toHaveCount(1);
+  await expect(plus).toBeVisible();
+  await plus.tap();
+  await expect(outlined).toHaveText('Купити запаси');
+  await outlined.tap();
+  await expect.poll(async () => (await saved(page))?.story.learned).toContain('stock');
+});
+
 test('the first night leads by its hints to a purchase and the guest book, which keeps the next day’s guest', oneEngine, async ({ page }) => {
   test.setTimeout(150_000);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));

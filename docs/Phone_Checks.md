@@ -380,3 +380,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Seven-dish board and automatic display: real-phone readability and placement remain unchecked.
 
 - Eight-dish and full-menu boards: real-phone readability and placement remain unchecked.
+
+- Stock hint on its closed card and add action: real-phone visibility remains unchecked.
