@@ -414,3 +414,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Skill confirmation scrolling and search beside the fullscreen note: real-phone behavior remains unchecked.
 
 - T50 heroes and skill map: check portraits, routes and skill actions on a real phone; automated landscape checks only.
+
+- T50 guest book and family lab: automated landscape checks only; real phone checks remain pending.

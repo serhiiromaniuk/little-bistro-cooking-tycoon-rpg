@@ -12,6 +12,7 @@ export function BookTab({ data }: { data: NightData & Partial<Pick<BistroData, '
   // Only the daytime data names its phase: then the next visit may still be today.
   const from = data.phase ? data.day : data.day + 1;
   return <div className="night-panel book-tab">
+    <h3>Книга гостей</h3><p>Спостереження Міри про гостей та їхні вподобання.</p>
     {/* The critic has a page only once they have been served. */}
     {guestTypes.filter(guest => guest.id === 'critic' || guest.id === 'oksana' || guest.id === 'taras' ? data.book.visits[guest.id] : guest.openingWeight + guest.weight > 0 || data.day >= DISTRICT_FROM_DAY).map(guest => {
       const facts = Object.entries(guest.factLines);
@@ -42,11 +43,11 @@ export function BookTab({ data }: { data: NightData & Partial<Pick<BistroData, '
             </>;
           })()}
         </details>}
-        {known.length === 0 ? <p>Спостережень ще немає.</p> : <ul>{known.map(([kind, line]) => {
+        {known.length === 0 ? <p>Спостережень ще немає.</p> : <><h4>Спостереження</h4><ul>{known.map(([kind, line]) => {
           const id = `${guest.id}:${kind}`;
           const fact = data.book.facts[id]!;
           return <li key={id}>{line} · день {fact.day} · спостережень: {fact.count}{typical(data.book, id) ? ' · типово' : ''}</li>;
-        })}</ul>}
+        })}</ul></>}
       </section>;
     })}
   </div>;

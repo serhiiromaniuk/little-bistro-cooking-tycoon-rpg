@@ -24,15 +24,15 @@ export function LabTab({ data, session }: { data: NightData; session?: Session |
   const latest = data.lab.latest;
   const result = latest && variants.find(v => v.id === latest.variantId);
   const saved = result && data.lab.book.find(e => e.variantId === result.id);
-  return <section aria-label="Сімейна лабораторія">
+  return <section className="lab-tab night-panel" aria-label="Сімейна лабораторія">
     <h3>Сімейна лабораторія</h3><p>Лев готує одну пробу із запасів. Її вартість іде у списання.</p>
-    {session ? <>
+    {session ? <div className="lab-card">
     <label>Заміна <select value={id} onChange={e => setId(e.target.value)}>{choices.map(v => <option key={v.id} value={v.id}>{ingredientName(v.removes)} → {ingredientName(v.adds)}</option>)}</select></label>
     {chosen && <p><strong>{findDish(chosen.base)!.name}</strong><br />Вартість проби: {cost === null ? 'бракує продуктів' : money(cost)}<br />Шлях: {recipePath(findDish(chosen.base)!)}</p>}
     <button type="button" disabled={!chosen || cost === null || data.pending} onClick={e => { if (e.detail <= 1) { session.tryVariant(id, data.lab.sequence); setName(''); setError(false); } }}>Лев пробує</button>
-    </> : !latest && data.lab.book.length === 0 && <p>Проб ще не було.</p>}
-    {result && latest && <div><h4>Остання проба: {result.quality === 'good' ? 'вдалася' : 'не вдалася'}</h4><p>{findDish(result.base)!.name}: {ingredientName(result.removes)} → {ingredientName(result.adds)}. {result.note}</p><p>Якість: {result.quality === 'good' ? 'вдала' : 'невдала'} · собівартість {money(latest.costMinor)} · {result.tags.map(t => tagNames[t]).join(', ')}<br />Шлях: {recipePath(findDish(result.base)!)}</p>
-      {saved ? <p>Міра записала: {saved.name}</p> : session && result.quality === 'good' && <div><label>Назва від Міри <input maxLength={24} value={name} onChange={e => { setName(e.target.value); setError(false); }} /></label><button type="button" disabled={data.pending} onClick={e => { if (e.detail <= 1) { session.nameVariant(latest.sequence, name); setError(true); } }}>Записати</button>{error && <p>Назва має бути українською, унікальною та не довшою за 24 символи.</p>}</div>}
+    </div> : !latest && data.lab.book.length === 0 && <p>Проб ще не було.</p>}
+    {result && latest && <div className="lab-card"><h4>Остання проба: {result.quality === 'good' ? 'вдалася' : 'не вдалася'}</h4><p>{findDish(result.base)!.name}: {ingredientName(result.removes)} → {ingredientName(result.adds)}. {result.note}</p><p>Якість: {result.quality === 'good' ? 'вдала' : 'невдала'} · собівартість {money(latest.costMinor)} · {result.tags.map(t => tagNames[t]).join(', ')}<br />Шлях: {recipePath(findDish(result.base)!)}</p>
+      {saved ? <p>Міра записала: {saved.name}</p> : session && result.quality === 'good' && <div className="lab-name"><label>Назва від Міри <input maxLength={24} value={name} onChange={e => { setName(e.target.value); setError(false); }} /></label><button type="button" disabled={data.pending} onClick={e => { if (e.detail <= 1) { session.nameVariant(latest.sequence, name); setError(true); } }}>Записати</button>{error && <p role="alert">Назва має бути українською, унікальною та не довшою за 24 символи.</p>}</div>}
     </div>}
     {data.lab.book.length > 0 && <><h4>Сімейна книга</h4><ul>{data.lab.book.map(({ variantId }) => { const { base, removes, adds } = variants.find(v => v.id === variantId)!; return <li key={variantId}>{dishOf(variantId)!.name} · {findDish(base)!.name.toLowerCase()}: {ingredientName(removes).toLowerCase()} → {ingredientName(adds).toLowerCase()}{data.menu.includes(variantId) ? ' · у меню' : ''}</li>; })}</ul>
       <p>Страви з книги додає до меню вкладка «Меню». Вони лишаються, навіть якщо продати книгу з основним рецептом.</p>
