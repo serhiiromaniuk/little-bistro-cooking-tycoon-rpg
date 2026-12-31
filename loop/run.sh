@@ -109,7 +109,7 @@ run_agent() { # run_agent <agent> <tier> <prompt file> <log> <final message file
   if [[ $1 == claude ]]; then
     # User settings are skipped so personal plugins and style hooks stay out of the loop.
     cmd=(claude -p --model "$m" --effort "$e"
-      --setting-sources project,local --disallowedTools=ScheduleWakeup,CronCreate)
+      --setting-sources project,local --strict-mcp-config --disallowedTools=ScheduleWakeup,CronCreate)
     if ((yolo)); then cmd+=(--dangerously-skip-permissions); else cmd+=(--permission-mode auto); fi
     LOOP_TURN="$lane-$$" timeout --foreground -k 30 "${TURN_TIMEOUT:-90m}" "${cmd[@]}" <"$3" >"$5" 2>"$4" 9>&-
   else
@@ -237,6 +237,7 @@ for ((i = 1; i <= turns && !stop; i++)); do
   fi
   agent="$(next_agent)"
   ((limited[$agent] > EPOCHSECONDS)) && agent="$(other "$agent")"
+  [[ -f loop/SHARE && $tier == @(plan|hard) ]] && agent=codex # Claude takes small slices only while a share is set
   agent="${ONLY:-$agent}" # ONLY=codex or claude: no other agent, also at a limit
 
   base="loop/logs/$(date +%Y%m%d-%H%M%S)-$tier-$agent"

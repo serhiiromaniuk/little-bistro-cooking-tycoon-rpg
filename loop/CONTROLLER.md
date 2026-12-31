@@ -18,4 +18,4 @@ You start the loop, handle its errors and talk to the owner. You do not plan or 
 
 Keep your context small: state is in `loop/PROGRESS.md` and git, so read logs only after a failure and only the part you need. Never weaken a check to get past it.
 
-**The share is a hard rule.** The owner set 20% Claude, 80% Codex on 29.12.2026, because Claude's weekly limit was nearly used up; it is in `loop/SHARE`. While one agent is at its usage limit the other takes over, and the share is restored afterwards. Never build a slice yourself, hand it to the other agent, or edit `refs/notes/loop` to get past a stuck agent. Check with `loop/run.sh --split` and include the numbers when you report to the owner.
+**The share is a hard rule.** The owner set 25% Claude on small build slices only, 75% Codex, on 31.12.2026, because Claude's weekly limit was nearly used up; it is in `loop/SHARE`. While one agent is at its usage limit the other takes over, and the share is restored afterwards. Never build a slice yourself, hand it to the other agent, or edit `refs/notes/loop` to get past a stuck agent. Check with `loop/run.sh --split` and include the numbers when you report to the owner.
