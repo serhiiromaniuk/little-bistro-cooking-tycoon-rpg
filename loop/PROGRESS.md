@@ -149,7 +149,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Complete RL 6 for diagnostic report journeys at all four sizes and both text scales.
   - [x] [worker] Check rotation round trips at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for the patience explanation card journey at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for the remaining explanation card journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Complete RL 6 for the remaining explanation card journeys at all four sizes and both text scales.
   - [ ] [worker] Complete RL 6 for fullscreen note journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
@@ -193,4 +193,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Patience explanation access is covered in `tests/e2e/explanation-access.spec.ts`; remaining explanation triggers need journeys.
+- Every explanation card has a journey (`tests/e2e/explanation-journeys.spec.ts`, patience in `explanation-access.spec.ts`); dismissing one by keyboard now returns focus to the chosen hero.
+- `faults()` scrolls the lists around the element it checks. To screenshot or measure the top line without the harness, override the `.dev-panel` margin on `.toasts`: hiding the panel keeps its 48 px, and removing the node breaks React.

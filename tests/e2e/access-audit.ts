@@ -74,7 +74,7 @@ export function faults(root: Locator): Promise<string[]> {
       range.selectNodeContents(node);
       for (let line = 0; line < range.getClientRects().length; line++) {
         let rect = range.getClientRects()[line]!;
-        for (let el: Element | null = parent; el && el !== root; el = el.parentElement) {
+        for (let el: Element | null = parent; el && !el.classList.contains('game-screen'); el = el.parentElement) {
           if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) {
             const box = el.getBoundingClientRect();
             if (rect.top < box.top || rect.bottom > box.bottom) { el.scrollTop += rect.top - box.top - 4; rect = range.getClientRects()[line]!; }
