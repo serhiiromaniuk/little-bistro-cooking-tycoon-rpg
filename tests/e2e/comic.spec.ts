@@ -101,3 +101,38 @@ test('all strips load and fit beside their controls at the four release sizes', 
   }
   expect(shown.size).toBe(17);
 });
+
+test('pause and replay survive a portrait round trip at both text sizes', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 320 });
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(0);
+  state.story.learned = ['intro'];
+  await seedSave(page, state);
+  await page.reload();
+  await page.evaluate(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  const pause = page.getByRole('dialog', { name: 'Пауза' });
+  await expect(pause).toBeVisible();
+  await expect(page.locator('.fullscreen-note')).toBeVisible();
+  for (const large of [false, true]) {
+    if (large) await pause.getByRole('button', { name: 'Великий текст' }).tap();
+    await pause.getByRole('button', { name: 'Графіка' }).tap();
+    await expect(pause.getByLabel('Чіткість')).toBeVisible();
+    await pause.getByRole('button', { name: 'Графіка' }).tap();
+    const replay = pause.getByRole('button', { name: 'Як усе почалося' });
+    await replay.focus();
+    await replay.press('Enter');
+    const comic = page.getByRole('dialog', { name: 'Як усе почалося' });
+    await expect(comic).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 667 });
+    await expect(page.locator('.rotate-hint')).toBeVisible();
+    await page.setViewportSize({ width: 667, height: 320 });
+    await expect(page.locator('.rotate-hint')).toHaveCount(0);
+    await expect(comic).toBeVisible();
+    await comic.getByRole('button', { name: 'Пропустити' }).click();
+    await expect(replay).toBeFocused();
+    await expect(pause).toBeVisible();
+  }
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.screenshot({ path: test.info().outputPath('pause-paper.png') });
+});

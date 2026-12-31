@@ -420,3 +420,4 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 paper report: real-phone readability and touch remain unchecked.
 
 - T50: check the title, copy recovery, save errors and offline notice at both text sizes on a phone.
+- T50 pause, comic replay, fullscreen note and rotation at both text sizes await a real phone check.

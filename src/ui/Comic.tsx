@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Strip } from '../content/comics';
-import { trapTab } from './parts';
+import { Button, trapTab } from './parts';
 import './Comic.css';
 
 /** One strip over the whole game (TR §3.3 «T37 comic»). A tap anywhere turns the panel; the last one closes it. */
@@ -28,8 +28,8 @@ export function Comic({ strip, close }: { strip: Strip; close: () => void }) {
       <p className="comic-count">{at + 1} / {strip.panels.length}</p>
       <p className="comic-text" aria-live="polite" tabIndex={0} aria-label="Текст коміксу">{panel.text}</p>
       {/* Its tap reaches the dialog, which turns the panel. */}
-      <button type="button">{last ? 'Зрозуміло' : 'Далі'}</button>
-      <button type="button" className="comic-skip" onClick={event => { event.stopPropagation(); close(); }}>Пропустити</button>
+      <Button tone="main">{last ? 'Зрозуміло' : 'Далі'}</Button>
+      <Button className="comic-skip" onClick={event => { event.stopPropagation(); close(); }}>Пропустити</Button>
     </div>
   </div>;
 }

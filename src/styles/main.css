@@ -552,3 +552,17 @@ button:hover { background: #6f402e; }
 .save-error-overlay { color: var(--ink); background: var(--paper); }
 .save-error-overlay h2 { font-family: var(--heading); }
 .save-error-overlay .save-error-actions { margin: .75rem auto; }
+
+/* Pause and its reading cards share the paper used by the other screens. */
+.pause-overlay, .pause-overlay:has(.hint-list) { background: var(--paper); color: var(--ink); }
+.pause-overlay h2 { font-family: var(--heading); }
+.pause-overlay .offline-note { margin: .6rem auto; }
+.pause-overlay :is(.graphics-settings, .hint-list) { background: #fff9ed; color: var(--ink); border: 1px solid #ad9174; border-radius: var(--radius-small); }
+.pause-overlay .hint-list { font-size: var(--type); }
+.pause-overlay .graphics-settings { font-size: var(--type); }
+.pause-overlay .graphics-settings select { color: var(--ink); background: white; border: 1px solid #85664d; border-radius: var(--radius-small); }
+.fullscreen-note { background: var(--paper); color: var(--ink); border: 1px solid #85664d; font-size: var(--type-small); }
+.game-screen[data-opaque="true"] .fullscreen-note { background: var(--paper); }
+.rotate-hint { background: var(--paper); color: var(--ink); font: 400 calc(1.5rem * var(--text-scale, 1))/1.3 var(--heading); }
+.hint-card, .game-screen[data-opaque="true"] .hint-card { background: var(--paper); color: var(--ink); border-color: #85664d; }
+:is(.hud, .night-content) .hint-card button { color: var(--ink); }
