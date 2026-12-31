@@ -418,6 +418,7 @@ p.prep-count { justify-content: center; }
 .night-loan button { max-width: 50%; margin: 0; }
 /* A recipe's steps take their own line, under the name and the two answers. */
 .night-recipe { flex-wrap: wrap; }
+.night-recipe.night-recipe p { flex: 1 1 8em; }
 .night-recipe small { flex-basis: 100%; font-size: inherit; }
 .night-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; border-bottom: 1px solid #586463; padding: .3rem 0; }
 .night-row button { min-width: 44px; margin: 0; }

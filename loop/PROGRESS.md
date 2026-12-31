@@ -151,7 +151,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Complete RL 6 for the patience explanation card journey at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for the remaining explanation card journeys at all four sizes and both text scales.
   - [x] [worker] Check the fullscreen note in the morning and daytime Bistro at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for fullscreen note journeys in evening and night, including focus return after dismissal, at all four sizes and both text scales.
+  - [x] [worker] Complete RL 6 for fullscreen note journeys in evening and night, including focus return after dismissal, at all four sizes and both text scales.
   - [ ] [worker] Check fullscreen and orientation-lock refusal variants and standalone mode at all four sizes and both text scales.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
@@ -195,5 +195,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Fullscreen note morning and daytime Bistro checks: `tests/e2e/fullscreen-note-access.spec.ts`; 844×390 pictures inspected in both engines.
-- The remaining fullscreen note journeys are sliced immediately below the completed check.
+- `tests/e2e/fullscreen-note-access.spec.ts` covers morning, daytime Bistro, evening and night; its night case also fails on words split across lines.
+- Importing `src/core/day` before `state` in a spec trips an import cycle; keep the lazy imports in that order.
+- Next: the refusal and standalone variants slice below. With 8 workers the morning play-through can auto-pause; 2–4 is safe.
