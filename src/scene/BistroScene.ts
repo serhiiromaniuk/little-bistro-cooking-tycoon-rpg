@@ -204,8 +204,8 @@ const DOOR_DEPTH: Cell = { x: DOOR.x, y: DOOR.y + 0.25 };
 const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 }, view); return { x: x - 46, y: y - 137 }; })();
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
-/** A single-line board fits farther right, clear of the first table. */
-const boardShift = (count: number) => count === 1 ? 40 : 0;
+/** Short boards fit farther right, clear of the first table and above the entrance. */
+const boardShift = (count: number) => count >= 1 && count <= 4 ? 40 : 0;
 /** The availability display uses a 40 × 40 picture with its foot at (20, 34). */
 const AUTO_BOARD = { left: BOARD.x - 37, top: BOARD.y + 2, right: BOARD.x + 3, bottom: BOARD.y + 42 };
 

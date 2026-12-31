@@ -102,7 +102,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Include the automatic availability display in the menu board’s placement bounds.
   - [x] [worker] Keep the one-dish menu board and automatic display clear of the doorway and nearby tables.
   - [x] [worker] Check that every full-menu line and price stays inside the visible board.
-  - [ ] [worker] Fit the full menu board on the building around the doorway in src/scene/BistroScene.ts. The full board hides the door and table 7; keep every price and strikeout visible, including the auto-stop display. Done when decor.spec.ts checks separation in both halls at 667×320 and 844×390, with and without the terrace, and the full board stays on the building.
+  - [x] [worker] Keep two- to four-dish boards clear of the doorway and nearby tables.
+  - [ ] [worker] Fit the full menu board on the building around the doorway in src/scene/BistroScene.ts. Check menus of five or more dishes as well as the full board, which hides the door and table 7; keep every price and strikeout visible, including the auto-stop display. Done when decor.spec.ts checks separation in both halls at 667×320 and 844×390, with and without the terrace, and the full board stays on the building.
   - [ ] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts. In figures.spec.ts the payer stands over the number and the dish and patience tags hide Mira. Check the real approach and departure as well as the seeded queue. Done when figures and room-signals prove the marks clear faces and numbers in the two halls, without changing seats or routes, and the 844×390 pictures show who pays.
 
 - [ ] T50 The other screens (RL (d)), 12 turns.
@@ -152,6 +153,4 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Full-menu lines and prices are checked inside the visible board in both halls and sizes, with and without terrace and auto-stop.
-- The full board still hides the door and table 7; a two-column trial above it covered the name and a neighboring building.
-- `npm run check`: typecheck passed; Vitest stayed idle at startup, so the check was stopped.
+- Boards with up to four dishes clear the doorway and tables; the full board still needs a layout on the building.

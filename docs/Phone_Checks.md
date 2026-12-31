@@ -369,3 +369,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - One-dish menu board and automatic display separation: real-phone visual check pending.
 
 - Full-menu board bounds: real-phone visual check pending; automated browser checks only.
+
+- Two- to four-dish board separation: real-phone visual check pending.
