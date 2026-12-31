@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import type { RunReport } from '../platform/perfRun';
 import { downloadJson } from './exportJson';
 
-const number = (value: number | null, digits = 1) => value === null ? 'N/A' : value.toFixed(digits);
+const number = (value: number | null, digits = 1) => value === null ? 'немає даних' : value.toFixed(digits);
 
-export function RunResult({ report, close }: { report: RunReport; close: () => void }) {
+export function RunResult({ report, close, largeText }: { report: RunReport; close: () => void; largeText: boolean }) {
   const text = useRef<HTMLTextAreaElement>(null);
   const [status, setStatus] = useState('');
   const json = JSON.stringify(report, null, 2);
@@ -22,23 +22,23 @@ export function RunResult({ report, close }: { report: RunReport; close: () => v
   }
 
   const { total } = report;
-  return <main className="run-result">
+  return <main className="run-result" data-large-text={largeText || undefined}>
     <h1>Результат запису</h1>
-    <p>{report.scene} · {report.renderer} · {report.size} · {report.cap} FPS · {number(total.recordedMs / 1000, 0)} с</p>
+    <p>{report.scene === 'stress' ? 'Стресова сцена' : 'Звичайна сцена'} · {report.renderer === 'canvas' ? 'Полотно' : 'Вебграфіка'} · {report.size.replace('x', '×')} · {report.cap} кадрів/с · {number(total.recordedMs / 1000, 0)} с</p>
     {report.interrupted && <p className="run-interrupted" role="alert">Запис перерваний: сторінку ховали {report.hiddenCount} раз(и), загалом {number(report.hiddenMs / 1000, 0)} с.</p>}
     <ul>
-      <li>FPS середнє: {number(total.averageFps)}</li>
-      <li>Кадр p50 / p95 / max: {number(total.frameP50Ms)} / {number(total.frameP95Ms)} / {number(total.frameMaxMs)} ms</li>
-      <li>Кадри &gt;50 ms: {number(total.slowFrameShare === null ? null : total.slowFrameShare * 100, 2)}%</li>
-      <li>Input p95: {number(total.inputLatencyP95Ms)}{total.inputLatencyP95Ms === null ? '' : ' ms'}</li>
+      <li>Кадрів за секунду в середньому: {number(total.averageFps)}</li>
+      <li>Час кадру: медіана / 95% / найбільший: {number(total.frameP50Ms)} / {number(total.frameP95Ms)} / {number(total.frameMaxMs)} мс</li>
+      <li>Кадри &gt;50 мс: {number(total.slowFrameShare === null ? null : total.slowFrameShare * 100, 2)}%</li>
+      <li>Затримка дотику, 95%: {number(total.inputLatencyP95Ms)}{total.inputLatencyP95Ms === null ? '' : ' мс'}</li>
       <li>Сховано разів: {report.hiddenCount} · кадрів у схованій сторінці: {report.hiddenDraws}</li>
     </ul>
     <div className="run-actions">
-      <button type="button" onClick={() => downloadJson(report, 'bistro-run.json')}>Зберегти JSON</button>
-      <button type="button" onClick={() => void copy()}>Копіювати JSON</button>
+      <button type="button" onClick={() => downloadJson(report, 'bistro-run.json')}>Зберегти дані</button>
+      <button type="button" onClick={() => void copy()}>Копіювати дані</button>
       <button type="button" onClick={close}>Новий запис</button>
     </div>
     <p role="status">{status}</p>
-    <textarea ref={text} aria-label="JSON результату" readOnly value={json} rows={8} />
+    <textarea data-machine-readable ref={text} aria-label="Дані результату" readOnly value={json} rows={8} />
   </main>;
 }

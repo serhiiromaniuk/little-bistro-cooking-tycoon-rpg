@@ -10,7 +10,7 @@ async function choose(page: Page, names: string[]) {
 
 async function exported(page: Page) {
   const downloadPromise = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export JSON' }).tap();
+  await page.getByRole('button', { name: 'Зберегти дані' }).tap();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe('bistro-run.json');
   const chunks: Buffer[] = [];
@@ -43,9 +43,9 @@ test('a short run started by taps ends with a report to export and copy', async 
   expect(data.minutes[0].frames).toBe(data.total.frames);
   expect(data.liveObjects).toBeGreaterThan(0);
 
-  await page.getByRole('button', { name: 'Копіювати JSON' }).tap();
+  await page.getByRole('button', { name: 'Копіювати дані' }).tap();
   await expect(page.getByRole('status')).toHaveText('Скопійовано');
-  expect(JSON.parse(await page.getByRole('textbox', { name: 'JSON результату' }).inputValue())).toEqual(data);
+  expect(JSON.parse(await page.getByRole('textbox', { name: 'Дані результату' }).inputValue())).toEqual(data);
 
   // The choices stay for the next run.
   await page.getByRole('button', { name: 'Новий запис' }).tap();

@@ -67,7 +67,7 @@ export function faults(root: Locator): Promise<string[]> {
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const parent = node.parentElement!, words = node.textContent!.trim();
-      if (!words || !shown(parent) || parent.closest('.dev-panel, select, progress')) continue;
+      if (!words || !shown(parent) || parent.closest('.dev-panel, select, progress, textarea[data-machine-readable]')) continue;
       if (/[A-Za-z]/.test(words)) found.add(`not Ukrainian: «${words}»`);
       parent.scrollIntoView({ block: 'center', inline: 'nearest' });
       const range = document.createRange();

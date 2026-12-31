@@ -302,7 +302,7 @@ export function App() {
   if (screen === 'game' && game) return <GameScreen {...game} minute={minute} leave={leave} finish={(done) => { setReport(done); leave(); }} />;
   // The title wears the name the saved game gave the place.
   const bistro = slot?.kind === 'saved' || slot?.kind === 'mixed' ? slot.snapshot.state.bistro.name : DEFAULT_BISTRO_NAME;
-  if (__HARNESS__) return report ? <RunResult report={report} close={() => setReport(undefined)} /> : <HarnessStart name={bistro} slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />;
+  if (__HARNESS__) return report ? <RunResult report={report} largeText={titleGraphics.largeText} close={() => setReport(undefined)} /> : <HarnessStart name={bistro} slot={status} play={play} retryRead={retryRead} unsaved={unsaved} restart={restart} copies={copies} />;
   return (
     <main className="title-screen" data-large-text={titleGraphics.largeText || undefined}>
       <div className="title-card">
