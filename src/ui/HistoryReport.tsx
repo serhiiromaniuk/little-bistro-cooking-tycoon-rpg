@@ -66,6 +66,9 @@ function Summary({ days: records, period }: { days: DayRecord[]; period: Period 
       <span>Днів у підсумку: {days.length}</span>
     </p>
     <Chart days={days} picked={day.day} pick={setTapped} />
+    <label className="history-select">День <select value={day.day} onChange={event => setTapped(Number(event.target.value))}>
+      {days.map(record => <option key={record.day} value={record.day}>День {record.day}</option>)}
+    </select></label>
     <p className="history-day" aria-live="polite">День {day.day} · виручка {money(day.revenueMinor)} · результат {money(day.resultMinor)}</p>
     <div className="report-grid">
       <div><h3>Разом</h3><dl>
