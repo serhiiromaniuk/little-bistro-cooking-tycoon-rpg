@@ -44,7 +44,9 @@ test('the stock hint leads from the closed ingredient card to its action', async
   await expect(plus).toBeVisible();
   await plus.tap();
   await expect(outlined).toHaveText('Купити запаси');
-  await outlined.tap();
+  await outlined.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Запаси та кошик' })).toBeFocused();
   await expect.poll(async () => (await saved(page))?.story.learned).toContain('stock');
 });
 

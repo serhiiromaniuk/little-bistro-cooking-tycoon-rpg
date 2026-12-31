@@ -384,3 +384,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Stock hint on its closed card and add action: real-phone visibility remains unchecked.
 
 - Shop hint and purchase or sale focus: real-phone behavior remains unchecked.
+
+- Stock purchase focus and guided route: real-phone behavior remains unchecked.
