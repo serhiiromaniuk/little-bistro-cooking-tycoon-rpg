@@ -207,6 +207,53 @@ for (const size of allSizes) for (const large of [false, true]) test(`skill conf
   expect(found).toBe(true);
 });
 
+for (const size of allSizes) for (const large of [false, true]) test(`night sections and cards follow keyboard order at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, fullNight());
+  await closeNote(page);
+  const rail = page.getByRole('navigation', { name: 'Ніч' });
+  const buttons = rail.getByRole('button');
+  for (let i = 0; i < await buttons.count(); i++) {
+    const tab = buttons.nth(i);
+    await tab.focus();
+    if (i + 1 < await buttons.count()) {
+      await page.keyboard.press('Tab');
+      await expect(buttons.nth(i + 1)).toBeFocused();
+      await tab.focus();
+    }
+    await page.keyboard.press('Enter');
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
+    await expect(tab).toBeFocused();
+    const card = page.locator('.night-body details').filter({ has: page.locator('button:not(:disabled), select:not(:disabled), input:not(:disabled)') }).first();
+    if (await card.count()) {
+      const summary = card.locator('summary').first();
+      await summary.focus();
+      await page.keyboard.press('Enter');
+      await expect(card).toHaveAttribute('open', '');
+      const first = card.locator('button:not(:disabled), select:not(:disabled), input:not(:disabled)').first();
+      await page.keyboard.press('Tab');
+      await expect(first).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(summary).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(card).not.toHaveAttribute('open', '');
+      await page.keyboard.press('Tab');
+      await expect(first).not.toBeFocused();
+    }
+  }
+});
+
+for (const size of allSizes) for (const large of [false, true]) test(`night hint dismissal returns keyboard focus at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, shortNight('supplies'));
+  await closeNote(page);
+  const hint = page.locator('.night-body .hint-card');
+  await expect(hint).toBeVisible();
+  await hint.getByRole('button', { name: 'Зрозуміло' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.night-tabs button[aria-pressed="true"]')).toBeFocused();
+});
+
 for (const size of allSizes) for (const large of [false, true]) test(`night Ukrainian text at ${size.width}, large text ${large}`, async ({ page }) => {
   test.slow();
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);

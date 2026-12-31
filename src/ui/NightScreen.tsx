@@ -137,7 +137,7 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
         <p><strong>Каса мала, а запасів лише на {data.suppliesPortions} з {NEEDED_PORTIONS} порцій, і позика зараз недоступна.</strong> Безкоштовні продукти на {EMERGENCY_PORTIONS} чаїв і {EMERGENCY_PORTIONS} тостів; залишок зникне після закриття.</p>
         <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.takeSupplies(); }}>Прийняти продукти</button>
       </section>}
-      {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} />}
+      {hint && <HintCard hint={hint} activeHero="" skip={session.skipHint} returnFocus={() => document.querySelector<HTMLButtonElement>('.night-tabs button[aria-pressed="true"]')?.focus()} />}
       {tab !== 'shop' && asides}
       {tab === 'stock' && <StockTab data={data} cash={cash} session={session} hinted={hinted('stock')} />}
       {tab === 'shop' && <ShopTab data={data} cash={cash} session={session} hinted={hinted('shop')} />}
