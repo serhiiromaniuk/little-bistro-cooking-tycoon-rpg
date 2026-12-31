@@ -149,6 +149,22 @@ async function auditTabs(page: Page, tabs: readonly string[], size: { width: num
 
 const tabs = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга'];
 
+for (const size of sizes) for (const large of [false, true]) test(`staff and shift cards fit beside the note at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, fullNight());
+  for (const noteOpen of [true, false]) {
+    if (!noteOpen) await closeNote(page);
+    expect(await auditTabs(page, ['Персонал', 'Зміна'], size)).toEqual({});
+    await page.getByRole('region', { name: 'Зміна 6 год' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath(`shift-note-${noteOpen}.png`) });
+    await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Персонал' }).tap();
+    const assistant = page.getByRole('region', { name: 'Оля' });
+    await assistant.locator('summary').tap();
+    await expect(assistant.getByLabel('Страва', { exact: false })).toHaveValue('salad');
+    await expect(assistant.getByText('Поза меню')).toBeVisible();
+  }
+});
+
 for (const size of sizes) for (const large of [false, true]) test(`closed construction cards show progress at ${size.width}, large text ${large}`, async ({ page }) => {
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   await openNight(page, size, shortNight('loan'));

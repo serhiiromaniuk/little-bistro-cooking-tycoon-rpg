@@ -44,9 +44,9 @@ function FamilyDish({ data, session }: { data: NightData; session?: Session | un
     <p>Кухар та офіціантка беруться за цю страву першою, коли можуть.</p>
     {session ? <label>Сімейна страва <select disabled={data.pending} value={chosen ?? ''} onChange={event => session.setFamilyDish(event.target.value || null)}>
         <option value="">Не обрано</option>
-        {chosen && !data.menu.includes(chosen) && <option value={chosen}>{dishOf(chosen)!.name} (поза меню)</option>}
+        {chosen && !data.menu.includes(chosen) && <option value={chosen}>{dishOf(chosen)!.name}</option>}
         {data.menu.map(id => <option key={id} value={id}>{dishOf(id)!.name}</option>)}
-      </select></label>
+      </select>{chosen && !data.menu.includes(chosen) && <small>Поза меню</small>}</label>
       : <p>Сімейна страва: {chosen ? dishOf(chosen)!.name : 'не обрано'}</p>}
     {chosen && cook && !cookDishes(data, cook.id).includes(chosen) && <p className="staff-warning">{cook.name} цієї страви ще не знає.</p>}
   </section>;
@@ -94,8 +94,8 @@ export function StaffTab({ data, cash, session, showSkill, showShift }: { data: 
           <p>Оля підтримує запас нарізаного в контейнерах, а коли це неможливо — миє посуд.{!data.items.includes(CONTAINERS_ID) && ' Для заготовок потрібні контейнери.'}</p>
           {session ? <>
             <label>Страва <select disabled={data.pending} value={data.assistantPrep?.dishId ?? ''} onChange={event => session.setAssistantPrep(event.target.value || null, data.assistantPrep?.count ?? 1)}>
-              <option value="">Не заготовляти</option>{data.assistantPrep && !data.menu.includes(data.assistantPrep.dishId) && <option value={data.assistantPrep.dishId}>{dishOf(data.assistantPrep.dishId)!.name} (поза меню)</option>}{prepDishes(data).map(id => <option key={id} value={id}>{dishOf(id)!.name}</option>)}
-            </select></label>
+              <option value="">Не заготовляти</option>{data.assistantPrep && !data.menu.includes(data.assistantPrep.dishId) && <option value={data.assistantPrep.dishId}>{dishOf(data.assistantPrep.dishId)!.name}</option>}{prepDishes(data).map(id => <option key={id} value={id}>{dishOf(id)!.name}</option>)}
+            </select>{data.assistantPrep && !data.menu.includes(data.assistantPrep.dishId) && <small>Поза меню</small>}</label>
             {data.assistantPrep && <label> Порцій <select disabled={data.pending} value={data.assistantPrep.count} onChange={event => session.setAssistantPrep(data.assistantPrep!.dishId, Number(event.target.value))}>{Array.from({ length: PREP_PLACES }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label>}
           </> : <p>Заготовки: {data.assistantPrep ? `${dishOf(data.assistantPrep.dishId)!.name}, порцій: ${data.assistantPrep.count}` : 'не обрано'}</p>}
         </div>}

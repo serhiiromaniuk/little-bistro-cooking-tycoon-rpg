@@ -397,10 +397,11 @@ p.prep-count { justify-content: center; }
 .decor-atmosphere th, .decor-atmosphere td { padding: .15rem .3rem; border-bottom: 1px solid #ad9174; text-align: left; vertical-align: top; }
 .decor-atmosphere td:last-child { text-align: right; white-space: nowrap; }
 .decor-atmosphere tfoot { font-weight: 700; }
-.shift-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .5rem; }
+.shift-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .5rem; }
 .shift-option { display: flex; flex-direction: column; gap: .2rem; }
+.shift-option .item-details { padding-top: .5rem; }
 .night-content .shift-option p { margin: 0; font-size: var(--type); line-height: 1.25; }
-.night-content .shift-option button { margin: auto 0 0; min-width: 0; }
+.night-content .shift-option button { display: block; margin: .5rem 0 0; min-width: 0; max-width: 100%; }
 
 .radar { margin-top: .8rem; }
 .radar h3 { margin: 0; }
