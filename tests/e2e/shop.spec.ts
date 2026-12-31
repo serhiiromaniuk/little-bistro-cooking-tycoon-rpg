@@ -159,7 +159,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await expect(spending).toContainText('Витрати за день: 100 ₴');
   await expect(spending).toContainText('Обладнання сьогодні не купували: ще 0 продажів.');
   await button(page, 'Купити: Дошка').tap();
-  await expect(button(page, 'Куплено')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Куплено/ })).toBeVisible();
   await expect(spending).toContainText('Витрати за день: 350 ₴');
   await expect(spending).toContainText('Щоб окупити сьогоднішнє обладнання: ще 6 продажів.');
   await page.screenshot({ path: test.info().outputPath('spending.png') });
@@ -181,7 +181,7 @@ test('the demo from the evening: shop short, run out, write the board and serve 
   await expect(page.getByText('Яйця: 1', { exact: false })).toBeVisible();
   await button(page, 'Магазин').tap();
   await page.locator('.night-item-card', { hasText: 'Дошка' }).locator('summary').tap();
-  await expect(button(page, 'Куплено')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Куплено/ })).toBeVisible();
 
   // Day 2.
   await button(page, 'Перейти до ранку').tap();

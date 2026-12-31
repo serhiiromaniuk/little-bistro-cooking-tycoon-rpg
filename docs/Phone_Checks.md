@@ -429,3 +429,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - T50 night accessibility: real phone checks remain postponed; no device check was performed.
 
 - T50 night Ukrainian text: automated browser checks only; real-phone reading remains unchecked.
+
+- T50 night contrast and labels: on a phone, tap «Віддати» in «Герої» and check that the pressed button stays readable; VoiceOver names are unchecked.

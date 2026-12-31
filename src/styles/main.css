@@ -13,7 +13,6 @@ body { margin: 0; }
 .eyebrow { color: #805b42; letter-spacing: .12em; text-transform: uppercase; font-size: .8rem; font-weight: 700; }
 h1 { margin: .4rem 0 2rem; font-family: Georgia, serif; font-size: clamp(3rem, 10vw, 5rem); }
 button { min-width: 10rem; min-height: 3rem; border: 0; border-radius: .6rem; background: #855038; color: #fffaf0; font: inherit; font-weight: 700; cursor: pointer; }
-button:hover { background: #6f402e; }
 button:focus-visible { outline: 3px solid #bd8357; outline-offset: 4px; }
 button:disabled { opacity: .6; cursor: default; }
 .start-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
@@ -491,7 +490,8 @@ p.prep-count { justify-content: center; }
 
 /* Warm, inexpensive glass on controls; content remains opaque and readable. */
 button { background: linear-gradient(#93603f, #79462f); box-shadow: inset 0 1px #ffffff55, 0 2px 0 #402c21; }
-button:hover { background: #6f402e; }
+/* A phone keeps the hover after a tap, so it must not beat a button's own paper. */
+button:where(:hover) { background: #6f402e; }
 .title-screen { height: 100vh; height: 100dvh; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); }
 .title-card { margin: auto; width: 100%; max-width: 68rem; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 1rem 1.5rem; }
 /* Whole on a low screen; it stays in sight while long notes beside it scroll. */

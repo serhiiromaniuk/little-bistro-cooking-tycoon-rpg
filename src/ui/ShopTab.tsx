@@ -74,7 +74,7 @@ export function ItemRow({ item, data, cash, session, hinted }: Props & { item: I
       {figures && <p>{figures}</p>}
       <p>Продаж: {back}</p>
       {owned && session && <><button aria-label={`Продати за ${back}: ${item.name}`} disabled={data.pending || !!blocked} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.sellItem(item.id); } }}>Продати за {back}</button>{(blocked === 'item-busy' || blocked === 'fitted' || blocked === 'empty-menu') && <p>{blocks[item.id === 'containers' && blocked === 'item-busy' ? 'containers-busy' : blocked]}</p>}</>}
-      {session && <button data-hinted={(hinted === item.id && open && !owned) || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.buyItem(item.id); } }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>}
+      {session && <button aria-label={owned ? `Куплено: ${item.name}` : undefined} data-hinted={(hinted === item.id && open && !owned) || undefined} disabled={data.pending || locked || owned || cash < item.priceMinor} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); session.buyItem(item.id); } }}>{owned ? 'Куплено' : `Купити: ${item.name}`}</button>}
     </div>
   </details>;
 }

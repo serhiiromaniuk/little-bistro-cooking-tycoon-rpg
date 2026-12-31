@@ -94,8 +94,24 @@ export function faults(root: Locator): Promise<string[]> {
       // A button that cannot be pressed is exempt (WCAG 1.4.3).
       if (parent.closest('button:disabled')) continue;
       const ink = colours(getComputedStyle(parent).color)[0]!;
+      // Faded paper and ink let what lies behind through.
+      for (let el: Element | null = parent; el; el = el.parentElement) ink[3] *= Number(getComputedStyle(el).opacity);
       const worst = Math.min(...behind(parent).map(paper => ratio(over(ink, paper), paper)));
       if (worst < 4.5) found.add(`contrast ${worst.toFixed(2)}: «${words}» in ${describe(parent)}`);
+    }
+
+    // What a field shows is not a text node: its value, or the grey words asking for one.
+    for (const field of root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('select, input:not([type=checkbox], [type=radio], [type=range])')) {
+      if (!shown(field) || field.disabled || field.closest('.dev-panel')) continue;
+      const hint = field instanceof HTMLInputElement && !field.value && !!field.placeholder;
+      const ink = colours(getComputedStyle(field, hint ? '::placeholder' : undefined).color)[0]!;
+      const worst = Math.min(...behind(field).map(paper => ratio(over(ink, paper), paper)));
+      if (worst < 4.5) found.add(`contrast ${worst.toFixed(2)}: field ${describe(field)}`);
+    }
+    for (const picture of root.querySelectorAll('img, svg, [role=img]')) {
+      if (!shown(picture) || picture.closest('[aria-hidden=true], .dev-panel, button, summary')) continue;
+      const name = picture.getAttribute('aria-label') ?? picture.getAttribute('alt');
+      if (name === null || (picture.getAttribute('role') === 'img' && !cyrillic.test(name))) found.add(`picture without a name: ${describe(picture)}`);
     }
 
     for (const meter of root.querySelectorAll('.ui-meter, .task-progress')) {

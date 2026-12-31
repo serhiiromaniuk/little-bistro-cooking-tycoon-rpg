@@ -1,5 +1,6 @@
 import { busyEvening, checkMenuScroll, fullNight } from './late-game-fixture';
 import type { Page } from '@playwright/test';
+import { faults } from './access-audit';
 import { expect, seedSave, test } from './fixtures';
 import { createGameState, type GameState } from '../../src/core/state';
 import { LOAN_MINOR } from '../../src/core/ledger';
@@ -216,6 +217,60 @@ for (const size of allSizes) for (const large of [false, true]) test(`night cont
     }
   }
   }
+});
+
+/** Contrast and names only: the shared audit's layout and safe edges have their own checks. */
+async function readingFaults(page: Page) {
+  return (await faults(page.locator('.night-screen'))).filter(fault => /^(contrast|edge under|meter under|no spoken|picture without|not Ukrainian)/.test(fault));
+}
+
+/** Controls that sound alike in one section cannot be told apart by ear. */
+async function sameNames(page: Page) {
+  const names = (await page.locator('.night-body').ariaSnapshot()).split('\n')
+    .flatMap(line => line.match(/^\s*- (?:button|combobox|searchbox|textbox|checkbox) "(?:[^"\\]|\\.)*"/)?.[0].trim() ?? []);
+  return [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
+}
+
+for (const size of allSizes) for (const large of [false, true]) test(`night contrast and labels at ${size.width}, large text ${large}`, async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  const found: Record<string, string[]> = {};
+  const check = async (name: string) => {
+    const problems = await readingFaults(page);
+    if (problems.length) { found[name] = problems; await page.screenshot({ path: test.info().outputPath(`${name}.png`) }); }
+  };
+  for (const [night, names] of [[shortNight('supplies'), tabs], [shortNight('loan'), ['Запаси']], [fullNight(), [...tabs, 'Лабораторія']]] as const) {
+    await openNight(page, size, night);
+    await check('with the note');
+    await closeNote(page);
+    for (const name of names) {
+      await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name, exact: true }).tap();
+      for (const summary of await page.locator('.night-body summary').all()) await summary.tap();
+      await check(name);
+      const same = await sameNames(page);
+      if (same.length) found[`${name}, same names`] = same;
+      await page.locator('.night-body').evaluate(el => el.scrollTo(0, 0));
+      if (size.width === 844) await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+    }
+    if (!(names as readonly string[]).includes('Герої')) continue;
+    await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Герої', exact: true }).tap();
+    for (const node of await page.locator('.skill-node').all()) {
+      await node.evaluate(el => (el as HTMLElement).click());
+      const name = (await page.locator('.skill-details h3').textContent())!;
+      await check(name);
+      const action = page.locator('.skill-learn');
+      if (await action.isEnabled()) {
+        await action.tap();
+        if (await page.locator('.skill-confirm').count()) {
+          await check(`${name}, confirm`);
+          await page.getByRole('button', { name: 'Ні', exact: true }).tap();
+        }
+      }
+    }
+    await page.getByRole('button', { name: 'Закрити' }).tap();
+    await check('map');
+  }
+  expect(found).toEqual({});
 });
 
 for (const size of sizes) for (const large of [false, true]) test(`staff and shift cards fit beside the note at ${size.width}, large text ${large}`, async ({ page }) => {

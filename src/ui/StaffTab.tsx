@@ -68,7 +68,7 @@ export function StaffTab({ data, cash, session, showSkill, showShift }: { data: 
       for (let before; (before = next.prerequisites.find(id => !data.skills.includes(id)));) next = findSkill(before)!;
       // Upkeep and every wage that would be due with this one.
       const due = upkeepOf(data) + data.staff.reduce((sum, { id, works }) => sum + (works && id !== worker.id ? findWorker(id)!.wageMinor : 0), worker.wageMinor);
-      const button = (label: string, act: () => void) => <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); act(); } }}>{label}</button>;
+      const button = (label: string, act: () => void, spoken?: string) => <button type="button" aria-label={spoken} disabled={data.pending} onClick={event => { if (event.detail <= 1) { if (event.detail === 0) event.currentTarget.closest('details')?.querySelector('summary')?.focus(); act(); } }}>{label}</button>;
       return <section className="staff-card" key={worker.id} aria-label={worker.name}>
         <details className="item-card night-item-card">
         <summary><Portrait who={worker.frame} /><span><strong>{worker.name}</strong> · {worker.role} · {money(worker.wageMinor)} за зміну<br />{hired ? (hired.works ? 'На зміні' : 'Не на зміні') : worker.about}</span></summary>
@@ -83,11 +83,11 @@ export function StaffTab({ data, cash, session, showSkill, showShift }: { data: 
         {cash < due && (session || hired?.works) && <p className="staff-warning">Каси може не вистачити: утримання й плата разом — {money(due)}, а зараз є {money(cash)}. Якщо виручка не покриє різниці, {worker.name} отримає менше й не вийде, доки не повернеш на зміну.</p>}
         {locked ? <>
           <p>Щоб найняти, {payersOf(skill).map(hero => heroRoles[hero].dative).join(' і ')} потрібна навичка «{skill.name}».{next !== skill && ` Спершу вивчи «${next.name}».`}</p>
-          {button('До навички', () => showSkill(next.id))}
+          {button('До навички', () => showSkill(next.id), `До навички «${next.name}»: ${worker.name}`)}
         </> : session && <div className="staff-actions">
           {hired ? <>
-            {button(hired.works ? 'Зняти зі зміни' : 'Повернути на зміну', () => session.setShift(worker.id, !hired.works))}
-            {button('Звільнити', () => session.dismissWorker(worker.id))}
+            {button(hired.works ? 'Зняти зі зміни' : 'Повернути на зміну', () => session.setShift(worker.id, !hired.works), `${hired.works ? 'Зняти зі зміни' : 'Повернути на зміну'}: ${worker.name}`)}
+            {button('Звільнити', () => session.dismissWorker(worker.id), `Звільнити: ${worker.name}`)}
           </> : button(`Найняти: ${worker.name}`, () => session.hireWorker(worker.id))}
         </div>}
         {hired && worker.id === 'assistant-1' && <div>

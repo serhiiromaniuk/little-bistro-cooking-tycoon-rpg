@@ -102,7 +102,7 @@ test('the first night leads by its hints to a purchase and the guest book, which
   await page.screenshot({ path: test.info().outputPath('shop-action-hint.png') });
   await outlined.focus();
   await page.keyboard.press('Enter');
-  await expect(button(page, 'Куплено')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Куплено/ })).toBeVisible();
   await expect(page.locator('.night-item-card', { hasText: 'Зручні стільці' }).locator('summary')).toBeFocused();
   await expect.poll(async () => (await saved(page))?.items).toEqual(['comfy-chairs']);
 
@@ -428,7 +428,7 @@ test('a staff skill link puts keyboard focus on its destination', async ({ page 
   await button(page, 'Персонал').tap();
   const card = page.locator('.night-body details').filter({ has: page.locator('button', { hasText: 'До навички' }) }).first();
   await card.locator('summary').tap();
-  const link = card.getByRole('button', { name: 'До навички', exact: true });
+  const link = card.getByRole('button', { name: /^До навички/ });
   await link.focus();
   await page.keyboard.press('Enter');
   const selected = page.locator('.skill-node[aria-pressed="true"]');

@@ -664,7 +664,7 @@ test('844×390: three days from the title by pictures, taps and hand work', oneE
     await button(page, 'До ночі').tap();
     await expect(page.getByRole('heading', { name: `Ніч · День ${day}` })).toBeVisible();
     await page.clock.runFor(300);
-    const add = button(page, 'Додати в меню й до кошика');
+    const add = button(page, /^Додати в меню й до кошика/);
     await add.tap();
     await expect(add).toHaveCount(0);
     const fill = button(page, 'Додати потрібні продукти до кошика');

@@ -49,6 +49,8 @@
 .night-content .skill-node[data-route]:not([data-hinted]) { outline: 3px dashed #a2461f; outline-offset: 3px; }
 /* 16 px keeps iOS from zooming the page into the field. */
 .skill-search { flex: none; box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 .5rem; border: 2px solid #745039; border-radius: .45rem; background: #fffaf0; color: #3e3126; font: inherit; font-size: 16px; }
+/* The browser's own grey is too faint on this field. */
+.skill-search::placeholder { color: #6b5a4a; opacity: 1; }
 .skill-links ol { margin: 0; padding-left: 1.3rem; }
 .night-content .skill-links .skill-link { display: flex; align-items: center; gap: .35rem; width: 100%; min-width: 0; margin: .3rem 0 0; padding: .2rem .4rem; border: 2px solid #a96d2e; border-radius: .45rem; background: #fff1ca; color: #382c20; font: inherit; text-align: left; }
 

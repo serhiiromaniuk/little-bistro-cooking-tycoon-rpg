@@ -124,8 +124,8 @@ export function NightScreen({ day, cash, next, session, data, hint = null, scene
       {recipeCards(night).map(dish => { const { id, name } = dish; return <section className="night-loan night-recipe" key={id} aria-label={`Новий рецепт: ${name}`}>
         <Icon of="dish" id={id} />
         <p><strong>Новий рецепт: {name}</strong></p>
-        <button type="button" disabled={data.pending} onClick={event => { if (event.detail > 1) return; session.acceptRecipe(id); setWanted(null); setTab('stock'); }}>Додати в меню й до кошика</button>
-        <button type="button" disabled={data.pending} onClick={event => { if (event.detail <= 1) session.declineRecipe(id); }}>Не зараз</button>
+        <button type="button" aria-label={`Додати в меню й до кошика: ${name}`} disabled={data.pending} onClick={event => { if (event.detail > 1) return; session.acceptRecipe(id); setWanted(null); setTab('stock'); }}>Додати в меню й до кошика</button>
+        <button type="button" aria-label={`Не зараз: ${name}`} disabled={data.pending} onClick={event => { if (event.detail <= 1) session.declineRecipe(id); }}>Не зараз</button>
         <small>Шлях: {recipePath(dish)}</small>
       </section>; })}
       <DistrictBulletin seed={data.seed} items={data.items} finished={finishedProjects(data)} day={day + 1} folded />
