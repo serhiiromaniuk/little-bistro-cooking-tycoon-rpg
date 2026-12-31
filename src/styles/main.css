@@ -322,7 +322,7 @@ p.prep-count { justify-content: center; }
 .report-week p, .report-advice p { margin: .25rem 0; }
 .report-advice > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .strategy-content .report-advice button { margin-top: .25rem; }
-.report-advice small { display: block; font-size: .75rem; opacity: .8; }
+.report-advice small { display: block; font-size: .75rem; }
 /* The paper fills the safe rectangle. The rail and heading never enter the scrollport. */
 .game-screen:has(.night-screen) { overflow: clip; }
 .strategy-screen.night-screen {

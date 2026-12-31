@@ -79,3 +79,47 @@ for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] a
     await expect(page.getByRole('heading', { name: 'Ніч · День 11' })).toBeVisible();
   });
 }
+
+for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] as const) {
+  for (const large of [false, true]) test(`weekly report and advice ${width}×${height}, large ${large}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width, height });
+    await page.addInitScript(value => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
+      localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText: value, motion: 'reduce' }));
+      addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.game-screen { --safe-top: 20px !important; --safe-right: 20px !important; --safe-bottom: 20px !important; --safe-left: 20px !important }';
+        document.head.append(style);
+      });
+    }, large);
+    const state = createGameState(0);
+    Object.assign(state, { day: 7, history: past.slice(0, 6), cashMinor: 150_000, arrivals: [], story: { learned: ['intro', 'first-evening', 'first-week'], opened: [], hints: false } });
+    state.ledger.openingMinor = state.cashMinor;
+    state.phase = 'closing';
+    beginEvening(state, []);
+    await page.goto('/?renderer=canvas');
+    await seedSave(page, state);
+    await page.reload();
+    await page.getByRole('button', { name: 'Продовжити', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).click();
+    await page.getByRole('button', { name: 'Зрозуміло' }).click();
+    const report = page.locator('.strategy-screen');
+    await expect(report.locator('.report-advice')).toContainText('У що вкласти далі');
+    expect.soft(await faults(report), 'advice').toEqual([]);
+    await report.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    const week = report.locator('.report-week');
+    await expect(week).toContainText('Звіт за тиждень');
+    expect.soft(await faults(report), 'weekly details').toEqual([]);
+    if (width === 844) {
+      await week.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: test.info().outputPath('weekly.png') });
+    }
+    const choice = report.locator('.report-advice button').filter({ hasText: 'Зручні стільці' });
+    await choice.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Ніч · День 7' })).toBeVisible();
+    await expect(page.locator('.night-item-card summary', { hasText: 'Зручні стільці' })).toBeVisible();
+  });
+}

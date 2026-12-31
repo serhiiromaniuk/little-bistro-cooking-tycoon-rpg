@@ -143,7 +143,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check pause, graphics and comic accessibility at all four sizes and both text scales.
   - [x] [worker] Complete RL 6 for title, copies and save-error journeys at all four sizes and both text scales.
   - [x] [worker] Check the default evening report, details, history and night transition at all four sizes and both text scales.
-  - [ ] [worker] Complete RL 6 for remaining report variants and journeys, including advice, weekly and diagnostic reports, at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check the weekly report and its chair advice journey at all four sizes and both text scales.
+  - [ ] [worker] Complete RL 6 for remaining daily advice and report variants at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Complete RL 6 for diagnostic report journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete RL 6 for explanation cards, fullscreen note and rotation journeys at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Complete remaining RL 6 journey checks, including a whole day by keyboard and by taps without harness commands, and fix failures.
 
@@ -187,5 +189,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- `tests/e2e/report-access.spec.ts` covers the default evening report and history on the production build in Chromium and WebKit.
-- Complete report variants and advice journeys in the next report slice.
+- Weekly report and chair advice access are covered in `tests/e2e/report-access.spec.ts`.
+- Remaining daily advice variants and diagnostic reports are separate slices.
