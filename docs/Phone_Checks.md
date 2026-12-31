@@ -373,3 +373,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Two- to four-dish board separation: real-phone visual check pending.
 
 - Five-dish board and automatic display: real-phone visual check pending.
+
+- Six-dish board and automatic display: real-phone readability and placement remain unchecked.

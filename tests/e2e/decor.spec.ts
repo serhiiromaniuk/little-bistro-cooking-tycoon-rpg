@@ -254,7 +254,7 @@ for (const hall of ['start', 'large'] as const) {
   for (const terrace of [false, true]) {
     for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
       for (const automatic of [false, true]) {
-        for (const count of [1, 2, 3, 4, 5]) {
+        for (const count of [1, 2, 3, 4, 5, 6]) {
           test(`the ${count}-dish board clears the entrance and tables, ${hall}, terrace ${terrace}, ${viewport.width}, automatic ${automatic}`, async ({ page }) => {
             await page.setViewportSize(viewport);
             await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -282,6 +282,10 @@ for (const hall of ['start', 'large'] as const) {
             expect(lines.every(line => / · \d+(?:\.\d+)? ₴$/.test(line))).toBe(true);
             expect(strikes).toHaveLength(count);
             expect(board).not.toBeNull();
+            expect(board!.left).toBeGreaterThanOrEqual(0);
+            expect(board!.top).toBeGreaterThanOrEqual(0);
+            expect(board!.right).toBeLessThanOrEqual(viewport.width);
+            expect(board!.bottom).toBeLessThanOrEqual(viewport.height);
             for (const [id, box] of Object.entries({ ...obstacles, name })) {
               expect(board!.bottom <= box.top || board!.top >= box.bottom || board!.right <= box.left || board!.left >= box.right, id).toBe(true);
             }
@@ -303,8 +307,8 @@ for (const hall of ['start', 'large'] as const) {
               expect(display!.right).toBeLessThanOrEqual(board!.right);
               expect(display!.bottom).toBeLessThanOrEqual(board!.bottom);
             }
-            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 5)
-              await page.screenshot({ path: test.info().outputPath('five-dish-board.png') });
+            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 6)
+              await page.screenshot({ path: test.info().outputPath('six-dish-board.png') });
           });
         }
       }
