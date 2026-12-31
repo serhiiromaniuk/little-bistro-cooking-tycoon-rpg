@@ -254,7 +254,7 @@ for (const hall of ['start', 'large'] as const) {
   for (const terrace of [false, true]) {
     for (const viewport of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) {
       for (const automatic of [false, true]) {
-        for (const count of [1, 2, 3, 4, 5, 6]) {
+        for (const count of [1, 2, 3, 4, 5, 6, 7]) {
           test(`the ${count}-dish board clears the entrance and tables, ${hall}, terrace ${terrace}, ${viewport.width}, automatic ${automatic}`, async ({ page }) => {
             await page.setViewportSize(viewport);
             await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
@@ -307,8 +307,8 @@ for (const hall of ['start', 'large'] as const) {
               expect(display!.right).toBeLessThanOrEqual(board!.right);
               expect(display!.bottom).toBeLessThanOrEqual(board!.bottom);
             }
-            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 6)
-              await page.screenshot({ path: test.info().outputPath('six-dish-board.png') });
+            if (hall === 'large' && terrace && viewport.width === 844 && automatic && count === 7)
+              await page.screenshot({ path: test.info().outputPath('seven-dish-board.png') });
           });
         }
       }

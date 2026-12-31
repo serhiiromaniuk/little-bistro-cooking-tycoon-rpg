@@ -105,7 +105,8 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep two- to four-dish boards clear of the doorway and nearby tables.
   - [x] [worker] Keep the five-dish menu board clear of the doorway and nearby tables.
   - [x] [worker] Fit six-dish menus around the doorway in src/scene/BistroScene.ts.
-  - [ ] [worker] Fit menus of seven or more dishes and the full menu board on the building around the doorway in src/scene/BistroScene.ts. Keep every price and strikeout visible, including the auto-stop display; decor.spec.ts must check separation in both halls at 667×320 and 844×390, with and without the terrace.
+  - [x] [worker] Fit seven-dish menus around the doorway in src/scene/BistroScene.ts.
+  - [ ] [worker] Fit menus of eight or more dishes and the full menu board on the building around the doorway in src/scene/BistroScene.ts. Keep every price and strikeout visible, including the auto-stop display; decor.spec.ts must check separation in both halls at 667×320 and 844×390, with and without the terrace.
   - [ ] [worker] Keep the till guest, table 2 and Mira readable together in src/scene/BistroScene.ts. In figures.spec.ts the payer stands over the number and the dish and patience tags hide Mira. Check the real approach and departure as well as the seeded queue. Done when figures and room-signals prove the marks clear faces and numbers in the two halls, without changing seats or routes, and the 844×390 pictures show who pays.
 
 - [ ] T50 The other screens (RL (d)), 12 turns.
@@ -155,4 +156,5 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Six-dish boards clear the doorway and tables; larger menus still need a layout on the building.
+- Seven-dish boards clear the entrance and tables; larger boards need a layout that stays on the building.
+- `npm run check` reached Vitest but produced no further output for over five minutes; stopped without a result.

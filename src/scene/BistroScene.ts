@@ -205,9 +205,9 @@ const NAME_AT = (() => { const { x, y } = project({ x: startLayout.size.w, y: 0 
 /** Each dish has a line of the board this high. */
 const BOARD_LINE = 14;
 /** Short boards fit farther right, clear of the first table and above the entrance. */
-const boardShift = (count: number) => count >= 1 && count <= 6 ? 40 : 0;
+const boardShift = (count: number) => count >= 1 && count <= 7 ? 40 : 0;
 /** Raise the longer short boards to keep their lower edge clear of the entrance. */
-const boardRise = (count: number) => count >= 5 && count <= 6 ? (count - 4) * BOARD_LINE : 0;
+const boardRise = (count: number) => count >= 5 && count <= 7 ? (count - 4) * BOARD_LINE : 0;
 /** The availability display uses a 40 × 40 picture with its foot at (20, 34). */
 const AUTO_BOARD = { left: BOARD.x - 37, top: BOARD.y + 2, right: BOARD.x + 3, bottom: BOARD.y + 42 };
 
@@ -1689,7 +1689,8 @@ export class BistroScene extends Phaser.Scene {
     // A long unbroken name stays on one line and cannot grow down over menu prices.
     this.nameSign.setScale(Math.min(1, 200 / this.nameSign.width));
     const plate = { width: Math.max(90, this.nameSign.displayWidth + 2 * SIGN_EDGE), height: Math.max(2 * SIGN_EDGE + 8, this.nameSign.displayHeight + 14) };
-    const left = NAME_AT.x - plate.width / 2, top = NAME_AT.y - (board.menu.length === 6 ? BOARD_LINE : 0);
+    const left = NAME_AT.x - plate.width / 2;
+    const top = board.menu.length <= 7 ? Math.min(NAME_AT.y, BOARD.y - rise - plate.height - 2) : NAME_AT.y;
     this.namePanel({ left, top, ...plate });
     this.nameSign.setPosition(left + plate.width / 2, top + plate.height / 2);
     const height = 18 + BOARD_LINE * board.menu.length;
