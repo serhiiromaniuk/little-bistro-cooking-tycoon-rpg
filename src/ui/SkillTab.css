@@ -72,5 +72,5 @@
 /* Keep the map and its actions together even in the shortest landscape view. */
 @container (width < 440px) {
   .night-body .heroes { grid-template-columns: 1fr; }
-  .skill-details { width: 40%; }
+  .skill-details { width: 40%; min-width: 140px; flex-shrink: 0; }
 }

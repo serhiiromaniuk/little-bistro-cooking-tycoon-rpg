@@ -159,10 +159,10 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
       {back && <button type="button" aria-label="До попередньої навички" onClick={back}>←</button>}
       <button type="button" aria-label="Закрити" onClick={close}>✕</button>
     </div>
+    <div className="skill-text" aria-live="polite">
     {action && confirming && <p className="skill-confirm" role="alert">{owned
       ? `Віддати за ${money(RESPEC_MINOR)}? Повернеться ${points(skill)}.${shoes ? ' Гроші за взуття не повернуться.' : ''}`
       : `Вивчити? Спишеться ${points(skill)}${skill.costMinor ? ` і ${money(skill.costMinor)}` : ''}.${skill.gains ? ` ${skill.gains}` : ''}${skill.upkeepMinor ? ` Утримання подорожчає на ${money(skill.upkeepMinor)} за день.` : ''}`}</p>}
-    <div className="skill-text" aria-live="polite">
       <h3><Icon of="skill" id={skill.id} />{skill.name}</h3>
       {owned && <p><strong>✓ Вивчено</strong></p>}
       {quote && <>
@@ -278,7 +278,7 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
       follow={id => show(id, [...trail, skill.id])} back={trail.length ? () => show(trail.at(-1)!, trail.slice(0, -1)) : undefined} />
       : <aside className="skill-details">
         {/* The keyboard's own key puts it away, so the results can be seen. */}
-        <input type="search" className="skill-search" aria-label="Пошук навички" placeholder="Пошук за назвою" autoComplete="off" enterKeyHint="search"
+        <input type="search" className="skill-search" aria-label="Пошук навички" placeholder="Пошук" autoComplete="off" enterKeyHint="search"
           value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
         <div className="skill-text" aria-live="polite">
           {query.trim() ? <div className="skill-links">

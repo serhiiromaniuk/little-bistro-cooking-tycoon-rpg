@@ -250,6 +250,7 @@ for (const size of sizes) {
       if (await action.isEnabled()) {
         await action.tap();
         if (await page.locator('.skill-confirm').count()) {
+          await expect(page.locator('.skill-text .skill-confirm')).toBeVisible();
           await check(`${name}, confirm`);
           await page.getByRole('button', { name: 'Ні', exact: true }).tap();
         }
