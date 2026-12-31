@@ -386,3 +386,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Shop hint and purchase or sale focus: real-phone behavior remains unchecked.
 
 - Stock purchase focus and guided route: real-phone behavior remains unchecked.
+
+- Menu price controls and keyboard focus: real-phone behavior remains unchecked.

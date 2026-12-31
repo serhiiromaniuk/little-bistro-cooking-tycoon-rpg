@@ -331,6 +331,32 @@ test('ten units of one product come 5% cheaper once D07 is learned', oneEngine, 
   expect((await saved(page)).batches.slice(-3).map(({ count, unitCostMinor }) => [count, unitCostMinor])).toEqual([[9, 700], [10, 1710], [10, 95]]);
 });
 
+test('keyboard price changes keep focus on the dish even at the price limits', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  Object.assign(state, { phase: 'night' });
+  state.prices.tea = 4400;
+  await seedSave(page, state);
+  await page.reload();
+  await resume(page);
+
+  await button(page, 'Меню').tap();
+  const summary = page.locator('.item-card summary', { hasText: 'Чай' });
+  await summary.tap();
+  const increase = button(page, 'Збільшити ціну: Чай');
+  const decrease = button(page, 'Зменшити ціну: Чай');
+  await increase.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await saved(page)).prices.tea).toBe(4500);
+  await expect(increase).toBeDisabled();
+  await expect(summary).toBeFocused();
+  await decrease.focus();
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await saved(page)).prices.tea).toBe(4400);
+  await expect(summary).toBeFocused();
+});
+
 test('the electronic queue takes the order of a guest who sits down, with no table tap', oneEngine, async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   await page.goto('/?renderer=canvas');
