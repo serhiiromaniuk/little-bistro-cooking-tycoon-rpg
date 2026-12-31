@@ -8,6 +8,7 @@ import { strips } from '../../src/content/comics';
 import { explanations, lessons } from '../../src/content/story';
 
 const sizes = [{ width: 667, height: 320 }, { width: 844, height: 390 }];
+const allSizes = [...sizes, { width: 926, height: 428 }, { width: 915, height: 412 }];
 const everyNote = [...strips.map(x => x.id), ...lessons.map(x => x.id), ...explanations.map(x => x.id)];
 
 /** Little money, no food and no staff, with works under way: the night's help cards and refusals. */
@@ -127,7 +128,7 @@ async function closeNote(page: Page) {
   await expect(page.locator('.fullscreen-note')).toHaveCount(0);
 }
 
-for (const size of sizes) for (const large of [false, true]) test(`night keyboard focus wraps around visible controls at ${size.width}, large text ${large}`, async ({ page }) => {
+for (const size of allSizes) for (const large of [false, true]) test(`night keyboard focus wraps around visible controls at ${size.width}, large text ${large}`, async ({ page }) => {
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   await openNight(page, size, fullNight());
   const screen = page.locator('.night-screen');
@@ -206,7 +207,7 @@ test('closed construction cards identify completed projects', async ({ page }) =
   await expect(hall).not.toHaveAttribute('open');
 });
 
-for (const size of sizes) for (const large of [false, true]) test(`keyboard focus stays on a fitting card after changing it at ${size.width}, large text ${large}`, async ({ page }) => {
+for (const size of allSizes) for (const large of [false, true]) test(`keyboard focus stays on a fitting card after changing it at ${size.width}, large text ${large}`, async ({ page }) => {
   await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
   await openNight(page, size, fullNight());
   await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name: 'Будівництво' }).tap();
@@ -226,7 +227,7 @@ for (const size of sizes) for (const large of [false, true]) test(`keyboard focu
   await page.screenshot({ path: test.info().outputPath('fitting-focus.png') });
 });
 
-for (const size of [...sizes, { width: 926, height: 428 }, { width: 915, height: 412 }]) {
+for (const size of allSizes) {
   for (const large of [false, true]) test(`late game night tabs and skill details fit at ${size.width}×${size.height}, large text ${large}`, async ({ page }) => {
     await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
     test.slow();

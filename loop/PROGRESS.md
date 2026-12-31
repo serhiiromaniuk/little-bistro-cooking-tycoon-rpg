@@ -134,7 +134,9 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Bring pause, graphics settings, comics, explanation cards and rotation into the same design in src/ui/{PauseOverlay,Comic,RotateHint,FullscreenNote}.tsx and their styles.
   - [x] [worker] Cover pause, graphics, comic, explanation and fullscreen layouts at both text sizes and the smallest landscape, including picture and text fit, viewport safe edges and a portrait round trip.
   - [x] [worker] Check opened night sections and skill details for layout at all four landscape sizes and both text scales.
-  - [ ] [worker] Check night screens for contrast, accessible labels, Ukrainian text, safe edges and keyboard order and focus return at all four sizes and both text scales; include opened cards and hints, fix failures, and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check night focus boundaries and fitting-card focus return at all four sizes and both text scales.
+  - [ ] [worker] Check night screens for contrast, accessible labels, Ukrainian text and safe edges at all four sizes and both text scales; include opened cards and hints, fix failures, and inspect 844×390 pictures in Chromium and WebKit.
+  - [ ] [worker] Check remaining night keyboard order and focus return across sections, opened cards and hints at all four sizes and both text scales; fix failures.
   - [ ] [worker] Complete RL 6 for the other finished screens and their journeys: contrast, labels, Ukrainian text, tap areas, clipping, keyboard order, focus return, errors and safe edges at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
 
 **Stop before sound (owner, 29.12).** Planners open no slice for T51, T52 or T53. When only they are left, the planner ticks nothing of them, writes «Sound waits for the owner» under "Needs owner" and ends with `<<LOOP:BLOCKED>>`.
@@ -176,5 +178,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- The late-game night layout audit now includes 926×428 and 915×412 at both text scales; it opens cards and checks all sections and skill details.
-- RL 6 still needs the remaining night accessibility checks and other screen journeys in the slices above.
+- Night focus boundaries and fitting-card focus return pass at all four sizes and both text scales in Chromium and WebKit.
+- Remaining night accessibility and other screen journeys are in the slices above.
+- `npm run check` was stopped after Vitest produced no results for several minutes; typecheck passed.
