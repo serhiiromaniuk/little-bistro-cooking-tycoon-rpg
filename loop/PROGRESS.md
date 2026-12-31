@@ -137,7 +137,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Check night focus boundaries and fitting-card focus return at all four sizes and both text scales.
   - [x] [worker] Check night screens for Ukrainian text at all four sizes and both text scales, including opened cards and the supplies hint.
   - [x] [worker] Check night screens for contrast and accessible labels at all four sizes and both text scales, including opened cards and hints; fix failures.
-  - [ ] [worker] Check night screens for safe edges at all four sizes and both text scales, including opened cards and hints; fix failures and inspect 844×390 pictures in Chromium and WebKit.
+  - [x] [worker] Check night screens for safe edges at all four sizes and both text scales, including opened cards and hints; fix failures and inspect 844×390 pictures in Chromium and WebKit.
   - [ ] [worker] Check remaining night keyboard order and focus return across sections, opened cards and hints at all four sizes and both text scales; fix failures.
   - [ ] [worker] Complete RL 6 for the other finished screens and their journeys: contrast, labels, Ukrainian text, tap areas, clipping, keyboard order, focus return, errors and safe edges at all four sizes and both text scales; fix failures and inspect 844×390 pictures in Chromium and WebKit.
 
@@ -175,13 +175,15 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Later
 
+- Large text at 667×320: the night title wraps to three lines and leaves about 110 px for the section under it.
 - T50 night and daytime rail, hints and remaining cards: closed on 31.12 after nine polish turns; not verified against its full acceptance. The last screen check covers the guided route and all ten sections at both text sizes.
 - Lunch guest pairs and Mira seating guests by hand: after the owner's next playtest (`docs/Playtest1.md` (a) 4).
 
 ## Handoff
 
-- Night contrast and spoken names pass at all sizes and scales in both engines (`late-game.spec.ts`); `faults` now counts CSS opacity, field text and unnamed pictures.
-- Repeated buttons name their subject in `aria-label`, starting with the visible words.
-- `button:hover` must stay `:where(:hover)`: a phone keeps hover after a tap, and it beat the night's paper buttons.
-- The shared access audit reports expanded staff summaries past the safe edge after scrolling them; check its scrolling before treating these as layout defects.
+- Night safe edges pass at all sizes and scales in both engines (`late-game.spec.ts`, `walkNight`).
+- While a skill asks to confirm, only the two answers show; «←» and «✕» return after it.
+- The access audit judges only the part of a tall control that its scrolling list shows.
+- A test tapping «Так, …» right after «Вивчити» waits 600 ms: it is the same spot, so the double-tap guard ignores it.
+- `button:hover` must stay `:where(:hover)`; repeated buttons name their subject in `aria-label`.
 - Unit tests take about 7 minutes; do not stop them.

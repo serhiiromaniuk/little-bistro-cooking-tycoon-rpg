@@ -565,6 +565,8 @@ for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) t
   await button(page, 'Віддати').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.skill-confirm')).toBeVisible();
+  // It stands where «Вивчити» was tapped: any sooner is a double tap, which the answer ignores.
+  await page.waitForTimeout(600);
   await button(page, 'Так, віддати').tap();
   await expect.poll(async () => (await saved(page))?.skills).not.toContain('D01');
 

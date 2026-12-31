@@ -231,24 +231,21 @@ async function sameNames(page: Page) {
   return [...new Set(names.filter((name, i) => names.indexOf(name) !== i))];
 }
 
-for (const size of allSizes) for (const large of [false, true]) test(`night contrast and labels at ${size.width}, large text ${large}`, async ({ page }) => {
-  test.setTimeout(240_000);
-  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
-  const found: Record<string, string[]> = {};
-  const check = async (name: string) => {
-    const problems = await readingFaults(page);
-    if (problems.length) { found[name] = problems; await page.screenshot({ path: test.info().outputPath(`${name}.png`) }); }
-  };
+/**
+ * Every night section with its cards opened, every skill's details and question, and the three nights
+ * that differ: emergency food with a hint, the loan, and a full bistro.
+ */
+async function walkNight(page: Page, size: { width: number; height: number }, check: (name: string) => Promise<void>, section: (name: string) => Promise<void> = async () => {}, prepare: () => Promise<unknown> = async () => {}) {
   for (const [night, names] of [[shortNight('supplies'), tabs], [shortNight('loan'), ['Запаси']], [fullNight(), [...tabs, 'Лабораторія']]] as const) {
     await openNight(page, size, night);
+    await prepare();
     await check('with the note');
     await closeNote(page);
     for (const name of names) {
       await page.getByRole('navigation', { name: 'Ніч' }).getByRole('button', { name, exact: true }).tap();
       for (const summary of await page.locator('.night-body summary').all()) await summary.tap();
       await check(name);
-      const same = await sameNames(page);
-      if (same.length) found[`${name}, same names`] = same;
+      await section(name);
       await page.locator('.night-body').evaluate(el => el.scrollTo(0, 0));
       if (size.width === 844) await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
     }
@@ -270,6 +267,40 @@ for (const size of allSizes) for (const large of [false, true]) test(`night cont
     await page.getByRole('button', { name: 'Закрити' }).tap();
     await check('map');
   }
+}
+
+for (const size of allSizes) for (const large of [false, true]) test(`night contrast and labels at ${size.width}, large text ${large}`, async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  const found: Record<string, string[]> = {};
+  await walkNight(page, size, async name => {
+    const problems = await readingFaults(page);
+    if (problems.length) { found[name] = problems; await page.screenshot({ path: test.info().outputPath(`${name}.png`) }); }
+  }, async name => {
+    const same = await sameNames(page);
+    if (same.length) found[`${name}, same names`] = same;
+  });
+  expect(found).toEqual({});
+});
+
+/** Controls and words the audit finds past the safe edge, and the fixed pieces that never scroll. */
+async function edgeFaults(page: Page) {
+  const problems = (await faults(page.locator('.night-screen'))).filter(fault => /safe edge/.test(fault));
+  const fixed = await page.locator('.night-paper, .night-head, .night-tabs, .night-body, .back-button, .fullscreen-note').evaluateAll(boxes => boxes.flatMap(el => {
+    const r = el.getBoundingClientRect();
+    return r.left < 19 || r.top < 19 || r.right > innerWidth - 19 || r.bottom > innerHeight - 19 ? [`past the safe edge: ${el.className}`] : [];
+  }));
+  return [...problems, ...fixed];
+}
+
+for (const size of allSizes) for (const large of [false, true]) test(`night safe edges at ${size.width}, large text ${large}`, async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  const found: Record<string, string[]> = {};
+  await walkNight(page, size, async name => {
+    const problems = await edgeFaults(page);
+    if (problems.length) { found[name] = problems; await page.screenshot({ path: test.info().outputPath(`${name}-edge.png`) }); }
+  }, async () => {}, () => page.addStyleTag({ content: '.game-screen { --safe-top: 20px !important; --safe-right: 20px !important; --safe-bottom: 20px !important; --safe-left: 20px !important }' }));
   expect(found).toEqual({});
 });
 

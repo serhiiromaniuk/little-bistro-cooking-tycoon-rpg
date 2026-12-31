@@ -156,9 +156,12 @@ export function SkillDetails({ skill, data, cash, hinted, learn, refund, close, 
         <button type="button" onClick={once(() => setConfirming(false))}>Ні</button>
       </> : <button type="button" className="skill-learn" data-hinted={hinted || undefined} disabled={data.pending || action.blocked}
         onClick={once(action.ask ? () => setConfirming(true) : action.act)}>{action.label}</button>)}
-      {/* Tapped again and again it goes further back, so it takes a quick second tap too. */}
-      {back && <button type="button" aria-label="До попередньої навички" onClick={back}>←</button>}
-      <button type="button" aria-label="Закрити" onClick={close}>✕</button>
+      {/* While it asks, the answers need the whole row; «Ні» leads back to these. */}
+      {!confirming && <>
+        {/* Tapped again and again it goes further back, so it takes a quick second tap too. */}
+        {back && <button type="button" aria-label="До попередньої навички" onClick={back}>←</button>}
+        <button type="button" aria-label="Закрити" onClick={close}>✕</button>
+      </>}
     </div>
     <div className="skill-text" aria-live="polite">
     {action && confirming && <p className="skill-confirm" role="alert">{owned

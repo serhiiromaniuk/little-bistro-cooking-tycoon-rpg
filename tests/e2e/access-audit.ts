@@ -40,7 +40,15 @@ export function faults(root: Locator): Promise<string[]> {
       const target = control instanceof HTMLInputElement && control.labels?.[0] ? control.labels[0] : control;
       const box = target.getBoundingClientRect();
       if (box.width < 43.9 || box.height < 43.9) found.add(`smaller than 44×44 (${Math.round(box.width)}×${Math.round(box.height)}): ${describe(control)}`);
-      if (outside(box, 1)) found.add(`past the safe edge: ${describe(control)}`);
+      // A list scrolls what is taller than itself: only the part it shows can be past the edge.
+      let top = box.top, bottom = box.bottom;
+      for (let el = target.parentElement; el && el !== root; el = el.parentElement) {
+        if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+        const port = el.getBoundingClientRect();
+        top = Math.max(top, port.top);
+        bottom = Math.min(bottom, port.bottom);
+      }
+      if (outside(new DOMRect(box.left, top, box.width, bottom - top), 1)) found.add(`past the safe edge: ${describe(control)}`);
       const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       if (!target.contains(hit)) found.add(`covered by ${hit && describe(hit)}: ${describe(control)}`);
       const spoken = control.getAttribute('aria-label') ?? (control instanceof HTMLSelectElement || control instanceof HTMLInputElement ? control.labels?.[0]?.textContent : null) ?? [...control.childNodes]
