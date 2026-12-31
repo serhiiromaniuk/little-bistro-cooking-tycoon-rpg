@@ -136,12 +136,12 @@
   position: absolute;
   top: 4px;
   right: 4px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--danger);
+  color: var(--danger);
   font-size: 0;
+  line-height: 1;
 }
+/* Shape as well as colour marks a section the player has not opened. */
+.tab-new span { font-size: 12px; }
 @media (max-height: 320px) {
   .ui-rail .icon { --icon: 22px; }
 }

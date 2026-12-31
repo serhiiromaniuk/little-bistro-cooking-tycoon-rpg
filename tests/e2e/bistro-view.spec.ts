@@ -80,3 +80,44 @@ for (const width of [667, 844]) for (const large of [false, true]) test(`daytime
   await expect(page.getByRole('dialog', { name: 'Пауза' })).toBeVisible();
   await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
 });
+
+for (const width of [667, 844]) for (const large of [false, true]) test(`all daytime sections remain reachable beside the fullscreen note at ${width}, large text ${large}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 667 ? 320 : 390 });
+  await page.addInitScript(largeText => {
+    localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText }));
+    Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined });
+  }, large);
+  await page.goto('/?renderer=canvas');
+  const state = createGameState(1);
+  state.skills = ['F05', 'F06', 'D01', 'D02', 'J01', 'D03', 'D11'];
+  state.reachedBuildMoney = true;
+  state.items = ['breakfast-book'];
+  state.story = fullNight().story;
+  state.lab.book = [{ variantId: 'toast-cheese-mozzarella', name: 'Найніжніша сирна мрія' }];
+  state.menu.push('pancakes', 'toast-cheese-mozzarella');
+  state.mastery = { toast: 8 };
+  await seedSave(page, state);
+  await page.reload();
+  await page.getByRole('button', { name: 'Продовжити', exact: true }).tap();
+  await page.getByRole('dialog', { name: 'Пауза' }).getByRole('button', { name: 'Продовжити' }).tap();
+  const note = page.getByRole('note');
+  await expect(note).toBeVisible();
+  await page.addStyleTag({ content: '.dev-panel { display: none; } .game-screen { --safe-top: 8px; --safe-right: 24px; --safe-bottom: 8px; --safe-left: 24px; }' });
+  await page.getByRole('button', { name: 'Бістро', exact: true }).tap();
+  const screen = page.locator('.night-screen');
+  const nav = screen.getByRole('navigation', { name: 'Бістро' });
+  const names = ['Запаси', 'Магазин', 'Меню', 'Персонал', 'Зміна', 'Будівництво', 'Декор', 'Герої', 'Книга', 'Лабораторія'];
+  const newSection = nav.getByRole('button', { name: 'Персонал', exact: true });
+  await expect(newSection).toHaveAccessibleDescription('Нове');
+  await expect(newSection.locator('.tab-new')).toHaveCSS('color', 'rgb(148, 59, 49)');
+  await expect(newSection.locator('.tab-new span')).toHaveText('★');
+  await page.screenshot({ path: test.info().outputPath('day-bistro-note.png') });
+  for (const name of names) {
+    const button = nav.getByRole('button', { name, exact: true });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.tap();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    const [paper, noteBox] = await Promise.all([screen.locator('.night-paper').boundingBox(), note.boundingBox()]);
+    expect(paper!.x + paper!.width).toBeLessThanOrEqual(noteBox!.x + 1);
+  }
+});

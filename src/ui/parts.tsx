@@ -36,7 +36,7 @@ export function TabRail<T extends string>({ label, tabs, active, hinted, select 
       aria-describedby={isNew ? `new-${id}` : undefined}
       data-hinted={(hinted === id && active !== id) || undefined} onClick={() => select(id)}>
       {icon}{name}
-      {isNew && <small id={`new-${id}`} className="tab-new">Нове</small>}
+      {isNew && <small id={`new-${id}`} className="tab-new"><span aria-hidden="true">★</span>Нове</small>}
     </Button>)}
   </nav>;
 }

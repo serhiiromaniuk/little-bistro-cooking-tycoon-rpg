@@ -402,3 +402,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Keyboard focus after staff section links: real-phone behavior remains unchecked.
 
 - Folded bulletin and first shop card at large text: real-phone visibility remains unchecked.
+
+- Daytime rail and new-section stars beside the fullscreen note: real-phone behavior remains unchecked.
