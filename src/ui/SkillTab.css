@@ -74,3 +74,10 @@
   .night-body .heroes { grid-template-columns: 1fr; }
   .skill-details { width: 40%; min-width: 140px; flex-shrink: 0; }
 }
+
+/* Compact paper cards keep the heroes recognizable and their learned skills readable. */
+.heroes section { background: #f4ead8; color: #3e3028; border: 2px solid #745039; }
+.hero-overview { display: flex; align-items: center; gap: .5rem; }
+.hero-overview .portrait { --portrait: 44px; flex: none; }
+.night-content .heroes summary { min-height: 44px; overflow-wrap: anywhere; cursor: pointer; }
+.heroes li { line-height: 1.45; }

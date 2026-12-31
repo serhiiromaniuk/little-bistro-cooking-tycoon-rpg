@@ -127,7 +127,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep the next stock purchase action visible when the guided ingredient is added.
   - [x] [worker] Keep the skill map and its controls legible at minimum zoom on small landscape screens.
   - [x] [worker] Keep skill confirmations scrollable and search legible on small screens.
-  - [ ] [worker] Finish the heroes and skill map in src/ui/SkillTab.tsx and its styles, with legible details and read-only daytime routes. Cover search, learning, refund and both paths to a joint skill at 667×320 and 844×390.
+  - [x] [worker] Finish the heroes and skill map in src/ui/SkillTab.tsx and its styles, with legible details and read-only daytime routes.
   - [ ] [worker] Finish the guest book and family lab in src/ui/{BookTab,LabTab}.tsx and their styles, preserving read-only daytime routes. Cover guest facts and naming a dish at 667×320 and 844×390.
   - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
   - [ ] [worker] Apply the shared parts to the title, copies and save errors in src/ui/{StartButtons,SaveError,UpdateNote}.tsx and their styles. Keep the date, recovery choices, confirmation and offline progress reachable with safe edges. Done when copy, save-errors and offline cover the real flows and the title fits at both text sizes.
@@ -173,6 +173,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Skill confirmation text scrolls with details; the short search placeholder fits beside the fullscreen note.
-- Heroes, guest book and family lab remain in the following slices.
-- Full check reached unit tests but produced no results; targeted skill-map tests passed.
+- Hero cards use portraits and retain expandable skill descriptions.
+- Chromium and WebKit skill journeys cover both requested sizes; real phone checks remain pending.
+- The full check stalled at unit tests without results; retry it.

@@ -12,6 +12,7 @@ import { hasHappened, isShown, STABLE_SERVINGS, type Unlocks } from '../core/ski
 import type { HeroId } from '../core/state';
 import type { NightData } from './NightScreen';
 import { Icon } from './Icon';
+import { Portrait } from './Portrait';
 
 /** At the smallest a node is still 44 px high (TR §5.2). */
 export const ZOOMS = [0.85, 1, 1.3, 1.7] as const;
@@ -192,7 +193,7 @@ export function Heroes({ data }: { data: Pick<NightData, 'growth' | 'sp' | 'skil
     // A joint skill was paid by both, so both have it.
     const learned = data.skills.map(skill => findSkill(skill)!).filter(skill => payersOf(skill).includes(id));
     return <section key={id} aria-label={heroRoles[id].name}>
-      <p><strong>{heroRoles[id].name} · рівень {level}</strong><br />досвід {xp} з {levelCost(level)} · очок: {data.sp[id]}</p>
+      <div className="hero-overview"><Portrait who={heroRoles[id].frame} /><p><strong>{heroRoles[id].name} · рівень {level}</strong><br />досвід {xp} з {levelCost(level)} · очок: {data.sp[id]}</p></div>
       {learned.length ? <details>
         <summary>Вивчено: {learned.map(skill => skill.name).join(', ')}</summary>
         <ul>{learned.map(skill => <li key={skill.id}><Icon of="skill" id={skill.id} /><span><strong>{skill.name}.</strong> {skill.text}</span></li>)}</ul>

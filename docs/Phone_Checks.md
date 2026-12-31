@@ -412,3 +412,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Skill map at minimum zoom and large text: real-phone visibility remains unchecked.
 
 - Skill confirmation scrolling and search beside the fullscreen note: real-phone behavior remains unchecked.
+
+- T50 heroes and skill map: check portraits, routes and skill actions on a real phone; automated landscape checks only.

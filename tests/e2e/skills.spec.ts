@@ -436,8 +436,8 @@ test('a staff skill link puts keyboard focus on its destination', async ({ page 
   await expect(selected).toBeInViewport();
 });
 
-test('the map finds J02 by name and follows both of its routes and back, without showing hidden skills', async ({ page }) => {
-  await page.setViewportSize({ width: 667, height: 320 });
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) test(`the map finds J02 and follows both routes at ${size.width}`, async ({ page }) => {
+  await page.setViewportSize(size);
   await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
   const state = createGameState(0);
   // Day 2 with nothing written off: F08, D09 and D10 are hidden.
@@ -534,7 +534,7 @@ test('the map finds J02 by name and follows both of its routes and back, without
   for (const control of [button(page, 'Закрити'), button(page, 'До попередньої навички'), button(page, 'Замкнено')]) {
     const box = (await control.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(44);
-    expect(box.x + box.width).toBeLessThanOrEqual(667 - 44);
+    expect(box.x + box.width).toBeLessThanOrEqual(size.width - 44);
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
 
@@ -543,4 +543,42 @@ test('the map finds J02 by name and follows both of its routes and back, without
   await expect(search).toHaveValue('сімейна СПРАВА');
   await page.screenshot({ path: test.info().outputPath('skill-search.png') });
   expect(await scrolled()).toEqual(still);
+});
+
+for (const size of [{ width: 667, height: 320 }, { width: 844, height: 390 }]) test(`skill learning, refund and daytime viewing at ${size.width}`, async ({ page }) => {
+  await page.setViewportSize(size);
+  await page.addInitScript(() => Object.defineProperty(Element.prototype, 'requestFullscreen', { value: undefined }));
+  const state = createGameState(0);
+  Object.assign(state, { phase: 'night', cashMinor: 100000 });
+  state.ledger.openingMinor = state.cashMinor;
+  state.growth['hero-2'].sp = 1;
+  state.story.hints = false;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, state);
+  await reloadAndContinue(page);
+  await button(page, 'Герої').tap();
+  await page.getByRole('searchbox', { name: 'Пошук навички' }).fill('Цікаві спостереження');
+  await page.getByRole('button', { name: /Перейти: Цікаві спостереження/ }).tap();
+  await button(page, 'Вивчити').tap();
+  await expect.poll(async () => (await saved(page))?.skills).toContain('D01');
+  await expect(page.getByRole('region', { name: 'Міра' })).toContainText('Цікаві спостереження');
+  await button(page, 'Віддати').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.skill-confirm')).toBeVisible();
+  await button(page, 'Так, віддати').tap();
+  await expect.poll(async () => (await saved(page))?.skills).not.toContain('D01');
+
+  const day = createGameState(0);
+  day.story.hints = false;
+  await page.goto('/?renderer=canvas');
+  await seedSave(page, day);
+  await reloadAndContinue(page);
+  await button(page, 'Бістро').tap();
+  await button(page, 'Герої').tap();
+  await page.getByRole('searchbox', { name: 'Пошук навички' }).fill('Сімейна справа');
+  await page.getByRole('button', { name: /Перейти: Сімейна справа/ }).tap();
+  await expect(page.getByRole('group', { name: 'Шлях' })).toBeVisible();
+  await expect(page.locator('.skill-learn')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Віддати', exact: true })).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('daytime-skills.png') });
 });
