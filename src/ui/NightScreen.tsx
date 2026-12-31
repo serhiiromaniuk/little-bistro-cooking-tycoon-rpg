@@ -26,7 +26,7 @@ import { finishedProjects } from '../core/works';
 import { recipeCards } from '../core/newRecipes';
 import { recipePath } from '../core/lab';
 import { Icon } from './Icon';
-import { Button, TabRail, trapTab } from './parts';
+import { Button, TabRail } from './parts';
 
 export { money };
 export type NightData = Pick<GameState, 'day' | 'seed' | 'batches' | 'deliveries' | 'items' | 'menu' | 'prices' | 'skills' | 'book' | 'regular' | 'criticPraiseDay' | 'dishwasher' | 'stations' | 'fitted' | 'mastery' | 'preps' | 'wroteOff' | 'shiftHours' | 'devShift' | 'breaks' | 'newRecipes' | 'reputation' | 'training' | 'assistantPrep' | 'familyDish' | 'lab' | 'patchTicks' | 'built' | 'works' | 'bistro'> & { dirtyWare: number; resaleMinor: number; debtMinor: number; loanPortions: number | null; suppliesPortions: number | null; sp: Record<HeroId, number>; basket: BasketLine[]; supplierId: SupplierId; pending: boolean; spending: SpendingReport | null; staff: Pick<GameState['staff'][number], 'id' | 'works' | 'xp' | 'level' | 'jobs'>[]; growth: GameState['growth']; reachedBuildMoney: boolean; opened: Story['opened'] };
@@ -53,7 +53,7 @@ function BistroPanel({ sections, tab, hinted = null, select, viewing = false, ti
   const tabs = sections.map(section => ({
     ...section, name: sectionNames[section.id], icon: <Icon of="section" id={section.id} />,
   }));
-  return <section className="strategy-screen night-screen" aria-labelledby={titleId} onKeyDown={viewing ? trapTab : undefined}>
+  return <section className="strategy-screen night-screen" aria-labelledby={titleId}>
     <div className="night-paper">
       <header className="night-content night-head night-title">
         <h2 ref={heading} id={titleId} tabIndex={-1}>{title}</h2>

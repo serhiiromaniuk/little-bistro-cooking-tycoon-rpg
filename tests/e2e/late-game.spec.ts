@@ -127,6 +127,28 @@ async function closeNote(page: Page) {
   await expect(page.locator('.fullscreen-note')).toHaveCount(0);
 }
 
+for (const size of sizes) for (const large of [false, true]) test(`night keyboard focus wraps around visible controls at ${size.width}, large text ${large}`, async ({ page }) => {
+  await page.addInitScript(largeText => localStorage.setItem('little-bistro-graphics', JSON.stringify({ largeText })), large);
+  await openNight(page, size, fullNight());
+  const screen = page.locator('.night-screen');
+  const first = screen.getByRole('button', { name: 'Перейти до ранку' });
+  // The note remains reachable, while closed stock cards are skipped.
+  const last = page.locator('.fullscreen-note button');
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await last.tap();
+  const back = page.locator('.back-button');
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(first).toBeFocused();
+  await page.screenshot({ path: test.info().outputPath('night-focus.png') });
+});
+
 /** Opens each tab, unfolds what folds, checks it and then its far end. */
 async function auditTabs(page: Page, tabs: readonly string[], size: { width: number; height: number }, capture = false) {
   const found: Record<string, string[]> = {};

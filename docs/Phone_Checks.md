@@ -394,3 +394,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Construction card status by day and night: real-phone behavior remains unchecked.
 
 - Shift cards and staff selectors beside the fullscreen note: real-phone behavior remains unchecked.
+
+- Night keyboard focus with folded cards: real-phone behavior remains unchecked.

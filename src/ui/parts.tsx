@@ -42,9 +42,10 @@ export function TabRail<T extends string>({ label, tabs, active, hinted, select 
 }
 
 /** Tab and Shift+Tab go round inside what covers the screen, never to what lies behind it. */
-export function trapTab(event: KeyboardEvent<HTMLElement>) {
+export function trapTab(event: KeyboardEvent<HTMLElement>, scope = '') {
   if (event.key !== 'Tab') return;
-  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), summary, select:not(:disabled), input:not(:disabled), [tabindex="0"]')];
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), summary, select:not(:disabled), input:not(:disabled), [tabindex="0"]')]
+    .filter(control => control.checkVisibility() && (!scope || control.matches(scope)));
   const first = controls[0], last = controls.at(-1);
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }

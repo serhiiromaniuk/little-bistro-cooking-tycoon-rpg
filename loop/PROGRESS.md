@@ -118,6 +118,7 @@ Since playtest 2 ([Playtest2.md](../docs/Playtest2.md)) T54–T62 come first, th
   - [x] [worker] Keep keyboard focus after following a skill.
   - [x] [worker] Show construction status on closed project cards by day and night.
   - [x] [worker] Keep expanded shift cards and staff selectors legible beside the fullscreen note at both text sizes.
+  - [x] [worker] Keep keyboard focus inside the night screen and skip controls in folded cards.
   - [ ] [worker] Finish the night and daytime rail, hints and remaining cards in src/ui/{NightScreen,StockTab,ShopTab,BuildTab,StaffTab,ShiftTab}.tsx and their styles. Done when skills, shop, bistro-view and late-game prove the guided route and all ten sections at both text sizes, including the folded bulletin and the fullscreen note.
   - [ ] [worker] Finish the heroes, guest book and family lab in src/ui/{SkillTab,BookTab,LabTab}.tsx and their styles. Keep long names, requirements and details legible at minimum zoom with large text. Preserve the read-only daytime routes. Done when skills, marks, lab and late-game cover search, learning, refund, both paths to a joint skill, guest facts and naming a dish at 667×320 and 844×390.
   - [ ] [worker] Give src/ui/{DayReport,HistoryReport,RunResult}.tsx and their styles the paper report in RL (d). Start with result, guests, rating and one piece of advice. Put the tables under «Докладніше» and retain every figure, the critic, history, week and links to night actions. Done when day, history, skills, shop and late-game exercise the summary, details, reload and advice at both text sizes.
@@ -163,6 +164,6 @@ Only decisions the owner has to make. Phone checks are in `docs/Phone_Checks.md`
 
 ## Handoff
 
-- Expanded shift cards and out-of-menu staff selections fit beside the fullscreen note at both text sizes.
+- Night keyboard focus wraps through visible controls, including beside the fullscreen note.
 - The remaining night and daytime rail, hints and cards still need the full guided-route review.
-- Full check passed typecheck but was stopped after five minutes in CPU-active Vitest workers without a result.
+- Full check passed typecheck but was stopped during Vitest after no results for several minutes.
