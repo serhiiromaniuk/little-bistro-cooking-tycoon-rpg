@@ -39,7 +39,9 @@
 .night-content .skill-node[data-state="locked"] { color: #4e5148; background: #e0dfd0; border-color: #777d6c; border-radius: .45rem; }
 .skill-mark, .skill-canvas .skill-node .skill-mark { position: static; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .skill-details { color: #3e3126; background: #f6e9c9; border: 3px solid #745039; font-size: var(--type); }
-.skill-details, .skill-text, .skill-links, .skill-link span { min-width: 0; overflow-wrap: anywhere; }
+.skill-details, .skill-text, .skill-links { min-width: 0; overflow-wrap: anywhere; }
+/* A name goes under its picture before one of its words is cut in two. */
+.skill-link span { flex: 1 1 min-content; min-width: 0; overflow-wrap: break-word; }
 .skill-toll { display: block; font-size: .85em; font-weight: 400; }
 .skill-legend { display: grid; gap: .25rem; margin-top: .5rem; }
 .skill-legend span { display: flex; align-items: center; gap: .35rem; }
@@ -52,7 +54,7 @@
 /* The browser's own grey is too faint on this field. */
 .skill-search::placeholder { color: #6b5a4a; opacity: 1; }
 .skill-links ol { margin: 0; padding-left: 1.3rem; }
-.night-content .skill-links .skill-link { display: flex; align-items: center; gap: .35rem; width: 100%; min-width: 0; margin: .3rem 0 0; padding: .2rem .4rem; border: 2px solid #a96d2e; border-radius: .45rem; background: #fff1ca; color: #382c20; font: inherit; text-align: left; }
+.night-content .skill-links .skill-link { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; width: 100%; min-width: 0; margin: .3rem 0 0; padding: .2rem .4rem; border: 2px solid #a96d2e; border-radius: .45rem; background: #fff1ca; color: #382c20; font: inherit; text-align: left; }
 
 /* The two heroes side by side, kept short so that the map starts high. */
 .heroes { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem; font-size: var(--type-small); line-height: 1.4; }
@@ -74,7 +76,9 @@
 /* Keep the map and its actions together even in the shortest landscape view. */
 @container (width < 440px) {
   .night-body .heroes { grid-template-columns: 1fr; }
-  .skill-details { width: 40%; min-width: 140px; flex-shrink: 0; }
+  .skill-details { width: 40%; min-width: 160px; flex-shrink: 0; }
+  .skill-links ol { padding-left: 1rem; }
+  .night-content .skill-links .skill-link { padding-inline: .25rem; font-size: var(--type-small); }
 }
 
 /* Compact paper cards keep the heroes recognizable and their learned skills readable. */

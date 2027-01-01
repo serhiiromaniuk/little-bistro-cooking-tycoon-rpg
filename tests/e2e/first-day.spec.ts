@@ -47,6 +47,9 @@ async function wait(page: Page, ticks: number) {
   await page.clock.runFor(50);
 }
 
+/** Lets the game run by its own loop, as it does while a player looks: no harness command moves it. */
+const live = (page: Page, ticks: number) => page.clock.runFor(ticks * 100);
+
 /** Lets the camera come to rest after a change of view. */
 const settle = async (page: Page) => {
   // After a reload the room has to load first.
@@ -105,9 +108,11 @@ async function newGame(page: Page) {
 }
 
 // WebKit plays it on the smallest phone only, where a card is cut and a tap goes astray first; touch.spec and
-// shift-hud.spec tap its 844×390.
-for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] as const) test(`${width}×${height}: day 1 is played to the evening by taps, each lesson coming when the story first needs it`, engines, async ({ page }) => {
-  test.setTimeout(360_000);
+// shift-hud.spec tap its 844×390. The 844×390 day runs by the game's own loop, with no harness command, which
+// takes minutes of drawing; the other skips its waits.
+for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] as const) test(`${width}×${height}: day 1 is played by taps to the next morning, each lesson coming when the story first needs it`, engines, async ({ page }) => {
+  const pass = width === 844 ? live : wait;
+  test.setTimeout(900_000);
   page.setDefaultTimeout(10_000);
   await page.setViewportSize({ width, height });
   await newGame(page);
@@ -175,8 +180,9 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
     }
     // A card that only tells is read and put away; the washing one goes by itself.
     if (card && explanations.some(({ id }) => id === card.lesson)) {
-      await wait(page, REACTION);
-      const close = page.locator('.hint-card').getByRole('button', { name: 'Зрозуміло' });
+      await pass(page, REACTION);
+      // Only the card that was read: another may have taken its place meanwhile.
+      const close = page.locator(`.hint-card[data-lesson="${card.lesson}"]`).getByRole('button', { name: 'Зрозуміло' });
       if (await close.isVisible()) {
         await close.tap();
         counts.card += 1;
@@ -188,7 +194,7 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
     const move = asked ?? hintOf({ ...state, story: { learned: [], opened: [], hints: true } });
     // Nothing to tap: the washing card asks for none. A person waits half a second and looks again.
     if (!move || (move.lessonId === 'wash' && !move.targetId)) {
-      await wait(page, 5);
+      await pass(page, 5);
       if (state.phase === 'service') {
         counts.idle += 5;
         const [lev] = state.characters;
@@ -202,7 +208,7 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
     const key = `${move.characterId} ${move.targetId} ${move.operationId}`;
     if (key !== pending) {
       pending = key;
-      await wait(page, REACTION);
+      await pass(page, REACTION);
       continue;
     }
     const { characterId, targetId } = move;
@@ -212,7 +218,7 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
     } else if (characterId !== state.activeCharacterId) {
       await page.getByRole('button', { name: characterId === 'hero-1' ? /^Лев,/ : /^Міра,/ }).tap();
       counts.hero += 1;
-      await wait(page, AFTER_SWITCH);
+      await pass(page, AFTER_SWITCH);
       continue;
     } else if (!targetId) {
       await page.getByRole('button', { name: /^Викинути з рук/ }).tap();
@@ -275,6 +281,13 @@ for (const [width, height, engines] of [[844, 390, oneEngine], [667, 320, {}]] a
   await reloadAndContinue(page);
   await expect(page.getByRole('heading', { name: 'Вечір · День 1' })).toBeVisible();
   await expect(page.locator('.comic, .story-lines')).toHaveCount(0);
+
+  // The rest of the day: the night, and the way out of it.
+  await button(page, 'До ночі').tap();
+  await expect(page.getByRole('heading', { name: /^Ніч · День 1/ })).toBeVisible();
+  await button(page, 'Перейти до ранку').tap();
+  await expect(button(page, 'Відкрити')).toBeVisible();
+  await expect.poll(async () => { await page.clock.runFor(100); return (await saved(page))?.day; }).toBe(2);
 });
 
 // T62. Read the same words and pictures a player gets. Keep the clock and the measurements

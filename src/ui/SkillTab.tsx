@@ -272,7 +272,7 @@ export function SkillTab({ data, cash, session, hinted = null, open = null }: { 
           {heroRoles[id].name}<small>очок: {data.sp[id]}</small>
         </div>; })}
         {shownSkills.map(node => { const { x, y } = at(node.position); const state = skillState(node, data.skills, data); const asks = toll(node, data.skills, data.breaks); const onRoute = route?.includes(node.id); return <button type="button" className="skill-node" key={node.id}
-          style={{ left: x, top: y, width: NODE.width * Math.min(scale, 1), height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
+          style={{ left: x, top: y, width: NODE.width * Math.min(scale, textScale), height: NODE.height * scale, ...font }} data-state={state} data-hinted={(hinted === node.id && selected !== node.id) || undefined}
           data-route={onRoute || undefined} aria-label={`${node.name}, ${states[state]}${asks ? `, ${asks}` : ''}${onRoute ? ', на шляху' : ''}`} aria-pressed={selected === node.id} onClick={() => select(selected === node.id ? null : node.id)}>
           <span className="skill-pictures"><Icon of="skill" id={node.id} /><StateMark state={state} /></span><span>{node.name}{asks && <small className="skill-toll">{asks}</small>}</span>
         </button>; })}

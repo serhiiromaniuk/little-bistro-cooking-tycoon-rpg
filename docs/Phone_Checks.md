@@ -461,3 +461,5 @@ What the owner still has to try on the iPhone 14 Plus and the Pixel 10 Pro, newe
 - Fullscreen note: real-phone readability, safe edges, touch and assistive technology remain unchecked.
 
 - T50 refused fullscreen or orientation lock, and opening from the Home Screen: only simulated in desktop Chromium and WebKit; check on both phones.
+
+- Daytime Bistro and full-day keyboard and tap journeys: real-phone touch, readability and assistive technology remain unchecked.

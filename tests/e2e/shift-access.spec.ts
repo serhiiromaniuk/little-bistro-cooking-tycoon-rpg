@@ -94,7 +94,7 @@ function rush() {
   return takeWares(state);
 }
 
-for (const [width, height] of [[844, 390], [667, 320]] as const) {
+for (const [width, height] of [[844, 390], [667, 320], [926, 428], [915, 412]] as const) {
   for (const largeText of [false, true]) {
     const size = `${width}×${height}${largeText ? ', large text' : ''}`;
 

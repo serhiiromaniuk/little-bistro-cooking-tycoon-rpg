@@ -1,5 +1,5 @@
-// Day 1 of a new game, from the title to the night, by keys alone: Tab, Shift+Tab and Enter. The room is
-// worked through «Місця й дії» and the clock is the only thing driven from outside. It starts on the smallest
+// Day 1 of a new game, from the title to the next morning, by keys alone: Tab, Shift+Tab and Enter. The room
+// is worked through «Місця й дії» and the game runs by its own loop, with no harness command. It starts on the smallest
 // phone with «Великий текст» and after the first payment goes on at 844×390 with the usual text, so one day
 // covers both sizes and both text sizes. shift-access.spec takes each panel through all four pairs.
 import type { Locator, Page } from '@playwright/test';
@@ -16,10 +16,7 @@ const button = (page: Page, name: string | RegExp) => page.getByRole('button', {
 
 const state = (page: Page) => page.evaluate(() => ({ state: window.__bistro!.state!(), stalled: window.__bistro!.session!().paused }));
 
-async function wait(page: Page, ticks: number) {
-  await page.evaluate(ticks => window.__bistro!.advanceFrames!(ticks), ticks);
-  await page.clock.runFor(50);
-}
+const wait = (page: Page, ticks: number) => page.clock.runFor(ticks * 100);
 
 /**
  * Walks the focus with Tab, or back with Shift+Tab, to the control, then presses Enter. WebKit on a Mac
@@ -54,8 +51,9 @@ async function readComic(page: Page, title: string) {
   await expect(comic).toHaveCount(0);
 }
 
-test('day 1 is played from the title to the night by keyboard, at both sizes and text sizes', async ({ page }) => {
-  test.setTimeout(360_000);
+test('day 1 is played from the title to the next morning by keyboard, at both sizes and text sizes', async ({ page }) => {
+  // Every frame is drawn, which takes minutes.
+  test.setTimeout(900_000);
   page.setDefaultTimeout(10_000);
   await page.setViewportSize({ width: 667, height: 320 });
   await page.clock.install({ time: 0 });
@@ -174,4 +172,7 @@ test('day 1 is played from the title to the night by keyboard, at both sizes and
   await expect(page.getByRole('heading', { name: /^Ніч · День 1/ })).toBeVisible();
   await expect.poll(async () => (await state(page)).state.phase).toBe('night');
   await page.screenshot({ path: test.info().outputPath('night.png') });
+  await press(page, button(page, 'Перейти до ранку'));
+  await expect(button(page, 'Відкрити')).toBeVisible();
+  await expect.poll(async () => { await page.clock.runFor(100); return (await state(page)).state.day; }).toBe(2);
 });
